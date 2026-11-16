@@ -1,0 +1,32 @@
+# Security Baseline: Hdra
+
+Owner: Security Engineer · Status: DRAFT
+
+## 1. Threat model
+Assets: message content, membership (who talks to whom), media. Attackers: outsiders, a non-member trying to read a group,
+a member spamming, an insider with only a DB dump.
+
+## 2. STRIDE (top risks)
+| Threat | Control |
+|---|---|
+| Spoofing a sender | `senderId` is taken from the authenticated socket session, never from the frame |
+| Reading a group you are not in | Membership is checked inside the seq `findAndModify` (send), on every history/sync query, and on presign; tests per entry point |
+| Tampering with order | Seq assigned by the server only |
+| Info disclosure via DB dump | Envelope encryption of bodies; master key not stored in Mongo |
+| Info disclosure via logs | Frames logged by type and size only; tokens never in URLs |
+| DoS: message floods, socket floods | Bucket4j limits; 5 sockets/user; max frame 16 KB; auth deadline of 5 s, then close |
+| Media abuse | Presign limited to `image/jpeg|png|webp` and 5 MB; the key prefix is bound to the conversation; CloudFront signed URLs with 10-minute expiry |
+| AI prompt injection from message text | The summary is shown only to the requester, as plain text, never executed or used for actions; the system prompt states the messages are data |
+
+## 3. Authentication
+Keycloak realm `hdra`, SPA code flow + PKCE, tokens in memory. The WebSocket uses the first `auth` frame; on token expiry the server sends `reauth` and the client sends a fresh token over the open socket.
+
+## 4. Authorisation
+Membership is the only permission model, plus group `ADMIN` for member management and the platform role for flags and moderation.
+
+## 5. Data protection
+TLS (Traefik + Let's Encrypt); WSS only. AES-256-GCM per-conversation data keys, wrapped by `HDRA_MASTER_KEY` (later AWS KMS).
+Opting a group into AI summaries sends message text to the configured provider. The UI states this when the feature is enabled.
+
+## 6. Dev requirements
+Bean Validation on every frame record · Trivy + Dependabot · an authz test for each REST route and frame type · no `@CrossOrigin("*")`.

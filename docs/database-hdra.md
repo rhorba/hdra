@@ -1,0 +1,34 @@
+# Database Design: Hdra
+
+Owner: DBA · Status: DRAFT
+
+## 1. Selection
+MongoDB 7 runs as a replica set (one node locally and in the demo, three in the designed prod setup). Redis is ephemeral-only: losing it loses presence, never messages.
+
+## 2. Collections, indexes and validation
+The collections are listed in `system-design-hdra.md`, Step 2. Every collection gets a `$jsonSchema` validator (created by a Mongock migration):
+- `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
+- `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
+
+| Index | Purpose |
+|---|---|
+| `messages {conversationId:1, seq:-1}` UNIQUE | History pages, sync range reads, no two messages with one seq |
+| `messages {conversationId:1, senderId:1, clientMsgId:1}` UNIQUE | Dedupe of retries |
+| `messages {deletedAt:1}` partial (exists) | Cleanup job |
+| `conversations {"members.userId":1, updatedAt:-1}` | Conversation list, sync |
+| `conversations {directKey:1}` UNIQUE sparse | One DIRECT conversation per pair (`directKey` = sorted userIds) |
+| `devices {userId:1}` | Fan-out lookup fallback |
+
+## 3. Rules that must not be undone
+1. **Seq comes only from `$inc` on `conversations.lastSeq`**, never from the client and never from `count()`.
+2. **Ack only after the insert is acknowledged** (`WriteConcern.MAJORITY` in prod).
+3. **Receipts use `$max`**, so a late DELIVERED never lowers a READ cursor and cursors never go backwards.
+4. **Bodies are stored encrypted** (`bodyEnc`, `keyVersion`); plaintext is never written, including in logs.
+5. Gaps in seq are legal. Code must never assume `seq` is contiguous.
+
+## 4. Integrity tests (Testcontainers)
+Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases.
+
+## 5. Redis keys
+`route:{userId}` hash deviceId → nodeId (TTL 60 s, refreshed on heartbeat) · `presence:{userId}` (TTL 60 s) ·
+`lastseen:{userId}` · `rl:{userId}:{bucket}` · channels `node:{nodeId}`, `typing:{conversationId}`.

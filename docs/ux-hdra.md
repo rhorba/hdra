@@ -1,0 +1,17 @@
+# UX: Hdra
+
+Owner: UX Designer · Status: DRAFT
+
+## Journeys
+1. **First run:** sign in → "Start a chat" (search users by name) → conversation opens.
+2. **Send:** type → Enter. The message appears instantly with a clock icon (pending), then ✓ (acked), ✓✓ (delivered), and blue ✓✓ (read).
+3. **Offline:** the banner reads "Offline, messages will send when you're back". Sends queue with the clock icon. On reconnect they flush in order and history syncs silently.
+4. **Group:** create → name + members → the info panel shows "Read by 5 of 8" per message on long-press or hover.
+5. **Catch-up:** a group with more than 30 unread messages shows a pill: "✨ Summarise 47 unread". The summary appears in a dismissible card, labelled AI.
+6. **Second device:** opening the web app in another browser shows the same history and read state within a second.
+
+## Principles
+- Never show a spinner where the optimistic message can be shown instead.
+- A failed send (after retries) shows "Not sent, tap to retry" inline, not a toast.
+- Unread counts and the divider ("New messages") come from cursors and are identical on every device.
+- Mobile-first layout: list → conversation as two screens on narrow widths, split view on wide screens.

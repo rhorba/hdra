@@ -1,0 +1,26 @@
+# Test Strategy: Hdra
+
+Owner: Test Architect · Status: DRAFT
+
+## Pyramid
+| Layer | Tool | Scope |
+|---|---|---|
+| Unit | JUnit 5 | Frame parsing/validation, the receipt `$max` logic, encryption round trip, rate-limit config |
+| Architecture | Spring Modulith verify + ArchUnit | Module boundaries |
+| Integration | Testcontainers (Mongo replica set, Redis, Kafka) | Seq, dedupe, sync, fan-out, receipts, integrity |
+| WebSocket | Java `StandardWebSocketClient` against a random-port app; Awaitility | Protocol, auth deadline, authz per frame |
+| Multi-node | **Two Spring contexts in one test JVM** sharing the containers, each with its own `nodeId` | Cross-node delivery |
+| Frontend | Vitest + fake-indexeddb | OutboxQueue, gap detection, reconnect backoff |
+| E2E | Playwright with **two browser contexts** (two users) + a third (second device) | Send/receive, ticks, offline → online, group read-by |
+| Load | k6 WebSocket | 2 k sockets, 1 k msg/s, delivery-latency p99 |
+
+## Release-gate tests (must exist before the sprint that ships the feature closes)
+1. `SeqOrderingIT`: 50 concurrent senders × 20 messages in one conversation give 1000 unique seqs and history strictly ordered.
+2. `DedupeIT`: the same `clientMsgId` sent 5× (sequential and parallel) gives 1 stored message and 5 identical acks.
+3. `CrossNodeDeliveryIT`: A on node 1, B on node 2; B receives within 1 s; also B's second device on node 1.
+4. `OfflineSyncIT`: B offline, 30 messages sent; reconnect with cursors gives exactly 30, in order, with nothing duplicated.
+5. `GapRepairTest` (web): receiving seq 7 after 5 triggers `sync` for that conversation exactly once.
+6. `MembershipAuthzIT`: a non-member is refused on send, history, sync, presign and summary.
+
+## Coverage
+JaCoCo ≥ 80 % (CTS rule 6) on `api`; Vitest coverage ≥ 70 % on `web/src/lib`; Sonar gate as in Nuzul.
