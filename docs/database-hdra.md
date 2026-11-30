@@ -6,7 +6,7 @@ Owner: DBA · Status: DRAFT
 MongoDB 7 runs as a replica set (one node locally and in the demo, three in the designed prod setup). Redis is ephemeral-only: losing it loses presence, never messages.
 
 ## 2. Collections, indexes and validation
-The collections are listed in `system-design-hdra.md`, Step 2. Every collection gets a `$jsonSchema` validator (created by a Mongock migration):
+The collections are listed in `system-design-hdra.md`, Step 2. Every collection gets a `$jsonSchema` validator (created by a migration, ADR-7):
 - `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
 - `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
 

@@ -155,6 +155,20 @@ class MigrationRunnerIT {
                 .hasMessageContaining("001-a");
     }
 
+    @Test
+    void ensureValidatorReplacesTheValidatorOfAnExistingCollection() {
+        mongo.createCollection("things");
+        mongo.insert(new Document("n", 1), "things");
+
+        MongoSchema.ensureValidator(mongo, "things", Document.parse("{required: ['name']}"));
+        assertThatThrownBy(() -> mongo.insert(new Document("n", 2), "things"))
+                .hasMessageContaining("Document failed validation");
+
+        MongoSchema.ensureValidator(mongo, "things", Document.parse("{required: ['n']}"));
+        mongo.insert(new Document("n", 3), "things");
+        assertThat(mongo.getCollection("things").countDocuments()).isEqualTo(2);
+    }
+
     private MigrationRunner runner(String node, Migration... migrations) {
         return new MigrationRunner(
                 mongo, List.of(migrations), node, Duration.ofMinutes(5), Duration.ofMillis(50), Duration.ofSeconds(2));

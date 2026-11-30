@@ -39,3 +39,9 @@
 - shared.migration (named interface): Migration, MigrationRunner (ApplicationRunner, id order, `migrations` record, `migrationLock` doc w/ 5 min TTL + takeover, 2 min wait, fail-fast), MigrationException
 - Test-first: MigrationRunnerIT 7/7 (order, skip applied, 4 concurrent replicas → exactly once, failure not recorded + lock released, expired-lock takeover, wait timeout, duplicate ids)
 - Full verify ✅ · coverage 94.0% (missed: interrupted-sleep path, main())
+
+### [2026-11-30] [EXECUTE] — 1.1 B2 schema migrations
+- messaging.adapter.mongo: M001 conversations validator (enum, 2–256 members, DIRECT = 2 + directKey via anyOf), M002 messages validator, M003 five indexes; gateway.adapter.mongo: M004 devices.userId
+- shared.migration.MongoSchema.ensureValidator (create or collMod, strict/error)
+- Test-first: SchemaIntegrityIT 18 (red 12/18 before migrations → green), +1 MigrationRunnerIT for collMod path
+- Docs: ADR-7 added; Mongock references replaced (CLAUDE.md, database, stories)
