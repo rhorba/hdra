@@ -30,3 +30,12 @@
 - .github/workflows/ci.yml: api verify (JaCoCo 80%) + SonarCloud (skipped w/o SONAR_TOKEN), web lint/test:coverage/build, Trivy fs (vuln+secret), api Jib image → Trivy (no push until Sprint 6)
 - README: stack, mermaid architecture, five-step summary, local run, tests. Docs: Boot 3 → Boot 4; architecture notes MinIO gap.
 - Secret scanning via Trivy's secret scanner instead of a separate gitleaks job (one tool).
+
+### [2026-11-30] [PLAN] — Story 1.1 in 2 batches, awaiting confirmation
+- B1 shared.migration runner + lock + MigrationRunnerIT · B2 M001–M004 validators/indexes + SchemaIntegrityIT
+- `$max` cursor test moved to 2.2 (receipts code owns the rule)
+
+### [2026-11-30] [EXECUTE] — 1.1 B1 migration runner (ADR-7)
+- shared.migration (named interface): Migration, MigrationRunner (ApplicationRunner, id order, `migrations` record, `migrationLock` doc w/ 5 min TTL + takeover, 2 min wait, fail-fast), MigrationException
+- Test-first: MigrationRunnerIT 7/7 (order, skip applied, 4 concurrent replicas → exactly once, failure not recorded + lock released, expired-lock takeover, wait timeout, duplicate ids)
+- Full verify ✅ · coverage 94.0% (missed: interrupted-sleep path, main())

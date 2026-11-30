@@ -11,3 +11,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Start Hdra Sprint 0 now (owner overrides Nuzul 3.4 gate; scaffolding only, no conflict).
 - Spring Boot 4.1.x + Modulith 2.1.x to match Nuzul (docs say Boot 3 → update docs).
 - Scope 🟡: stories 0.1–0.3 now; 0.4 k3s WebSocket spike deferred to before Sprint 1 gateway (1.3).
+
+### [2026-11-30] [BRAINSTORM] — 1.1 migration tool
+- Owner picked 🟢 own small runner (ordered Migration beans, `migrations` collection, Mongo lock doc) over Mongock standalone (driver 4.x vs Boot 4's 5.x, unmaintained) and Liquibase-MongoDB (heavy).
+- Docs to update: CLAUDE.md/architecture mention Mongock → "own migration runner (ADR-7)".
