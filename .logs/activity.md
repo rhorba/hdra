@@ -50,3 +50,8 @@
 - shared.migration.MongoSchema.ensureValidator (create or collMod, strict/error)
 - Test-first: SchemaIntegrityIT 18 (red 12/18 before migrations → green), +1 MigrationRunnerIT for collMod path
 - Docs: ADR-7 added; Mongock references replaced (CLAUDE.md, database, stories)
+
+### [2026-11-30 23:00] [SHIP] — Story 1.1 Mongo migrations
+- Summary: feature/1.1-mongo-migrations @ 2ffbd97 pushed; PR #2 → main (https://github.com/rhorba/hdra/pull/2)
+- CI: run 46516889156 green (api, web, security, images)
+- Status: complete
