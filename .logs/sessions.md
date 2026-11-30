@@ -14,3 +14,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-11-30] SESSION_START — Hdra Sprint 0 kickoff
 - Context: foundation docs pushed (09502a2); no code. Nuzul at 3.3 shipped, 3.4 pending.
+
+### [2026-11-30 21:00] SESSION_END — Hdra Sprint 0 shipped as PR #1
+- Done: 0.1 api/web skeletons (Boot 4.1.2), 0.2 compose stack (2 app replicas), 0.3 CI + README; CI green; coverage 83%.
+- Open: merge PR #1 (owner); MinIO replacement before Sprint 4 (recommend Garage/SeaweedFS); 0.4 k3s WebSocket spike before 1.3; check Mongock on Boot 4 before 1.1; set SONAR_TOKEN + create SonarCloud project rhorba_hdra.
+- Next: Sprint 1 — 1.1 Mongock migrations + indexes.

@@ -30,3 +30,9 @@
 - .github/workflows/ci.yml: api verify (JaCoCo 80%) + SonarCloud (skipped w/o SONAR_TOKEN), web lint/test:coverage/build, Trivy fs (vuln+secret), api Jib image → Trivy (no push until Sprint 6)
 - README: stack, mermaid architecture, five-step summary, local run, tests. Docs: Boot 3 → Boot 4; architecture notes MinIO gap.
 - Secret scanning via Trivy's secret scanner instead of a separate gitleaks job (one tool).
+
+### [2026-11-30 21:00] [SHIP] — Sprint 0 foundation (stories 0.1–0.3)
+- Summary: feature/sprint-0-foundation @ 7c9e8d0 pushed; PR #1 → main (https://github.com/rhorba/hdra/pull/1)
+- CI: run 46499405143 red (mvnw not executable) → fixed → run 46499660809 green (api, web, security, images)
+- Video recording: n/a — Sprint 0 has no user-facing flows (rule 9 applies from Sprint 3)
+- Status: complete
