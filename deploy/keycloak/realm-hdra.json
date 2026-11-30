@@ -1,0 +1,57 @@
+{
+  "realm": "hdra",
+  "enabled": true,
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 300,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "clients": [
+    {
+      "clientId": "hdra-web",
+      "name": "Hdra SPA",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:5173/*" },
+      "protocolMappers": [
+        {
+          "name": "audience-hdra-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "hdra-api", "access.token.claim": "true", "id.token.claim": "false" }
+        }
+      ]
+    },
+    {
+      "clientId": "hdra-api",
+      "name": "Hdra API (resource server)",
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "amina@hdra.local",
+      "email": "amina@hdra.local",
+      "emailVerified": true,
+      "firstName": "Amina",
+      "lastName": "Test",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "amina", "temporary": false }]
+    },
+    {
+      "username": "youssef@hdra.local",
+      "email": "youssef@hdra.local",
+      "emailVerified": true,
+      "firstName": "Youssef",
+      "lastName": "Test",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "youssef", "temporary": false }]
+    }
+  ]
+}

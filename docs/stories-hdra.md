@@ -3,7 +3,7 @@
 Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave once Nuzul Sprint 3 is green)
 
 ## Sprint 0 — Foundation
-0.1 Monorepo: Spring Boot 3 + Modulith skeleton; React + Vite + TS + Tailwind; lint/format.
+0.1 Monorepo: Spring Boot 4 + Modulith skeleton; React + Vite + TS + Tailwind; lint/format.
 0.2 `compose.yaml`: Mongo replica set, Redis, Kafka, Keycloak realm `hdra`, MinIO; `app` service scalable to 2.
 0.3 CI as in the devops doc; README with the architecture diagram and the five-step design summary.
 0.4 Spike: a WebSocket through Traefik on k3s held open for 10 minutes with a 25 s ping (the risk in the PRD).

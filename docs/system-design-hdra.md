@@ -108,7 +108,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
      ▼                     ▼
  Traefik ingress (k3s) ── no sticky sessions needed
      ▼
- hdra-app × N  (Spring Boot 3, modular monolith; every pod runs all modules)
+ hdra-app × N  (Spring Boot 4, modular monolith; every pod runs all modules)
   ├─ gateway     WebSocket sessions on this node; registers device→node in Redis
   ├─ messaging   seq assignment, dedupe, persist, encrypt → ack → publish Kafka
   ├─ fanout      Kafka consumer: members → online devices → Redis PUBLISH node:{nodeId}

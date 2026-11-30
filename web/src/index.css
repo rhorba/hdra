@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+/* ui-hdra.md tokens: "Medina night market". Dark follows the OS preference. */
+:root {
+  --bg: #f6f4ef;
+  --panel: #ffffff;
+  --text: #1c1b22;
+  --muted: #6a6875;
+  --bubble-own: #f4b942;
+  --bubble-other: #ede6d8;
+  --accent: #3c3f99;
+  --read: #2f80ed;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1020;
+    --panel: #171933;
+    --text: #eceaf4;
+    --muted: #a3a1b5;
+    --bubble-own: #c98f1e;
+    --bubble-other: #24264a;
+    --accent: #8c90f2;
+    --read: #6aa8ff;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-bubble-own: var(--bubble-own);
+  --color-bubble-other: var(--bubble-other);
+  --color-accent: var(--accent);
+  --color-read: var(--read);
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-bg text-text font-sans antialiased;
+}

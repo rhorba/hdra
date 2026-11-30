@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: api — verify + SonarCloud
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Sonar needs history for new-code detection
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build, test, coverage gate (unit + Testcontainers + JaCoCo ≥ 80 %)
+        run: ./mvnw -B -ntp verify
+      # PR parameters are passed explicitly (Nuzul PR #12: the scanner's auto-configuration failed). Values come from
+      # the event through env vars, never interpolated into the script, so a branch name cannot inject shell.
+      - name: SonarCloud scan + quality gate
+        if: env.SONAR_TOKEN != ''
+        env:
+          PR_KEY: ${{ github.event.pull_request.number }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          PR_ARGS=()
+          if [ -n "$PR_KEY" ]; then
+            PR_ARGS=("-Dsonar.pullrequest.key=$PR_KEY" "-Dsonar.pullrequest.branch=$PR_BRANCH" "-Dsonar.pullrequest.base=$PR_BASE")
+          fi
+          ./mvnw -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
+            -Dsonar.qualitygate.wait=true "${PR_ARGS[@]}"
+      - name: SonarCloud skipped
+        if: env.SONAR_TOKEN == ''
+        run: echo "::notice::SONAR_TOKEN not set — SonarCloud scan skipped."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: api-reports
+          path: |
+            api/target/site/jacoco/
+            api/target/surefire-reports/
+            api/target/failsafe-reports/
+          retention-days: 7
+
+  web:
+    name: web — lint + test + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - name: Test + coverage gate (Vitest thresholds ≥ 80 %)
+        run: npm run test:coverage
+      - run: npm run build
+
+  security:
+    name: security — Trivy (deps + secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Trivy resolves the pom's parent BOMs from ~/.m2; without a warm cache Maven Central answers 429.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Warm the Maven cache (dependency POMs for Trivy)
+        working-directory: api
+        run: ./mvnw -B -ntp -q dependency:resolve
+      - name: Trivy — repository (vulnerable dependencies, committed secrets)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  images:
+    # Build + scan only. Pushing to GHCR starts with deployment in Sprint 6 (YAGNI); the web image (nginx) comes then too.
+    name: images — api build + Trivy
+    needs: [api]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: api image (Jib tarball for scanning)
+        working-directory: api
+        run: ./mvnw -B -ntp -DskipTests package jib:buildTar -Djib.outputPaths.tar=target/jib-image.tar
+      - name: Trivy — api image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: api/target/jib-image.tar
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

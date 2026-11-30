@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: hdra-api
+  threads:
+    virtual:
+      # ADR-2: blocking Mongo calls per WebSocket frame run on virtual threads.
+      enabled: true
+  mongodb:
+    # Replica set required (transactions, change streams). Defaults match compose.yaml host ports.
+    uri: ${MONGO_URI:mongodb://localhost:27017/hdra?directConnection=true}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6380}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8181/realms/hdra}
+          audiences: ${OIDC_AUDIENCE:hdra-api}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+hdra:
+  # Identifies this replica's Redis channel node:{id} for the last fan-out hop (ADR-4).
+  # Falls back to the container hostname, which is unique per replica.
+  node-id: ${HDRA_NODE_ID:${HOSTNAME:local-1}}

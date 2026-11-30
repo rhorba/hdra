@@ -3,7 +3,7 @@
 Owner: Software Architect · Status: DRAFT
 
 ## 1. Overview
-A monorepo: `api/` (Spring Boot 3, Java 21, Maven wrapper), `web/` (React 19 + TypeScript + Vite), `deploy/helm/hdra`, `infra/terraform/aws`.
+A monorepo: `api/` (Spring Boot 4, Java 21, Maven wrapper), `web/` (React 19 + TypeScript + Vite), `deploy/helm/hdra`, `infra/terraform/aws`.
 The runtime picture is in `system-design-hdra.md`, Step 3.
 
 ## 2. Architecture decision records
@@ -37,5 +37,5 @@ ma.hdra.{gateway,messaging,fanout,receipts,presence,media,ai,jobs,shared}.{domai
 ```
 
 ## 4. Infrastructure
-Local `compose.yaml`: MongoDB (single-node replica set), Redis, Kafka (KRaft), Keycloak (realm `hdra`), MinIO, Mailpit (not needed), Ollama (optional profile).
+Local `compose.yaml`: MongoDB (single-node replica set), Redis, Kafka (KRaft), Keycloak (realm `hdra`), S3-compatible store (Sprint 4: MinIO no longer publishes images; replacement TBD), Mailpit (not needed), Ollama (optional profile).
 Prod: k3s via Helm; Mongo via the MongoDB Community Operator; Redis, Kafka and Keycloak shared with Nuzul in separate namespaces/realms.

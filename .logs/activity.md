@@ -4,3 +4,29 @@
 
 
 ### [2026-11-16] [PLAN] Foundation docs drafted (10 files), committed and pushed (CTS rule 13).
+
+### [2026-11-30] [PLAN] — Sprint 0 (0.1–0.3) in 4 batches, awaiting confirmation
+- B1 api skeleton (Boot 4.1.2/Modulith 2.1.1, ModularityTest, Testcontainers IT, JaCoCo, Spotless)
+- B2 web skeleton (React 19/Vite/TS/Tailwind, Vitest) · B3 compose stack + app scale=2 · B4 CI + README + docs Boot4 touch-up
+- Branch: feature/sprint-0-foundation
+- [2026-11-30] Plan confirmed by owner (images built+scanned, not pushed, until Sprint 6). EXECUTE B1 started.
+
+### [2026-11-30] [EXECUTE] — Sprint 0 B1 api skeleton (story 0.1a)
+- api/: Boot 4.1.2, Modulith 2.1.1, virtual threads, 9 module packages, SecurityConfig (JWT RS, health public)
+- Tests: ModularityTest (2) + HdraApiApplicationIT on Testcontainers Mongo RS/Redis/Kafka (2) — `./mvnw verify` BUILD SUCCESS, JaCoCo gate met
+- Note: Docker Desktop was stopped; started it before IT run.
+
+### [2026-11-30] [EXECUTE] — Sprint 0 B2 web skeleton (story 0.1b)
+- web/: Vite 8 + React 19 + TS strict + Tailwind v4 (ui-hdra tokens, OS dark mode), oxlint (template default, replaces ESLint) + Prettier, Vitest + RTL
+- lint ✅ · test 1/1 ✅ coverage 100% (threshold 80) · build ✅ (219 kB JS)
+
+### [2026-11-30] [EXECUTE] — Sprint 0 B3 local stack (story 0.2)
+- compose.yaml: mongo:7.0 single-node RS (self-initiating healthcheck), redis, kafka KRaft (INTERNAL/EXTERNAL listeners), keycloak 26.8.2 + realm-hdra.json (hdra-web PKCE, hdra-api audience, 2 test users)
+- app profile: Jib image hdra-api:local, `--scale app=2` → both replicas UP, 401 without token, distinct node ids (hostname fallback)
+- Host ports offset from Nuzul (redis 6380, kafka 9094, keycloak 8181); app uses random host ports (port ranges race under --scale)
+- MinIO dropped: images no longer published (Docker Hub/quay denied) → replacement decision deferred to Sprint 4
+
+### [2026-11-30] [EXECUTE] — Sprint 0 B4 CI + README + docs (story 0.3)
+- .github/workflows/ci.yml: api verify (JaCoCo 80%) + SonarCloud (skipped w/o SONAR_TOKEN), web lint/test:coverage/build, Trivy fs (vuln+secret), api Jib image → Trivy (no push until Sprint 6)
+- README: stack, mermaid architecture, five-step summary, local run, tests. Docs: Boot 3 → Boot 4; architecture notes MinIO gap.
+- Secret scanning via Trivy's secret scanner instead of a separate gitleaks job (one tool).
