@@ -117,6 +117,18 @@
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>
+			<!-- Security pins for kafka-clients' compression codecs (Trivy HIGH, 2026-11-30). Drop once Boot manages
+			     these versions or newer. lz4: CVE-2026-106451. snappy: CVE-2026-108106, CVE-2026-93451. -->
+			<dependency>
+				<groupId>at.yawk.lz4</groupId>
+				<artifactId>lz4-java</artifactId>
+				<version>1.11.4</version>
+			</dependency>
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>1.1.10.9</version>
+			</dependency>
 			<dependency>
 				<groupId>org.springframework.modulith</groupId>
 				<artifactId>spring-modulith-bom</artifactId>

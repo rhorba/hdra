@@ -6,3 +6,9 @@
 ### [2026-11-30] [EXECUTE] — MinIO images unavailable
 - minio/minio (Docker Hub), quay.io/minio/minio, bitnami/minio all fail to pull. Story 0.2 MinIO removed; pick S3-compatible replacement before Sprint 4.1.
 - Status: open (deferred)
+
+### [2026-11-30 20:00] [VERIFY] — Sprint 0 foundation (stories 0.1–0.3)
+- Tests: 5 passed / 0 failed (api: ModularityTest 2, HdraApiApplicationIT 2 on Testcontainers; web: App shell 1)
+- Lint/format: Spotless ✅, oxlint + Prettier ✅ · web build ✅ · compose: 4 infra healthy + 2 app replicas UP, 401 without token
+- Security: Trivy fs (vuln+secret, HIGH/CRITICAL) found 3 HIGH in kafka-clients codecs (lz4-java 1.11.2, snappy-java 1.1.10.7) → pinned 1.11.4 / 1.1.10.9 → re-scan clean, 0 secrets
+- Status: pass

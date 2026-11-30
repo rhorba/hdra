@@ -7,7 +7,7 @@
 sync, media, AI catch-up summary). Second portfolio project after `../nuzul`, built to close the CV gaps
 Nuzul does not: MongoDB, WebSocket/real-time, GenAI, OpenTelemetry (see `docs/prd-hdra.md` §1).
 
-**Stack:** Java 21 · Spring Boot 3 (Spring Modulith, raw WebSocket, virtual threads) · MongoDB 7 (replica set, Mongock) ·
+**Stack:** Java 21 · Spring Boot 4 (Spring Modulith, raw WebSocket, virtual threads) · MongoDB 7 (replica set, Mongock) ·
 Redis (presence, routing, pub/sub, Bucket4j) · Kafka (fan-out keyed by conversationId) · Keycloak · Spring AI ·
 React 19 + TypeScript + Vite + Tailwind + Dexie · Testcontainers · SonarCloud · Helm on k3s (shares Redis/Kafka/Keycloak
 with Nuzul) · Terraform (S3 + CloudFront signed URLs) · OpenTelemetry/Prometheus/Grafana/Loki.

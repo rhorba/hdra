@@ -25,3 +25,8 @@
 - app profile: Jib image hdra-api:local, `--scale app=2` → both replicas UP, 401 without token, distinct node ids (hostname fallback)
 - Host ports offset from Nuzul (redis 6380, kafka 9094, keycloak 8181); app uses random host ports (port ranges race under --scale)
 - MinIO dropped: images no longer published (Docker Hub/quay denied) → replacement decision deferred to Sprint 4
+
+### [2026-11-30] [EXECUTE] — Sprint 0 B4 CI + README + docs (story 0.3)
+- .github/workflows/ci.yml: api verify (JaCoCo 80%) + SonarCloud (skipped w/o SONAR_TOKEN), web lint/test:coverage/build, Trivy fs (vuln+secret), api Jib image → Trivy (no push until Sprint 6)
+- README: stack, mermaid architecture, five-step summary, local run, tests. Docs: Boot 3 → Boot 4; architecture notes MinIO gap.
+- Secret scanning via Trivy's secret scanner instead of a separate gitleaks job (one tool).
