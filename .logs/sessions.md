@@ -19,3 +19,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: 0.1 api/web skeletons (Boot 4.1.2), 0.2 compose stack (2 app replicas), 0.3 CI + README; CI green; coverage 83%.
 - Open: merge PR #1 (owner); MinIO replacement before Sprint 4 (recommend Garage/SeaweedFS); 0.4 k3s WebSocket spike before 1.3; check Mongock on Boot 4 before 1.1; set SONAR_TOKEN + create SonarCloud project rhorba_hdra.
 - Next: Sprint 1 — 1.1 Mongock migrations + indexes.
+
+### [2026-11-30 23:00] SESSION_END — Story 1.1 shipped as PR #2
+- Done: ADR-7 migration runner, M001–M004 validators/indexes, 30 tests, 96% coverage, CI green.
+- Open: merge PR #2; this log commit is local-only (push gate) — cherry-pick it onto the next branch; MinIO replacement (Sprint 4); 0.4 k3s WS spike before 1.3; SONAR_TOKEN.
+- Next: 1.2 REST — create direct/group conversations, list, members.
