@@ -31,6 +31,12 @@ Consumers are idempotent (they push frames, and the client dedupes by seq).
 ### ADR-6: Spring AI behind an `AiSummaryPort`
 The provider is chosen by configuration (Anthropic, OpenAI or Ollama). The prompt receives only the last ≤ 200 unread messages, decrypted in memory, and nothing is stored.
 
+### ADR-7: Own MongoDB migration runner, not Mongock
+Mongock's last release (5.5.1, March 2025) has no Spring Data 5 / Boot 4 driver. `shared.migration` holds a small runner instead:
+modules declare `Migration` beans (`id` + `apply(MongoTemplate)`); at startup they run once each in id order, recorded in
+`migrations`. A lock document in `migrationLock` (5-minute expiry, taken over if its holder died) lets one replica migrate
+while the others wait. A failure stops startup and is retried on the next start. Shipped migrations are never edited.
+
 ## 3. Package layout
 ```
 ma.hdra.{gateway,messaging,fanout,receipts,presence,media,ai,jobs,shared}.{domain,application,adapter}

@@ -16,3 +16,8 @@
 ### [2026-11-30 20:52] [SHIP] — CI red on PR #1 (run 46499405143)
 - api + security jobs: `./mvnw: Permission denied` (committed from Windows without the executable bit). Fix: git update-index --chmod=+x api/mvnw.
 - Status: fixed, re-pushing
+
+### [2026-11-30 22:30] [VERIFY] — Story 1.1 Mongo migrations (runner + validators + indexes)
+- Tests: 30 passed / 0 failed (ModularityTest 2, HdraApiApplicationIT 2, MigrationRunnerIT 8, SchemaIntegrityIT 18)
+- Security: pass — Trivy fs clean (0 HIGH/CRITICAL, 0 secrets); schemas/index specs are constants, no user input; logs carry migration ids only
+- Status: pass

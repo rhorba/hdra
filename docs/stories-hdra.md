@@ -9,7 +9,7 @@ Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave on
 0.4 Spike: a WebSocket through Traefik on k3s held open for 10 minutes with a 25 s ping (the risk in the PRD).
 
 ## Sprint 1 — Conversations and send
-1.1 Mongock migrations: validators + indexes + integrity tests.
+1.1 Mongo migrations (own runner, ADR-7): validators + indexes + integrity tests.
 1.2 REST: create direct/group conversations, list, members.
 1.3 Gateway: `/ws`, auth frame, session registry, ping/pong, frame validation.
 1.4 Send: rate limit → `$inc` seq with membership → insert → ack. `SeqOrderingIT`, `DedupeIT`.
