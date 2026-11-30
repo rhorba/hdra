@@ -1,0 +1,31 @@
+package ma.hdra.messaging.domain;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/**
+ * A conversation and its members (system design §MongoDB collections). {@code lastSeq} only ever moves through
+ * {@code $inc} (database doc §3.1); {@code directKey} makes a DIRECT conversation unique per pair (index M003).
+ */
+@Document("conversations")
+public record Conversation(
+        @Id String id,
+        ConversationType type,
+        String title,
+        List<Member> members,
+        String directKey,
+        long lastSeq,
+        Instant createdAt,
+        Instant updatedAt) {
+
+    public static final int MAX_MEMBERS = 256;
+    public static final int MAX_TITLE = 100;
+
+    /** The same key for (a, b) and (b, a). User ids cannot contain {@code '|'} (validated at the edge). */
+    public static String directKey(String a, String b) {
+        return Stream.of(a, b).sorted().reduce((x, y) -> x + "|" + y).orElseThrow();
+    }
+}

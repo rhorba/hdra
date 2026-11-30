@@ -24,3 +24,6 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: ADR-7 migration runner, M001–M004 validators/indexes, 30 tests, 96% coverage, CI green.
 - Open: merge PR #2; this log commit is local-only (push gate) — cherry-pick it onto the next branch; MinIO replacement (Sprint 4); 0.4 k3s WS spike before 1.3; SONAR_TOKEN.
 - Next: 1.2 REST — create direct/group conversations, list, members.
+
+### [2026-11-30 23:20] SESSION_START — Story 1.2 conversations REST
+- PR #2 merged by owner. Branch feature/1.2-conversations-rest from main; 1.1 log commit cherry-picked (bc1afad).

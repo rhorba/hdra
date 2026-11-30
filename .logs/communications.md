@@ -11,3 +11,9 @@
 - Track: Standard (data migration → never Quick; docs already exist). Branch feature/1.1-mongo-migrations from merged main.
 - Scope: $jsonSchema validators (messages, conversations), 6 indexes (database doc §2), integrity ITs (§4). No new env vars.
 - Finding: Mongock dormant (last release 5.5.1, 2025-03), no Spring Data 5 / Boot 4 driver → approach decision needed.
+
+### [2026-11-30] [UNDERSTAND] — Story 1.2 REST: conversations + members
+- Track: Standard (API + authz + schema, multi-specialist). No new env vars.
+- Scope (system design §REST): POST /conversations (direct|group), GET /conversations, PATCH /conversations/{id}/members.
+- Authz (security §4): membership + group ADMIN for member management. Users = Keycloak `sub`.
+- Gap found: UX flow 1 "search users by name" needs a user directory; no story owns it.

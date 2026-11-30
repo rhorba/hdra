@@ -15,3 +15,14 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-11-30] [BRAINSTORM] — 1.1 migration tool
 - Owner picked 🟢 own small runner (ordered Migration beans, `migrations` collection, Mongo lock doc) over Mongock standalone (driver 4.x vs Boot 4's 5.x, unmaintained) and Liquibase-MongoDB (heavy).
 - Docs to update: CLAUDE.md/architecture mention Mongock → "own migration runner (ADR-7)".
+
+### [2026-11-30] [BRAINSTORM] — 1.2 conversations REST scope
+- Owner picked 🟢: three endpoints only (create direct|group, list, PATCH members); members identified by Keycloak `sub`.
+- User directory + `GET /users?q=` deferred to a new story 3.0 (before React start-a-chat flow). Unknown userIds are not rejected until then.
+- Fixed in all options: direct create idempotent via directKey; creator = ADMIN; non-member → 404; last admin can't leave; DB validator errors mapped to clear 4xx.
+
+### [2026-11-30] [BRAINSTORM] — 1.2 revised: owner picked 🟡
+- Supersedes the 🟢 entry above. User directory in a new `users` Modulith module; messaging calls its named interface to validate memberIds.
+
+### [2026-11-30] [BRAINSTORM] — 1.2 final: owner picked 🟢
+- Supersedes the 🟡 revision. No `users` module in 1.2; story 3.0 (user directory + search) added at ship.

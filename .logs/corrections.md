@@ -4,3 +4,10 @@
 
 ### [2026-11-30] [EXECUTE] — Lint: oxlint (Vite template default) instead of ESLint; Prettier added for formatting.
 ### [2026-11-30] [EXECUTE] — 0.2: MinIO removed from compose (images gone); app host ports dynamic instead of fixed range.
+
+### [2026-11-30] [PLAN] — 1.2 scope switched 🟢 → 🟡 by owner
+- Was: three conversation endpoints, user directory deferred to story 3.0.
+- Now: + `users` directory (JWT upsert, `GET /users?q=`), members must be known users. No story 3.0 needed.
+
+### [2026-11-30] [PLAN] — 1.2 scope reverted 🟡 → 🟢 by owner
+- Final: three conversation endpoints only; user directory deferred to new story 3.0. Plan of 23:30 is back in force.

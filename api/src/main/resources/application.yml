@@ -8,6 +8,10 @@ spring:
   mongodb:
     # Replica set required (transactions, change streams). Defaults match compose.yaml host ports.
     uri: ${MONGO_URI:mongodb://localhost:27017/hdra?directConnection=true}
+  mvc:
+    # RFC 9457 application/problem+json for every 4xx/5xx the API returns.
+    problemdetails:
+      enabled: true
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6380}

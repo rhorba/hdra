@@ -1,0 +1,27 @@
+package ma.hdra.messaging.application;
+
+/** A request that breaks a conversation rule; the web adapter maps {@link Kind} to an HTTP status. */
+public class ConversationRuleException extends RuntimeException {
+
+    public enum Kind {
+        INVALID,
+        NOT_FOUND,
+        FORBIDDEN,
+        CONFLICT
+    }
+
+    private final Kind kind;
+
+    ConversationRuleException(Kind kind, String message) {
+        super(message);
+        this.kind = kind;
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    static ConversationRuleException invalid(String message) {
+        return new ConversationRuleException(Kind.INVALID, message);
+    }
+}

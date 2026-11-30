@@ -55,3 +55,24 @@
 - Summary: feature/1.1-mongo-migrations @ 2ffbd97 pushed; PR #2 → main (https://github.com/rhorba/hdra/pull/2)
 - CI: run 46516889156 green (api, web, security, images)
 - Status: complete
+
+### [2026-11-30 23:30] [PLAN] — Story 1.2 conversations REST (🟢)
+- B1 create + list: ConversationsApiIT first (MockMvc + jwt()), then domain/application/adapter in messaging; add starter-validation; ProblemDetail errors.
+- B2 members PATCH: admin-only add/remove, self-leave, last-admin guard, 256 cap, DIRECT → 409; authz tests.
+- B3 verify + ship: coverage ≥80%, Trivy, stories doc (+3.0 user directory), PR, CI green.
+- Awaiting owner confirmation.
+
+### [2026-11-30 23:40] [PLAN] — Story 1.2 revised for 🟡 (supersedes previous plan)
+- B1 users module: M005 users validator+indexes, JWT upsert filter (once/h per node), GET /users?q= (prefix, 2–50 chars, max 20, excludes self, returns id+name only).
+- B2 create + list conversations, memberIds validated against the directory (400 lists unknown ids).
+- B3 members PATCH (admin, self-leave, last-admin, 256 cap, DIRECT 409).
+- B4 verify + ship; docs: architecture adds `users` module, system design REST list, stories 1.2 text.
+- Awaiting owner confirmation.
+
+### [2026-11-30 23:45] [PLAN] — Story 1.2 back to 🟢 plan (23:30 entry); 🟡 plan withdrawn
+- Awaiting owner confirmation.
+
+### [2026-11-30 23:59] [EXECUTE] — 1.2 Batch 1: create + list conversations
+- ConversationsApiIT (17) written first; red on 404 for every test, then green.
+- messaging: domain (Conversation, Member, enums), application (ConversationService, repository port, rule exception), adapter/mongo repository, adapter/web controller + ProblemDetail advice; starter-validation; spring.mvc.problemdetails.enabled.
+- Full verify: 45 tests pass, ModularityTest green, line coverage 96.6%.
