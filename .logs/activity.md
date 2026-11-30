@@ -19,3 +19,9 @@
 ### [2026-11-30] [EXECUTE] — Sprint 0 B2 web skeleton (story 0.1b)
 - web/: Vite 8 + React 19 + TS strict + Tailwind v4 (ui-hdra tokens, OS dark mode), oxlint (template default, replaces ESLint) + Prettier, Vitest + RTL
 - lint ✅ · test 1/1 ✅ coverage 100% (threshold 80) · build ✅ (219 kB JS)
+
+### [2026-11-30] [EXECUTE] — Sprint 0 B3 local stack (story 0.2)
+- compose.yaml: mongo:7.0 single-node RS (self-initiating healthcheck), redis, kafka KRaft (INTERNAL/EXTERNAL listeners), keycloak 26.8.2 + realm-hdra.json (hdra-web PKCE, hdra-api audience, 2 test users)
+- app profile: Jib image hdra-api:local, `--scale app=2` → both replicas UP, 401 without token, distinct node ids (hostname fallback)
+- Host ports offset from Nuzul (redis 6380, kafka 9094, keycloak 8181); app uses random host ports (port ranges race under --scale)
+- MinIO dropped: images no longer published (Docker Hub/quay denied) → replacement decision deferred to Sprint 4
