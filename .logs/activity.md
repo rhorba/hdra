@@ -94,3 +94,8 @@
 - Approach: owner signed in and generated/pasted the token themselves; Claude navigated, imported nothing but `hdra` (key rhorba_hdra), checked Automatic Analysis was off, typed only the secret name.
 - Result: SONAR_TOKEN secret added (gh secret list). CI main run 46558046352: first attempt red — quality gate "Not computed" on first analysis (scanner treats NONE as fail); re-run → QUALITY GATE STATUS: PASSED, all 4 jobs green.
 - Verify: CI green on main (2f01b6d); Sonar: 97.5% coverage, 0 bugs, 0 vulns, 1 BLOCKER smell (java:S2699 ModularityTest has no assertion) to fix.
+
+### [2026-12-01 09:55] [SHIP] — ADR-8 SeaweedFS decision + Sonar S2699 fix
+- Summary: chore/sonar-and-storage-decision @ 19d4550 pushed; PR #4 (https://github.com/rhorba/hdra/pull/4).
+- CI: green on run 46617783663 (api + SonarCloud gate PASSED, web, security, images).
+- Status: complete

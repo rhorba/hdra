@@ -32,3 +32,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: POST/GET conversations, PATCH members (CAS on membersVersion), RFC 9457 errors; 63 tests, 98.1% coverage, CI green. Scope 🟢 (owner switched 🟢→🟡→🟢); story 3.0 user directory added.
 - Open: merge PR #3; this log commit is local-only (push gate) — cherry-pick onto the next branch; 0.4 k3s WS spike before 1.3; MinIO replacement (Sprint 4); SONAR_TOKEN.
 - Next: 0.4 spike, then 1.3 gateway (/ws, auth frame, session registry, ping/pong, frame validation).
+
+### [2026-12-01 09:55] SESSION_END — SonarCloud live, SeaweedFS chosen (PR #4)
+- Done: SONAR_TOKEN + project rhorba_hdra (gate passing on main); ADR-8 SeaweedFS; ModularityTest S2699 fixed.
+- Open: merge PR #4; this log commit is local-only (push gate) — cherry-pick onto the next branch.
+- Next: 0.4 k3s WebSocket spike, then 1.3 gateway.
