@@ -7,7 +7,7 @@
 #     docker compose --profile app up -d --scale app=2
 #
 # Keycloak http://localhost:8181 (admin/admin)
-# S3-compatible media storage arrives with Sprint 4 (MinIO no longer publishes images).
+# S3-compatible media storage (SeaweedFS, ADR-8) arrives with story 4.1.
 name: hdra
 
 services:

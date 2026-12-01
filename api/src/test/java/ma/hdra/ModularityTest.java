@@ -1,5 +1,10 @@
 package ma.hdra;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
@@ -11,11 +16,16 @@ class ModularityTest {
 
     @Test
     void modulesRespectBoundaries() {
-        MODULES.verify();
+        assertThatCode(MODULES::verify).doesNotThrowAnyException();
     }
 
     @Test
-    void writeModuleDocs() {
+    void writeModuleDocs() throws Exception {
         new Documenter(MODULES).writeModulesAsPlantUml().writeIndividualModulesAsPlantUml();
+
+        // Documenter's default output folder under Maven.
+        try (var files = Files.list(Path.of("target", "spring-modulith-docs"))) {
+            assertThat(files.map(Path::toString)).anyMatch(name -> name.endsWith(".puml"));
+        }
     }
 }

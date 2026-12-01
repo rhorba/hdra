@@ -25,7 +25,7 @@ Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave on
 3.3 Conversation list, message list, composer, ticks, offline banner. 3.4 Playwright: two users + second device.
 
 ## Sprint 4 — Media, encryption, limits
-4.1 Presign + upload + thumbnail consumer (MinIO locally). 4.2 Envelope encryption + key versioning.
+4.1 Presign + upload + thumbnail consumer (SeaweedFS locally, ADR-8). 4.2 Envelope encryption + key versioning.
 4.3 Bucket4j limits + socket caps. 4.4 Soft delete for everyone.
 
 ## Sprint 5 — AI, flags, jobs

@@ -87,3 +87,10 @@
 - Summary: feature/1.2-conversations-rest @ a66fe75 pushed; PR #3 (https://github.com/rhorba/hdra/pull/3).
 - CI: green on run 46544951319 (api, web, security, images).
 - Status: complete
+
+### [2026-12-01 09:20] [QUICK] — SonarCloud token + project setup
+- Specialist: devops-devsecops
+- Understand: owner asked for browser help to get SONAR_TOKEN.
+- Approach: owner signed in and generated/pasted the token themselves; Claude navigated, imported nothing but `hdra` (key rhorba_hdra), checked Automatic Analysis was off, typed only the secret name.
+- Result: SONAR_TOKEN secret added (gh secret list). CI main run 46558046352: first attempt red — quality gate "Not computed" on first analysis (scanner treats NONE as fail); re-run → QUALITY GATE STATUS: PASSED, all 4 jobs green.
+- Verify: CI green on main (2f01b6d); Sonar: 97.5% coverage, 0 bugs, 0 vulns, 1 BLOCKER smell (java:S2699 ModularityTest has no assertion) to fix.
