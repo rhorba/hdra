@@ -1,9 +1,18 @@
 package ma.hdra.messaging.adapter.mongo;
 
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.ReturnDocument;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import ma.hdra.messaging.application.ConversationRepository;
 import ma.hdra.messaging.domain.Conversation;
+import ma.hdra.messaging.domain.Member;
+import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -14,10 +23,20 @@ import org.springframework.stereotype.Repository;
 @Repository
 class MongoConversationRepository implements ConversationRepository {
 
+    private static final String COLLECTION = "conversations";
+
     private final MongoTemplate mongo;
 
     MongoConversationRepository(MongoTemplate mongo) {
         this.mongo = mongo;
+    }
+
+    @Override
+    public Optional<Conversation> findById(String id) {
+        if (!ObjectId.isValid(id)) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(mongo.findById(new ObjectId(id), Conversation.class));
     }
 
     @Override
@@ -34,6 +53,54 @@ class MongoConversationRepository implements ConversationRepository {
             // Only directKey_unique_sparse can collide: ids are fresh ObjectIds.
             throw new DirectConversationExists(e);
         }
+    }
+
+    /**
+     * One pipeline update: filter out removed members, append new ones, bump the version. A pipeline (not
+     * {@code $set members}) keeps fields other modules store on member subdocuments; {@code $literal} keeps user ids
+     * from ever being read as expressions.
+     */
+    @Override
+    public Optional<Conversation> changeMembers(
+            String id, long expectedVersion, Set<String> remove, List<Member> add, Instant now) {
+        var filter = new Document("_id", new ObjectId(id))
+                .append(
+                        "membersVersion",
+                        expectedVersion == 0
+                                ? new Document("$in", Arrays.asList(0L, null)) // absent on documents before 1.2
+                                : expectedVersion);
+        var kept = new Document(
+                "$filter",
+                new Document("input", "$members")
+                        .append("as", "m")
+                        .append(
+                                "cond",
+                                new Document(
+                                        "$not",
+                                        List.of(new Document(
+                                                "$in",
+                                                List.of(
+                                                        "$$m.userId",
+                                                        new Document("$literal", List.copyOf(remove))))))));
+        var added = new Document(
+                "$literal",
+                add.stream()
+                        .map(m -> new Document("userId", m.userId())
+                                .append("role", m.role().name())
+                                .append("joinedAt", Date.from(m.joinedAt())))
+                        .toList());
+        var set = new Document("members", new Document("$concatArrays", List.of(kept, added)))
+                .append(
+                        "membersVersion",
+                        new Document(
+                                "$add", List.of(new Document("$ifNull", Arrays.asList("$membersVersion", 0L)), 1L)))
+                .append("updatedAt", Date.from(now));
+        Document after = mongo.getCollection(COLLECTION)
+                .findOneAndUpdate(
+                        filter,
+                        List.of(new Document("$set", set)),
+                        new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
+        return Optional.ofNullable(after).map(d -> mongo.getConverter().read(Conversation.class, d));
     }
 
     @Override

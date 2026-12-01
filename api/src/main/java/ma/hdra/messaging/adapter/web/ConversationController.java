@@ -17,13 +17,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** System design §REST: {@code POST /conversations} (direct or group), {@code GET /conversations}. */
+/** System design §REST: {@code POST /conversations}, {@code GET /conversations}, {@code PATCH .../members}. */
 @RestController
 @RequestMapping("/api/v1/conversations")
 class ConversationController {
@@ -36,6 +38,10 @@ class ConversationController {
             @Pattern(regexp = USER_ID) String peerId,
             String title,
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> memberIds) {}
+
+    record ChangeMembersRequest(
+            @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> add,
+            @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> remove) {}
 
     record MemberView(String userId, MemberRole role) {}
 
@@ -73,6 +79,15 @@ class ConversationController {
         }
         var group = service.createGroup(me, request.title(), request.memberIds());
         return ResponseEntity.status(HttpStatus.CREATED).body(ConversationView.of(group));
+    }
+
+    /** ADMINs add/remove members; any member may remove themselves to leave. Returns the updated conversation. */
+    @PatchMapping("/{id}/members")
+    ConversationView changeMembers(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody ChangeMembersRequest request) {
+        return ConversationView.of(service.changeMembers(jwt.getSubject(), id, request.add(), request.remove()));
     }
 
     @GetMapping

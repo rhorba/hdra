@@ -24,4 +24,17 @@ public class ConversationRuleException extends RuntimeException {
     static ConversationRuleException invalid(String message) {
         return new ConversationRuleException(Kind.INVALID, message);
     }
+
+    /** Also used for non-members, so a conversation's existence is not revealed (security doc §4). */
+    static ConversationRuleException notFound() {
+        return new ConversationRuleException(Kind.NOT_FOUND, "Conversation not found.");
+    }
+
+    static ConversationRuleException forbidden(String message) {
+        return new ConversationRuleException(Kind.FORBIDDEN, message);
+    }
+
+    static ConversationRuleException conflict(String message) {
+        return new ConversationRuleException(Kind.CONFLICT, message);
+    }
 }

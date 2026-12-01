@@ -76,3 +76,9 @@
 - ConversationsApiIT (17) written first; red on 404 for every test, then green.
 - messaging: domain (Conversation, Member, enums), application (ConversationService, repository port, rule exception), adapter/mongo repository, adapter/web controller + ProblemDetail advice; starter-validation; spring.mvc.problemdetails.enabled.
 - Full verify: 45 tests pass, ModularityTest green, line coverage 96.6%.
+
+### [2026-12-01 00:30] [EXECUTE] — 1.2 Batch 2: PATCH members
+- ConversationMembersApiIT (18) written first; 16 red (404), then green.
+- Rules: ADMIN add/remove, self-leave, last admin 409, 2–256 members 409, DIRECT 409, non-member/unknown/malformed id 404, empty/overlap/bad id 400.
+- Atomicity: CAS on new `membersVersion` (absent = 0) + pipeline update ($filter/$concatArrays, $literal ids) keeps other member fields (2.2 receipts). 8 concurrent adds all kept (retry ≤10).
+- Full verify: 63 tests pass, ModularityTest green, line coverage 98.1%.
