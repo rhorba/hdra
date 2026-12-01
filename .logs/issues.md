@@ -26,3 +26,8 @@
 - Tests: 63 passed / 0 failed (ConversationsApiIT 17, ConversationMembersApiIT 18, SchemaIntegrityIT 18, MigrationRunnerIT 8, HdraApiApplicationIT 2) + ModularityTest 2
 - Security: pass — Trivy fs (vuln+secret, HIGH/CRITICAL) clean incl. new starter-validation; authz review: non-member 404 (no existence leak), ADMIN check before any write, user ids pattern-validated, ids passed to pipeline as $literal, list sizes bounded (256), limit 1–100.
 - Status: pass
+
+### [2026-12-01 09:40] [VERIFY] — ADR-8 SeaweedFS docs + Sonar S2699 fix in ModularityTest
+- Tests: 63 passed / 0 failed (ModularityTest now asserts verify() and that PlantUML docs were written)
+- Security: pass — no dependency or main-code change; .env.example holds local placeholder S3 creds only
+- Status: pass

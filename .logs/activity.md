@@ -82,3 +82,15 @@
 - Rules: ADMIN add/remove, self-leave, last admin 409, 2–256 members 409, DIRECT 409, non-member/unknown/malformed id 404, empty/overlap/bad id 400.
 - Atomicity: CAS on new `membersVersion` (absent = 0) + pipeline update ($filter/$concatArrays, $literal ids) keeps other member fields (2.2 receipts). 8 concurrent adds all kept (retry ≤10).
 - Full verify: 63 tests pass, ModularityTest green, line coverage 98.1%.
+
+### [2026-12-01 00:40] [SHIP] — Story 1.2 conversations REST
+- Summary: feature/1.2-conversations-rest @ a66fe75 pushed; PR #3 (https://github.com/rhorba/hdra/pull/3).
+- CI: green on run 46544951319 (api, web, security, images).
+- Status: complete
+
+### [2026-12-01 09:20] [QUICK] — SonarCloud token + project setup
+- Specialist: devops-devsecops
+- Understand: owner asked for browser help to get SONAR_TOKEN.
+- Approach: owner signed in and generated/pasted the token themselves; Claude navigated, imported nothing but `hdra` (key rhorba_hdra), checked Automatic Analysis was off, typed only the secret name.
+- Result: SONAR_TOKEN secret added (gh secret list). CI main run 46558046352: first attempt red — quality gate "Not computed" on first analysis (scanner treats NONE as fail); re-run → QUALITY GATE STATUS: PASSED, all 4 jobs green.
+- Verify: CI green on main (2f01b6d); Sonar: 97.5% coverage, 0 bugs, 0 vulns, 1 BLOCKER smell (java:S2699 ModularityTest has no assertion) to fix.

@@ -37,11 +37,18 @@ modules declare `Migration` beans (`id` + `apply(MongoTemplate)`); at startup th
 `migrations`. A lock document in `migrationLock` (5-minute expiry, taken over if its holder died) lets one replica migrate
 while the others wait. A failure stops startup and is retried on the next start. Shipped migrations are never edited.
 
+### ADR-8: SeaweedFS as the local S3-compatible store
+MinIO no longer publishes container images (pulls failed in Sprint 0). Local and test media storage uses SeaweedFS
+(`chrislusf/seaweedfs`, Apache-2.0, `weed server -s3`): one container for compose and Testcontainers, real S3 API with
+presigned PUT/GET checked server-side. Considered: Adobe S3Mock (test-only, partial signature checks), Garage (AGPL,
+needs a cluster layout step), RustFS (young, breaking changes), LocalStack (heavy, account token). Production stays on
+AWS S3 + CloudFront (story 6.2); the app only talks the S3 API, so the store is a config change. Wired in story 4.1.
+
 ## 3. Package layout
 ```
 ma.hdra.{gateway,messaging,fanout,receipts,presence,media,ai,jobs,shared}.{domain,application,adapter}
 ```
 
 ## 4. Infrastructure
-Local `compose.yaml`: MongoDB (single-node replica set), Redis, Kafka (KRaft), Keycloak (realm `hdra`), S3-compatible store (Sprint 4: MinIO no longer publishes images; replacement TBD), Mailpit (not needed), Ollama (optional profile).
+Local `compose.yaml`: MongoDB (single-node replica set), Redis, Kafka (KRaft), Keycloak (realm `hdra`), S3-compatible store SeaweedFS (ADR-8, from Sprint 4), Mailpit (not needed), Ollama (optional profile).
 Prod: k3s via Helm; Mongo via the MongoDB Community Operator; Redis, Kafka and Keycloak shared with Nuzul in separate namespaces/realms.

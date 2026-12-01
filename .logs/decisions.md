@@ -26,3 +26,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-11-30] [BRAINSTORM] — 1.2 final: owner picked 🟢
 - Supersedes the 🟡 revision. No `users` module in 1.2; story 3.0 (user directory + search) added at ship.
+
+### [2026-12-01] [BRAINSTORM] — MinIO replacement: owner picked SeaweedFS (ADR-8)
+- Options checked pullable today: SeaweedFS, Adobe S3Mock, Garage, RustFS, LocalStack. Picked SeaweedFS (Apache-2.0, one container, real presigned URLs).
+- YAGNI: decision + docs now; container/Testcontainers wiring in story 4.1. Prod stays AWS S3 + CloudFront (6.2).
