@@ -27,3 +27,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-11-30 23:20] SESSION_START — Story 1.2 conversations REST
 - PR #2 merged by owner. Branch feature/1.2-conversations-rest from main; 1.1 log commit cherry-picked (bc1afad).
+
+### [2026-12-01 00:40] SESSION_END — Story 1.2 shipped as PR #3
+- Done: POST/GET conversations, PATCH members (CAS on membersVersion), RFC 9457 errors; 63 tests, 98.1% coverage, CI green. Scope 🟢 (owner switched 🟢→🟡→🟢); story 3.0 user directory added.
+- Open: merge PR #3; this log commit is local-only (push gate) — cherry-pick onto the next branch; 0.4 k3s WS spike before 1.3; MinIO replacement (Sprint 4); SONAR_TOKEN.
+- Next: 0.4 spike, then 1.3 gateway (/ws, auth frame, session registry, ping/pong, frame validation).
