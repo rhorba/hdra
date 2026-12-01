@@ -82,3 +82,8 @@
 - Rules: ADMIN add/remove, self-leave, last admin 409, 2–256 members 409, DIRECT 409, non-member/unknown/malformed id 404, empty/overlap/bad id 400.
 - Atomicity: CAS on new `membersVersion` (absent = 0) + pipeline update ($filter/$concatArrays, $literal ids) keeps other member fields (2.2 receipts). 8 concurrent adds all kept (retry ≤10).
 - Full verify: 63 tests pass, ModularityTest green, line coverage 98.1%.
+
+### [2026-12-01 00:40] [SHIP] — Story 1.2 conversations REST
+- Summary: feature/1.2-conversations-rest @ a66fe75 pushed; PR #3 (https://github.com/rhorba/hdra/pull/3).
+- CI: green on run 46544951319 (api, web, security, images).
+- Status: complete
