@@ -34,7 +34,7 @@ from Nuzul in separate namespaces/realms where that is safe, and adds MongoDB on
 ## 7. Risks
 | Risk | Mitigation |
 |---|---|
-| WebSocket behind Traefik + OCI LB idle timeouts | Ping every 25 s; LB idle timeout ≥ 120 s; verified in Sprint 0 |
+| WebSocket behind Traefik + OCI LB idle timeouts | Ping every 25 s; LB idle timeout ≥ 120 s; verified in Sprint 0 — spike 0.4 passed (10 min with pings, 10 min silent; no LB in the path today) |
 | LLM cost and data leaving the server | Flag off by default, opt-in per group, 10/day/user cap; the provider is configurable (a local Ollama model works too) |
 | Flaky real-time tests | Awaitility with explicit timeouts; no sleeps |
 

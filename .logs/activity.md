@@ -99,3 +99,18 @@
 - Summary: chore/sonar-and-storage-decision @ 19d4550 pushed; PR #4 (https://github.com/rhorba/hdra/pull/4).
 - CI: green on run 46617783663 (api + SonarCloud gate PASSED, web, security, images).
 - Status: complete
+
+### [2026-12-01 10:30] [EXECUTE] — 0.4 spike: access to OCI k3s
+- Found via console: node mizan-node 144.24.200.83 (A1 4 OCPU/24 GB, eu-marseille-1); no OCI load balancer in the path (Traefik on the node, 80/443 open).
+- SSH blocked: owner's ISP IP changed. Owner approved updating the SSH rule; done the documented way (mizan-v2 infra/terraform/main admin_cidr 196.75.208.53/32 → 196.75.112.116/32, pinned terraform 1.16.5 image). Plan: 1 change, 0 add, 0 destroy; applied. Port 22 open from owner IP only.
+
+### [2026-12-01 11:00] [PLAN] — 0.4 spike run
+- Namespace hdra-spike: stdlib Python WS echo (python:3.13-alpine, UID 10001, ConfigMap code), Service, IngressRoute Host(`ws-spike.144.24.200.83.sslip.io`) on websecure with Traefik default TLS (no LE cert).
+- Laptop client (stdlib): A) 10 min, ping + echo every 25 s; B) one message, 10 min silent, one message. Both in parallel.
+- Then delete namespace; record results in devops doc + Mizan note. Artifacts in spikes/0.4-ws-traefik/.
+
+### [2026-12-01 11:35] [EXECUTE] — 0.4 spike run on OCI k3s
+- Deployed ns hdra-spike (stdlib Python echo, UID 10001, read-only FS, 200m/64Mi limits; IngressRoute ws-spike.144.24.200.83.sslip.io, Traefik default TLS).
+- A: ping+echo every 25 s → PASS, 24 rounds, held 603 s, 94–110 ms. B: 600 s silent → PASS, echo after silence.
+- Namespace deleted (NotFound confirmed, no spike IngressRoute left). Server-log tracebacks = readiness tcpSocket probes (no request bytes), not WS drops.
+- Docs: devops (results + LB note), stories 0.4 done, PRD risk row.

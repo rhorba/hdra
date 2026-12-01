@@ -13,7 +13,11 @@ helm lint + kubeconform; terraform validate; Playwright two-user E2E on `main` w
 | hdra-web | nginx | 32 MB |
 | MongoDB 7 | Community Operator, 1-member replica set, nightly `mongodump` to S3 | 768 MB |
 | Redis, Kafka, Keycloak, observability | **Shared with Nuzul** (own topics, DB index, realm) | +128 MB |
-Traefik: WebSocket upgrade passes through by default; set the OCI load balancer idle timeout to ≥ 120 s.
+Traefik: WebSocket upgrade passes through by default. **Spike 0.4 (2026-12-01, `spikes/0.4-ws-traefik/`)** on the shared node
+(k3s v1.37.1, Traefik 3.7.13, `websecure`, no OCI load balancer in the path — clients reach Traefik on the node's public IP):
+a socket with ping + echo every 25 s held 603 s with no drop (24 rounds, 94–110 ms); a socket left **silent for 600 s** still echoed.
+Traefik's default `readTimeout` (60 s) does not cut upgraded connections. The 25 s ping stays (mobile NATs, future LB).
+If an OCI load balancer is ever added in front, set its idle timeout ≥ 120 s and re-run the spike.
 
 ## AWS (Terraform)
 S3 bucket `hdra-media-<suffix>` (private; lifecycle deletes `orphan/` after 1 day) · CloudFront with OAC and a **trusted key group** for signed URLs ·

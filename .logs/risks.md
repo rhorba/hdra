@@ -10,3 +10,9 @@
 
 ### [2026-12-01] Member ids are not checked against real users until story 3.0
 - 🟢 choice for 1.2: any well-formed id can be added to a group or DIRECT. Impact low (no data leak; a typo creates an orphan member). Mitigation: story 3.0 user directory.
+
+### [2026-12-01] OCI LB timeout risk does not apply today
+- No OCI load balancer exists; WebSockets reach Traefik on the node directly. The spike measures Traefik + OCI conntrack instead; devops doc's "LB idle timeout ≥ 120 s" note to be corrected with spike results.
+
+### [2026-12-01] [CLOSED] WebSocket idle timeouts behind Traefik on k3s
+- Spike 0.4 passed: 10 min with 25 s pings and 10 min fully idle, no drop. Re-run if a load balancer is added.

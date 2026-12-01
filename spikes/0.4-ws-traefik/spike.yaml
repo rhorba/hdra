@@ -1,0 +1,71 @@
+# Story 0.4 spike: WebSocket echo behind Traefik on the shared k3s node. Throwaway:
+#   kubectl create configmap echo-server -n hdra-spike --from-file=echo_server.py
+#   kubectl apply -f spike.yaml        ...        kubectl delete namespace hdra-spike
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hdra-spike
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: hdra-spike
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: echo }
+  template:
+    metadata:
+      labels: { app: echo }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: echo
+          image: python:3.13-alpine
+          command: ["python", "-u", "/app/echo_server.py"]
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            tcpSocket: { port: 8080 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: code, mountPath: /app }
+      volumes:
+        - name: code
+          configMap: { name: echo-server }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: hdra-spike
+spec:
+  selector: { app: echo }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: echo
+  namespace: hdra-spike
+spec:
+  entryPoints: ["websecure"]
+  routes:
+    - match: Host(`ws-spike.144.24.200.83.sslip.io`)
+      kind: Rule
+      services:
+        - name: echo
+          port: 80
+  tls: {} # Traefik default (self-signed) cert: no Let's Encrypt order for a throwaway route

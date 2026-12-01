@@ -37,3 +37,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: SONAR_TOKEN + project rhorba_hdra (gate passing on main); ADR-8 SeaweedFS; ModularityTest S2699 fixed.
 - Open: merge PR #4; this log commit is local-only (push gate) — cherry-pick onto the next branch.
 - Next: 0.4 k3s WebSocket spike, then 1.3 gateway.
+
+### [2026-12-01 10:50] SESSION_END — 0.4 spike: access ready, spike not started (usage limit)
+- Done: SSH rule updated via Mizan Terraform (owner IP), kubeconfig at ~/.kube/oci-k3s.yaml (context oci-k3s, via SSH tunnel to 127.0.0.1:6443), kubectl works. Note left in ../mizan-v2/.logs/sessions.md.
+- Findings: Traefik 3.7.13 (web/websecure), no OCI LB, routes use *.144.24.200.83.sslip.io + letsencrypt ClusterIssuer; web has a catch-all http→https (mizan/http-to-https).
+- Next: PLAN for spike — namespace hdra-spike, own echo server, IngressRoute Host(`ws-spike.144.24.200.83.sslip.io`) on websecure, 10-min 25 s ping test + no-ping idle test, delete namespace, update devops doc + mizan note. Branch chore/sonar-and-storage-decision holds local log commit 23311dd (cherry-pick).

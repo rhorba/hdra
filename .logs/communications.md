@@ -17,3 +17,8 @@
 - Scope (system design §REST): POST /conversations (direct|group), GET /conversations, PATCH /conversations/{id}/members.
 - Authz (security §4): membership + group ADMIN for member management. Users = Keycloak `sub`.
 - Gap found: UX flow 1 "search users by name" needs a user directory; no story owns it.
+
+### [2026-12-01] [UNDERSTAND] — Story 0.4 spike: WebSocket through Traefik on k3s
+- Track: Standard (infra on shared prod cluster). Goal: 1 WS held 10 min with 25 s pings, zero drops, through Traefik (+ OCI LB).
+- Owner picked the machine: OCI k3s (real prod path). No kubectl context for it on this laptop yet (contexts: docker-desktop, kind-devops-demo, minikube).
+- Needed from owner: cluster access (kubeconfig) and the public entry point (LB IP or domain).

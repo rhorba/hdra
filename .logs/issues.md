@@ -31,3 +31,8 @@
 - Tests: 63 passed / 0 failed (ModularityTest now asserts verify() and that PlantUML docs were written)
 - Security: pass — no dependency or main-code change; .env.example holds local placeholder S3 creds only
 - Status: pass
+
+### [2026-12-01 11:40] [VERIFY] — Story 0.4 WebSocket spike through Traefik on k3s
+- Tests: 2 passed / 0 failed (10-min 25 s ping test; 600 s idle test) + smoke 5/5
+- Security: pass — spike pod non-root/read-only/caps dropped, no secrets, self-signed TLS only, namespace deleted; SSH rule still /32 owner-only
+- Status: pass
