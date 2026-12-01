@@ -20,6 +20,7 @@ Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave on
 2.2 Receipts with `$max` + fan-out to sender devices. 2.3 Presence, last seen, typing. 2.4 `MembershipAuthzIT`.
 
 ## Sprint 3 — Offline + React app
+3.0 User directory: store id/name/email from the token on sign-in, `GET /users?q=` prefix search (id + name only), reject unknown member ids (deferred from 1.2, UX flow 1).
 3.1 `POST /sync` + `OfflineSyncIT`. 3.2 React: auth, ChatSocket, MessageStore, OutboxQueue, gap repair + `GapRepairTest`.
 3.3 Conversation list, message list, composer, ticks, offline banner. 3.4 Playwright: two users + second device.
 

@@ -9,6 +9,7 @@ MongoDB 7 runs as a replica set (one node locally and in the demo, three in the 
 The collections are listed in `system-design-hdra.md`, Step 2. Every collection gets a `$jsonSchema` validator (created by a migration, ADR-7):
 - `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
 - `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
+  Member changes are a compare-and-set on `membersVersion` (absent = 0) with a pipeline update, so fields other modules keep on a member (receipt cursors) survive.
 
 | Index | Purpose |
 |---|---|

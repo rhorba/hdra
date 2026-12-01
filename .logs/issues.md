@@ -21,3 +21,8 @@
 - Tests: 30 passed / 0 failed (ModularityTest 2, HdraApiApplicationIT 2, MigrationRunnerIT 8, SchemaIntegrityIT 18)
 - Security: pass — Trivy fs clean (0 HIGH/CRITICAL, 0 secrets); schemas/index specs are constants, no user input; logs carry migration ids only
 - Status: pass
+
+### [2026-12-01 00:25] [VERIFY] — Story 1.2 conversations REST
+- Tests: 63 passed / 0 failed (ConversationsApiIT 17, ConversationMembersApiIT 18, SchemaIntegrityIT 18, MigrationRunnerIT 8, HdraApiApplicationIT 2) + ModularityTest 2
+- Security: pass — Trivy fs (vuln+secret, HIGH/CRITICAL) clean incl. new starter-validation; authz review: non-member 404 (no existence leak), ADMIN check before any write, user ids pattern-validated, ids passed to pipeline as $literal, list sizes bounded (256), limit 1–100.
+- Status: pass
