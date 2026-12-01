@@ -114,3 +114,7 @@
 - A: ping+echo every 25 s → PASS, 24 rounds, held 603 s, 94–110 ms. B: 600 s silent → PASS, echo after silence.
 - Namespace deleted (NotFound confirmed, no spike IngressRoute left). Server-log tracebacks = readiness tcpSocket probes (no request bytes), not WS drops.
 - Docs: devops (results + LB note), stories 0.4 done, PRD risk row.
+
+### [2026-12-01 11:55] [SHIP] — Story 0.4 WebSocket spike
+- Summary: spike/0.4-ws-traefik @ c65e860 pushed; PR #5 (https://github.com/rhorba/hdra/pull/5). CI green (api+Sonar, web, security, images). SSH tunnel closed.
+- Status: complete
