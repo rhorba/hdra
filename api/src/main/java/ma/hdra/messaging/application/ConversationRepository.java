@@ -1,0 +1,38 @@
+package ma.hdra.messaging.application;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import ma.hdra.messaging.domain.Conversation;
+import ma.hdra.messaging.domain.Member;
+
+/** Port to the conversation store (Mongo adapter). */
+public interface ConversationRepository {
+
+    Optional<Conversation> findById(String id);
+
+    Optional<Conversation> findByDirectKey(String directKey);
+
+    /**
+     * Removes and adds members in one atomic write, only if {@code membersVersion} is still {@code expectedVersion}.
+     * Other fields on the remaining members (receipt cursors) are kept.
+     *
+     * @return the updated conversation, or empty when another change won the race
+     */
+    Optional<Conversation> changeMembers(
+            String id, long expectedVersion, Set<String> remove, List<Member> add, Instant now);
+
+    /** @throws DirectConversationExists when another request created the same DIRECT pair first. */
+    Conversation insert(Conversation conversation);
+
+    /** The member's conversations, most recently updated first. */
+    List<Conversation> findForMember(String userId, int limit);
+
+    /** Thrown by {@link #insert} when the unique {@code directKey} index refuses a second conversation per pair. */
+    class DirectConversationExists extends RuntimeException {
+        public DirectConversationExists(Throwable cause) {
+            super(cause);
+        }
+    }
+}

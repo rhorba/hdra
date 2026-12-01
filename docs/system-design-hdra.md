@@ -90,6 +90,17 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 `GET /conversations/{id}/messages?beforeSeq&limit` · `POST /sync` · `POST /media/presign` ·
 `POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /messages/{id}` (soft delete for everyone, within 1 h)
 
+Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
+
+| Endpoint | Body | Result |
+|---|---|---|
+| `POST /conversations` | `{type:"DIRECT", peerId}` | 201 new, or 200 with the existing conversation for that pair (race-safe through `directKey`) |
+| `POST /conversations` | `{type:"GROUP", title (1–100), memberIds}` | 201; the creator is `ADMIN`, the others `MEMBER`; 2–256 members |
+| `GET /conversations?limit=50` | — | The caller's conversations by `updatedAt` desc; `limit` 1–100 |
+| `PATCH /conversations/{id}/members` | `{add:[], remove:[]}` | 200 updated conversation. Only `ADMIN` changes others (403); any member may remove themselves; the last admin cannot leave, size stays 2–256, DIRECT never changes (409); non-member 404 |
+
+Response shape: `{id, type, title, members:[{userId, role}], lastSeq, updatedAt}`.
+
 ### Storage choices
 | Store | Holds | Why |
 |---|---|---|
