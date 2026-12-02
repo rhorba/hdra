@@ -159,3 +159,9 @@
 - ClientFrame.Send {clientMsgId, conversationId, messageType: TEXT, body} (renamed from `type`: that is the frame discriminator; system design updated), ServerFrame.Ack {clientMsgId, seq, serverTs ms}, error frames carry clientMsgId.
 - SendRateLimiter: Bucket4j 8.14.0 per user on this node (burst 20, 5/s), dropped on the user's last close → RATE_LIMITED. Storage failure → error UNAVAILABLE, socket kept (client retries with the same clientMsgId).
 - Full verify: unit 42/42, IT 89/89, coverage gate met.
+
+### [2026-12-02 19:15] [SHIP] — Story 1.4 send (PR #7)
+- Summary: feature/1.4-send @ 9fc9750, PR https://github.com/rhorba/hdra/pull/7.
+- CI: run 1 red (Sonar S6218) → fixed → run 2 green (api verify + Sonar, web, Trivy, image).
+- No video: backend-only story (rule 9).
+- Status: complete
