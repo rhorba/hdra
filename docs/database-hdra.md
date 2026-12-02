@@ -25,6 +25,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 2. **Ack only after the insert is acknowledged** (`WriteConcern.MAJORITY` in prod).
 3. **Receipts use `$max`**, so a late DELIVERED never lowers a READ cursor and cursors never go backwards.
 4. **Bodies are stored encrypted** (`bodyEnc`, `keyVersion`); plaintext is never written, including in logs.
+   Interim (story 1.4): AES-256-GCM under `HDRA_MASTER_KEY` directly, `keyVersion: 1`, conversation id as AAD, layout IV(12) ‖ ciphertext ‖ tag. Story 4.2 introduces per-conversation data keys as `keyVersion ≥ 2`; version-1 bodies stay readable.
 5. Gaps in seq are legal. Code must never assume `seq` is contiguous.
 
 ## 4. Integrity tests (Testcontainers)

@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import ma.hdra.gateway.adapter.ws.FrameCodec.FrameRejected;
 import ma.hdra.gateway.adapter.ws.FrameCodec.Reason;
+import ma.hdra.messaging.MessageSender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -62,15 +63,25 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final FrameCodec codec;
     private final SessionRegistry registry;
     private final JwtDecoder jwtDecoder;
+    private final MessageSender messages;
+    private final SendRateLimiter rateLimiter;
     private final Duration authDeadline;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     private final ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(
             1, Thread.ofVirtual().name("ws-timer").factory());
 
-    GatewayHandler(FrameCodec codec, SessionRegistry registry, JwtDecoder jwtDecoder, GatewayProperties properties) {
+    GatewayHandler(
+            FrameCodec codec,
+            SessionRegistry registry,
+            JwtDecoder jwtDecoder,
+            MessageSender messages,
+            SendRateLimiter rateLimiter,
+            GatewayProperties properties) {
         this.codec = codec;
         this.registry = registry;
         this.jwtDecoder = jwtDecoder;
+        this.messages = messages;
+        this.rateLimiter = rateLimiter;
         this.authDeadline = properties.authDeadline();
         // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
         timers.setRemoveOnCancelPolicy(true);
@@ -116,6 +127,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         switch (frame) {
             case ClientFrame.Auth ignored -> send(conn, new ServerFrame.Error(null, "ALREADY_AUTHENTICATED"));
             case ClientFrame.Ping ignored -> send(conn, new ServerFrame.Pong());
+            case ClientFrame.Send outgoing -> handleSend(conn, outgoing);
         }
     }
 
@@ -146,6 +158,36 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     @Override
     public void destroy() {
         timers.shutdownNow();
+    }
+
+    /** Story 1.4: rate limit → {@link MessageSender} (seq, membership, dedupe, encryption) → ack or error. */
+    private void handleSend(Connection conn, ClientFrame.Send frame) {
+        var userId = userIdOf(conn);
+        if (!rateLimiter.tryAcquire(userId)) {
+            send(conn, new ServerFrame.Error(frame.clientMsgId(), "RATE_LIMITED"));
+            return;
+        }
+        MessageSender.Result result;
+        try {
+            result = messages.send(userId, deviceIdOf(conn), frame.conversationId(), frame.clientMsgId(), frame.body());
+        } catch (RuntimeException e) {
+            // Storage trouble: the client keeps the message in its outbox and retries; the clientMsgId makes that safe.
+            log.warn("send failed: {}", e.getClass().getSimpleName());
+            send(conn, new ServerFrame.Error(frame.clientMsgId(), "UNAVAILABLE"));
+            return;
+        }
+        switch (result) {
+            case MessageSender.Result.Ack ack ->
+                send(
+                        conn,
+                        new ServerFrame.Ack(
+                                frame.clientMsgId(), ack.seq(), ack.serverTs().toEpochMilli()));
+            case MessageSender.Result.Rejected rejected ->
+                send(
+                        conn,
+                        new ServerFrame.Error(
+                                frame.clientMsgId(), rejected.reason().name()));
+        }
     }
 
     private void reject(Connection conn, Reason reason) {
@@ -210,6 +252,15 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         }
         if (anonymous) {
             close(conn.socket, UNAUTHENTICATED);
+        }
+    }
+
+    private String deviceIdOf(Connection conn) {
+        conn.lock.lock();
+        try {
+            return conn.deviceId;
+        } finally {
+            conn.lock.unlock();
         }
     }
 

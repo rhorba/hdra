@@ -1,8 +1,11 @@
 package ma.hdra;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
@@ -29,5 +32,14 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     KafkaContainer kafkaContainer() {
         return new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"));
+    }
+
+    /** Story 1.4: the app fails fast without HDRA_MASTER_KEY, so every test context gets a fresh random one. */
+    @Bean
+    DynamicPropertyRegistrar masterKey() {
+        var key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        var encoded = Base64.getEncoder().encodeToString(key);
+        return registry -> registry.add("hdra.crypto.master-key", () -> encoded);
     }
 }

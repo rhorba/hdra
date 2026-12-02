@@ -79,8 +79,8 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 |---|---|
 | C→S | `auth {accessToken, deviceId}` (first frame, within 5 s; tokens never go in the URL) |
 | S→C | `authenticated {userId}` (reply to a valid `auth`) · `error {code}` for a bad frame after auth: `MALFORMED`, `UNKNOWN_TYPE`, `INVALID`, `ALREADY_AUTHENTICATED` |
-| C→S | `send {clientMsgId, conversationId, type, body | mediaKey}` |
-| S→C | `ack {clientMsgId, seq, serverTs}` · `error {clientMsgId, code}` |
+| C→S | `send {clientMsgId, conversationId, messageType, body | mediaKey}` (`messageType`: `type` is the frame discriminator; `body` 1–4000 chars, not blank; `clientMsgId` ≤ 64) |
+| S→C | `ack {clientMsgId, seq, serverTs}` (`serverTs` epoch ms) · `error {clientMsgId, code}`: `NOT_MEMBER` (also an unknown conversation), `RATE_LIMITED`, `UNAVAILABLE` (retry with the same clientMsgId) |
 | S→C | `msg {conversationId, seq, senderId, …}` |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` |
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` |

@@ -13,6 +13,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.application.ConversationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,11 +30,14 @@ import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Story 1.3: /ws protocol, auth deadline, token expiry, frame validation (test strategy §WebSocket). */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "hdra.gateway.auth-deadline=1s")
+        properties = {"hdra.gateway.auth-deadline=1s", "hdra.gateway.send-burst=5", "hdra.gateway.send-refill-every=1h"
+        })
 @Import({TestcontainersConfiguration.class, GatewayIT.StubJwt.class})
 class GatewayIT {
 
@@ -74,6 +78,14 @@ class GatewayIT {
 
     @Autowired
     GatewayHandler handler;
+
+    @Autowired
+    SendRateLimiter rateLimiter;
+
+    @Autowired
+    ConversationService conversations;
+
+    final JsonMapper json = JsonMapper.builder().build();
 
     @Test
     void authenticatesThenAnswersPings() throws Exception {
@@ -222,6 +234,101 @@ class GatewayIT {
                         .execute(new TestClient(), headers, uri())
                         .get(WAIT.toSeconds(), TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class);
+    }
+
+    // ---- story 1.4: send ----
+
+    @Test
+    void aSendIsAckedWithItsSeqAndARetryGetsTheSameAck() throws Exception {
+        var conversationId =
+                conversations.startDirect("send-a", "send-b").conversation().id();
+        var client = authenticated("send-a", "web-1");
+
+        client.send(sendFrame("m-1", conversationId, "hello"));
+        var ack = json.readTree(client.next());
+        assertThat(ack.get("type").asString()).isEqualTo("ack");
+        assertThat(ack.get("clientMsgId").asString()).isEqualTo("m-1");
+        assertThat(ack.get("seq").asLong()).isEqualTo(1);
+        assertThat(ack.get("serverTs").asLong()).isPositive();
+
+        client.send(sendFrame("m-1", conversationId, "hello"));
+        assertThat(json.readTree(client.next())).isEqualTo(ack);
+        client.close();
+    }
+
+    @Test
+    void aNonMemberGetsAnErrorTiedToItsMessage() throws Exception {
+        var conversationId =
+                conversations.startDirect("nm-x", "nm-y").conversation().id();
+        var client = authenticated("nm-intruder", "web-1");
+
+        client.send(sendFrame("m-9", conversationId, "let me in"));
+
+        assertThat(error(client.next())).containsExactly("m-9", "NOT_MEMBER");
+
+        // A malformed id answers exactly like a real conversation the sender is not in.
+        client.send(sendFrame("m-10", "nope", "hi"));
+        assertThat(error(client.next())).containsExactly("m-10", "NOT_MEMBER");
+        client.close();
+    }
+
+    @Test
+    void anInvalidSendIsAnsweredAndTheSocketStays() throws Exception {
+        var client = authenticated("inv-a", "web-1");
+
+        client.send("{\"type\":\"send\",\"clientMsgId\":\"m-1\",\"conversationId\":\"nope\"}");
+        assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
+
+        client.send("{\"type\":\"ping\"}");
+        assertThat(client.next()).isEqualTo("{\"type\":\"pong\"}");
+        client.close();
+    }
+
+    @Test
+    void aBurstAboveTheBucketIsRateLimitedAndAReconnectDoesNotResetIt() throws Exception {
+        var conversationId =
+                conversations.startDirect("rl-a", "rl-b").conversation().id();
+        var client = authenticated("rl-a", "web-1");
+
+        for (int i = 0; i < 10; i++) {
+            client.send(sendFrame("m-" + i, conversationId, "spam " + i));
+        }
+        int acks = 0;
+        int limited = 0;
+        for (int i = 0; i < 10; i++) {
+            var frame = json.readTree(client.next());
+            if (frame.get("type").asString().equals("ack")) {
+                acks++;
+            } else if (frame.get("code").asString().equals("RATE_LIMITED")) {
+                assertThat(frame.get("clientMsgId").asString()).startsWith("m-");
+                limited++;
+            }
+        }
+        // Burst 5, refill one per hour in this test: exactly the burst gets through.
+        assertThat(acks).isEqualTo(5);
+        assertThat(limited).isEqualTo(5);
+
+        // Closing every socket and reconnecting does not buy a fresh burst, even after a sweep.
+        client.close();
+        awaitTrue(() -> registry.sessionsOf("rl-a").isEmpty());
+        rateLimiter.sweep();
+        assertThat(rateLimiter.isTracked("rl-a")).isTrue();
+        var again = authenticated("rl-a", "web-1");
+        again.send(sendFrame("m-after", conversationId, "still limited"));
+        assertThat(error(again.next())).containsExactly("m-after", "RATE_LIMITED");
+        again.close();
+    }
+
+    private static String sendFrame(String clientMsgId, String conversationId, String body) {
+        return "{\"type\":\"send\",\"clientMsgId\":\"" + clientMsgId + "\",\"conversationId\":\"" + conversationId
+                + "\",\"messageType\":\"TEXT\",\"body\":\"" + body + "\"}";
+    }
+
+    private java.util.List<String> error(String frame) {
+        JsonNode node = json.readTree(frame);
+        assertThat(node.get("type").asString()).isEqualTo("error");
+        return java.util.List.of(
+                node.get("clientMsgId").asString(), node.get("code").asString());
     }
 
     private TestClient authenticated(String userId, String deviceId) throws Exception {

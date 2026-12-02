@@ -91,6 +91,8 @@ services:
       OIDC_AUDIENCE: hdra-api
       # Keys come from Keycloak over the compose network; the issuer above is only compared with the token's iss.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/hdra/protocol/openid-connect/certs
+      # From .env; every replica needs the same key. Unset, the app refuses to start (story 1.4).
+      HDRA_MASTER_KEY: ${HDRA_MASTER_KEY:-}
       # HDRA_NODE_ID unset on purpose: each replica falls back to its container hostname, so node:{id} channels differ.
     # Random host port per replica (port ranges race under --scale). Find one: docker compose port --index 1 app 8080
     ports: ["8080"]
