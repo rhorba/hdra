@@ -1,0 +1,231 @@
+package ma.hdra.gateway.adapter.ws;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import ma.hdra.gateway.adapter.ws.FrameCodec.FrameRejected;
+import ma.hdra.gateway.adapter.ws.FrameCodec.Reason;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.SessionLimitExceededException;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+/**
+ * {@code /ws} (story 1.3). A socket is anonymous until its first frame, {@code auth}, carries a valid token within
+ * the deadline; then it speaks for that token's subject until the token expires (security doc §2). Frames are
+ * logged by type and size only.
+ */
+@Component
+class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
+
+    static final CloseStatus UNAUTHENTICATED = new CloseStatus(4401, "unauthenticated");
+    static final CloseStatus TOKEN_EXPIRED = new CloseStatus(4401, "token expired");
+    /** 1013 would fit, but some clients (Tomcat's) reject 1012–2999 as a protocol error. */
+    static final CloseStatus TRY_AGAIN_LATER = new CloseStatus(4503, "try again later");
+
+    static final CloseStatus REPLACED = new CloseStatus(4409, "replaced by a newer connection");
+
+    private static final Logger log = LoggerFactory.getLogger(GatewayHandler.class);
+    private static final int SEND_TIME_LIMIT_MS = 10_000;
+    private static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
+
+    /** One socket's state. Auth and timers race only on these fields, under the connection's monitor. */
+    private static final class Connection {
+        final WebSocketSession socket;
+        String userId;
+        String deviceId;
+        ScheduledFuture<?> timer;
+        boolean closed;
+
+        Connection(WebSocketSession socket) {
+            this.socket = socket;
+        }
+    }
+
+    private final FrameCodec codec;
+    private final SessionRegistry registry;
+    private final JwtDecoder jwtDecoder;
+    private final Duration authDeadline;
+    private final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    private final ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(
+            1, Thread.ofVirtual().name("ws-timer").factory());
+
+    GatewayHandler(FrameCodec codec, SessionRegistry registry, JwtDecoder jwtDecoder, GatewayProperties properties) {
+        this.codec = codec;
+        this.registry = registry;
+        this.jwtDecoder = jwtDecoder;
+        this.authDeadline = properties.authDeadline();
+        // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
+        timers.setRemoveOnCancelPolicy(true);
+    }
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) {
+        var conn = new Connection(
+                new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_LIMIT_BYTES));
+        connections.put(session.getId(), conn);
+        synchronized (conn) {
+            conn.timer = schedule(authDeadline, () -> closeIfAnonymous(conn));
+        }
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        var conn = connections.get(session.getId());
+        if (conn == null) {
+            return;
+        }
+        ClientFrame frame;
+        try {
+            frame = codec.decode(message.getPayload());
+        } catch (FrameRejected e) {
+            log.debug("frame rejected reason={} bytes={}", e.reason(), message.getPayloadLength());
+            reject(conn, e.reason());
+            return;
+        }
+        log.debug("frame type={} bytes={}", frame.getClass().getSimpleName(), message.getPayloadLength());
+
+        if (userIdOf(conn) == null) {
+            if (frame instanceof ClientFrame.Auth auth) {
+                authenticate(conn, auth);
+            } else {
+                close(conn.socket, UNAUTHENTICATED);
+            }
+            return;
+        }
+        switch (frame) {
+            case ClientFrame.Auth ignored -> send(conn, new ServerFrame.Error(null, "ALREADY_AUTHENTICATED"));
+            case ClientFrame.Ping ignored -> send(conn, new ServerFrame.Pong());
+        }
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        var conn = connections.remove(session.getId());
+        if (conn == null) {
+            return;
+        }
+        synchronized (conn) {
+            conn.closed = true;
+            conn.timer.cancel(false);
+            if (conn.userId != null) {
+                registry.remove(conn.userId, conn.deviceId, conn.socket);
+            }
+        }
+        log.debug("socket closed code={}", status.getCode());
+    }
+
+    /** Whether the server still tracks this socket, i.e. its close has not been processed yet. */
+    boolean tracks(String sessionId) {
+        return connections.containsKey(sessionId);
+    }
+
+    @Override
+    public void destroy() {
+        timers.shutdownNow();
+    }
+
+    private void reject(Connection conn, Reason reason) {
+        if (reason == Reason.TOO_LARGE) {
+            close(conn.socket, CloseStatus.TOO_BIG_TO_PROCESS);
+        } else if (userIdOf(conn) == null) {
+            close(conn.socket, UNAUTHENTICATED);
+        } else {
+            send(conn, ServerFrame.Error.of(reason));
+        }
+    }
+
+    private void authenticate(Connection conn, ClientFrame.Auth auth) {
+        String userId;
+        Instant expiresAt;
+        try {
+            var jwt = jwtDecoder.decode(auth.accessToken());
+            userId = jwt.getSubject();
+            expiresAt = jwt.getExpiresAt();
+        } catch (JwtException e) {
+            log.debug("auth rejected: {}", e.getClass().getSimpleName());
+            close(conn.socket, UNAUTHENTICATED);
+            return;
+        } catch (RuntimeException e) {
+            // e.g. Keycloak unreachable while resolving the issuer: not the client's fault, so it retries later.
+            log.warn("auth unavailable: {}", e.getClass().getSimpleName());
+            close(conn.socket, TRY_AGAIN_LATER);
+            return;
+        }
+        if (userId == null || expiresAt == null) {
+            close(conn.socket, UNAUTHENTICATED);
+            return;
+        }
+
+        Optional<WebSocketSession> replaced;
+        synchronized (conn) {
+            if (conn.closed) {
+                return;
+            }
+            conn.timer.cancel(false);
+            conn.userId = userId;
+            conn.deviceId = auth.deviceId();
+            replaced = registry.register(userId, auth.deviceId(), conn.socket);
+            conn.timer = schedule(Duration.between(Instant.now(), expiresAt), () -> close(conn.socket, TOKEN_EXPIRED));
+        }
+        replaced.ifPresent(old -> close(old, REPLACED));
+        send(conn, new ServerFrame.Authenticated(userId));
+    }
+
+    private void closeIfAnonymous(Connection conn) {
+        boolean anonymous;
+        synchronized (conn) {
+            anonymous = conn.userId == null && !conn.closed;
+            // Marked now, not when the close callback runs, so an auth finishing meanwhile cannot register it.
+            conn.closed |= anonymous;
+        }
+        if (anonymous) {
+            close(conn.socket, UNAUTHENTICATED);
+        }
+    }
+
+    private String userIdOf(Connection conn) {
+        synchronized (conn) {
+            return conn.userId;
+        }
+    }
+
+    /** Timer tasks hand the (possibly blocking) close to their own virtual thread so one slow peer stalls none. */
+    private ScheduledFuture<?> schedule(Duration delay, Runnable task) {
+        return timers.schedule(
+                () -> Thread.ofVirtual().name("ws-timeout").start(task),
+                Math.max(0, delay.toMillis()),
+                TimeUnit.MILLISECONDS);
+    }
+
+    private void send(Connection conn, ServerFrame frame) {
+        try {
+            conn.socket.sendMessage(new TextMessage(codec.encode(frame)));
+        } catch (IOException | IllegalStateException | SessionLimitExceededException e) {
+            log.debug("send failed: {}", e.getClass().getSimpleName());
+            close(conn.socket, CloseStatus.SESSION_NOT_RELIABLE);
+        }
+    }
+
+    private static void close(WebSocketSession socket, CloseStatus status) {
+        try {
+            socket.close(status);
+        } catch (IOException e) {
+            log.debug("close failed: {}", e.getClass().getSimpleName());
+        }
+    }
+}
