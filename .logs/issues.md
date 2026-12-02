@@ -55,3 +55,8 @@
 - Security: cts:quality-reviewer PASS on round 2. Fixed: H1 upper-case id sealed with an AAD no reader could rebuild (canonical hex once); M2 majority read for dedupe acks; M3/L6 reconnect reset the bucket (sweep only full buckets); M4 timing-sensitive IT (configurable refill, per-user check); M5 MAJORITY wtimeout 5 s; new M: brief majority re-read on duplicate key. No bodies/tokens in logs; key never echoed.
 - Noted: MigrationRunnerIT lock-timeout flake (2 s) seen once, pre-existing, passed on rerun.
 - Status: pass
+
+### [2026-12-02 19:05] [VERIFY] — 1.4 Sonar fix: byte[] records (S6218)
+- CI red on PR #7: Sonar gate new_reliability_rating C (2× java:S6218 on Message, BodyCipher.Sealed). Tests had passed in CI.
+- Fix: content-based equals/hashCode, toString shows ciphertext length only; MessageTest added. Local verify: unit 47/47, IT 90/90, coverage gate met.
+- Security: unchanged. Status: pass
