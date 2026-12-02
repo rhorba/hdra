@@ -114,3 +114,23 @@
 - A: ping+echo every 25 s → PASS, 24 rounds, held 603 s, 94–110 ms. B: 600 s silent → PASS, echo after silence.
 - Namespace deleted (NotFound confirmed, no spike IngressRoute left). Server-log tracebacks = readiness tcpSocket probes (no request bytes), not WS drops.
 - Docs: devops (results + LB note), stories 0.4 done, PRD risk row.
+
+### [2026-12-01 11:55] [SHIP] — Story 0.4 WebSocket spike
+- Summary: spike/0.4-ws-traefik @ c65e860 pushed; PR #5 (https://github.com/rhorba/hdra/pull/5). CI green (api+Sonar, web, security, images). SSH tunnel closed.
+- Status: complete
+
+### [2026-12-02] [PLAN] — 1.3 gateway (🟢), awaiting owner confirmation
+- HANDOFF Backend Dev → Scrum Master: option 🟢 picked; batch it. Scrum Master → Backend Dev: 3 batches below.
+- B1 protocol: Frame sealed types + FrameCodec (16 KB, Bean Validation) + SessionRegistry, unit tests.
+- B2 handler: WebSocketConfig /ws + origin, security permit, GatewayHandler (5 s deadline, auth via JwtDecoder, exp close, ping/pong), GatewayIT.
+- B3 verify/ship: spec + quality review, mvn verify, coverage ≥ 80 %, PR.
+
+### [2026-12-02] [EXECUTE] — 1.3 Batch 1 done: protocol + registry
+- Owner confirmed plan ("start"). Test-first: red (missing classes) → green.
+- gateway/adapter/ws: ClientFrame (auth, ping), ServerFrame (authenticated, pong, error), FrameCodec (16 KB byte cap, MALFORMED/UNKNOWN_TYPE/INVALID/TOO_LARGE, own Jackson 3 mapper, unknown fields ignored), SessionRegistry (one session per device, safe late removal).
+- FrameCodecTest 17 + SessionRegistryTest 4 + ModularityTest 2: green.
+
+### [2026-12-02] [EXECUTE] — 1.3 Batch 2 done: /ws wiring + handler
+- WebSocketConfig (/ws, origins from APP_CORS_ORIGIN, 16 KB container buffers, 60 s idle), GatewayProperties, SecurityConfig permits the /ws handshake.
+- GatewayHandler: 5 s auth deadline (4401), JwtDecoder on first frame, close at token exp (4401), same-device reconnect closes old (4409), oversize 1009, bad frame after auth → error frame, ping → pong; per-connection monitor guards auth vs timer races.
+- GatewayIT 11/11 green (stub JwtDecoder, 1 s deadline). Docker Desktop engine was down; restarted it locally.

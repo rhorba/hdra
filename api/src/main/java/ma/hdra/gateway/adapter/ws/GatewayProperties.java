@@ -1,0 +1,13 @@
+package ma.hdra.gateway.adapter.ws;
+
+import java.time.Duration;
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * @param allowedOrigins browser origins allowed to open {@code /ws} ({@code APP_CORS_ORIGIN})
+ * @param authDeadline time a new socket has to send its {@code auth} frame (security doc: 5 s)
+ * @param idleTimeout a socket silent this long is closed; clients ping every 25 s, so this is two missed pings
+ */
+@ConfigurationProperties("hdra.gateway")
+record GatewayProperties(List<String> allowedOrigins, Duration authDeadline, Duration idleTimeout) {}

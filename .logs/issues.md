@@ -36,3 +36,15 @@
 - Tests: 2 passed / 0 failed (10-min 25 s ping test; 600 s idle test) + smoke 5/5
 - Security: pass — spike pod non-root/read-only/caps dropped, no secrets, self-signed TLS only, namespace deleted; SSH rule still /32 owner-only
 - Status: pass
+
+### [2026-12-02 16:30] [VERIFY] — Story 1.3 WebSocket gateway
+- Tests: unit 23 passed / 0 failed; IT 76 passed / 0 failed (GatewayIT 13/13); ModularityTest green.
+- Security: pass. cts:quality-reviewer found no critical/high. Fixed in branch: remove-on-cancel timers (M1), decoder outage → 4503 + WARN (M2), SessionLimitExceededException caught (L3), deadline close marks the connection closed before auth can register it (L4), rejected tokens logged at DEBUG (L5a). Tokens never logged (Auth.toString redacts).
+- Spec: cts:spec-reviewer PASS on 2nd round (added INVALID-after-auth IT, deterministic reconnect IT).
+- Caught during verify: ServletServerContainerFactoryBean broke MockMvc ITs → limits applied via ServletContextAware; 12 KB IT proves the 16 KB limit is live. Tomcat client rejects close 1013 → custom 4503.
+- Status: pass
+
+### [2026-12-02 17:10] [VERIFY] — 1.3 Sonar fix: ReentrantLock instead of synchronized(conn)
+- CI red on PR #6: SonarCloud gate, new_reliability_rating C (3× java:S2445 sync on a parameter). Tests had passed in CI.
+- Fix: per-connection ReentrantLock (also avoids virtual-thread pinning on Java 21). Local verify: unit 23/23, IT 76/76, coverage gate met.
+- Security: unchanged. Status: pass

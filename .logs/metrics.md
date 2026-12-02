@@ -7,3 +7,4 @@
 - [2026-12-01] Coverage: 98% — story 1.2, api line coverage 98.1% (JaCoCo, unit + IT); web unchanged
 - [2026-12-01] Coverage: 98% — no main-code change (docs + test assertion); api line coverage 98.1%
 - [2026-12-01] Coverage: n/a — spike scripts and docs only, api code unchanged (98.1%)
+- [2026-12-02] Coverage: 95.9% (line, unit + IT, story 1.3 gateway; gateway.adapter.ws ~92%)

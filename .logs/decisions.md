@@ -30,3 +30,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-01] [BRAINSTORM] — MinIO replacement: owner picked SeaweedFS (ADR-8)
 - Options checked pullable today: SeaweedFS, Adobe S3Mock, Garage, RustFS, LocalStack. Picked SeaweedFS (Apache-2.0, one container, real presigned URLs).
 - YAGNI: decision + docs now; container/Testcontainers wiring in story 4.1. Prod stays AWS S3 + CloudFront (6.2).
+
+### [2026-12-02] [BRAINSTORM] — 1.3 gateway: owner picked 🟢
+- Core: /ws TextWebSocketHandler, sealed Frame + Jackson, 5 s auth deadline, 16 KB cap, Bean Validation, JwtDecoder on first frame, close at token exp.
+- Session registry in memory on this node. Redis route:{userId} + devices upsert deferred to 2.1 with their consumer (YAGNI). reauth/socket cap stay in 4.3.

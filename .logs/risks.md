@@ -16,3 +16,7 @@
 
 ### [2026-12-01] [CLOSED] WebSocket idle timeouts behind Traefik on k3s
 - Spike 0.4 passed: 10 min with 25 s pings and 10 min fully idle, no drop. Re-run if a load balancer is added.
+
+### [2026-12-02] [RISK] — Anonymous socket flood (from 1.3 quality review, L5)
+- Unauthenticated sockets live up to 5 s each with no per-IP or global cap; a flood can exhaust Tomcat maxConnections and starve REST.
+- Mitigation: per-IP handshake limit with Bucket4j in story 4.3. Severity: low until public exposure.

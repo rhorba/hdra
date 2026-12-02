@@ -78,12 +78,16 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | Direction | Frame |
 |---|---|
 | C→S | `auth {accessToken, deviceId}` (first frame, within 5 s; tokens never go in the URL) |
+| S→C | `authenticated {userId}` (reply to a valid `auth`) · `error {code}` for a bad frame after auth: `MALFORMED`, `UNKNOWN_TYPE`, `INVALID`, `ALREADY_AUTHENTICATED` |
 | C→S | `send {clientMsgId, conversationId, type, body | mediaKey}` |
 | S→C | `ack {clientMsgId, seq, serverTs}` · `error {clientMsgId, code}` |
 | S→C | `msg {conversationId, seq, senderId, …}` |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` |
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` |
 | C↔S | `typing {conversationId}` (ephemeral) · `ping`/`pong` every 25 s |
+
+Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
+**4409** replaced by a newer socket from the same device · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
 
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
