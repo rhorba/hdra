@@ -48,3 +48,10 @@
 - CI red on PR #6: SonarCloud gate, new_reliability_rating C (3× java:S2445 sync on a parameter). Tests had passed in CI.
 - Fix: per-connection ReentrantLock (also avoids virtual-thread pinning on Java 21). Local verify: unit 23/23, IT 76/76, coverage gate met.
 - Security: unchanged. Status: pass
+
+### [2026-12-02 18:40] [VERIFY] — Story 1.4 send
+- Tests: unit 45 passed / 0 failed; IT 90 passed / 0 failed (SeqOrderingIT, DedupeIT release gates green; MessageSenderIT 6; GatewayIT 17); ModularityTest green.
+- Spec: cts:spec-reviewer PASS on round 3 after owner decisions (blank bodies rejected, UNAVAILABLE kept, AAD kept); fixed malformed-id → NOT_MEMBER (pattern + size caps removed from the frame).
+- Security: cts:quality-reviewer PASS on round 2. Fixed: H1 upper-case id sealed with an AAD no reader could rebuild (canonical hex once); M2 majority read for dedupe acks; M3/L6 reconnect reset the bucket (sweep only full buckets); M4 timing-sensitive IT (configurable refill, per-user check); M5 MAJORITY wtimeout 5 s; new M: brief majority re-read on duplicate key. No bodies/tokens in logs; key never echoed.
+- Noted: MigrationRunnerIT lock-timeout flake (2 s) seen once, pre-existing, passed on rerun.
+- Status: pass

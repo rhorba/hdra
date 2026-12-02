@@ -27,3 +27,10 @@
 - Track: Standard (auth on the socket + new module code). Branch feature/1.3-ws-gateway off main; 0e5640b cherry-picked.
 - Scope (system design §protocol, security §2-4): /ws, first-frame `auth {accessToken, deviceId}` within 5 s, ping/pong 25 s, max frame 16 KB, Bean Validation per frame, sealed `Frame` + Jackson (ADR-2).
 - Out of scope by story map: send (1.4), Redis fan-out consumers (2.1), presence (2.3), Bucket4j + 5-socket cap (4.3). No new env vars.
+
+### [2026-12-02] [UNDERSTAND] — Story 1.4 send
+- Track: Standard (authz-bearing write path, binding DB rules, cross-module). Branch feature/1.4-send cut from feature/1.3-ws-gateway head (PR #6 open; includes the 1.3 log commit).
+- Scope: `send {clientMsgId, conversationId, type, body}` → rate limit → findOneAndUpdate $inc lastSeq with membership → insert (MAJORITY) → `ack {clientMsgId, seq, serverTs}` / `error {clientMsgId, code}`. Release gates SeqOrderingIT, DedupeIT.
+- Binding: senderId from the socket; ack only after insert; dedupe returns the original ack (look up before $inc to avoid a gap per retry); bodies encrypted at rest (DB rule 4).
+- Tension: envelope encryption is 4.2 and Bucket4j is 4.3, but rule 4 forbids plaintext now and the story names a rate limit → brainstorm.
+- Env: HDRA_MASTER_KEY needed now (already in .env.example, empty). Gateway → messaging needs a public API in the messaging base package (Modulith).
