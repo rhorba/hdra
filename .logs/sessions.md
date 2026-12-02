@@ -47,3 +47,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: WS through Traefik on OCI k3s: 10 min with 25 s pings and 10 min idle, no drop; no LB in path; namespace deleted; Mizan note left in ../mizan-v2/.logs/sessions.md.
 - Open: merge PR #5; this log commit is local-only — cherry-pick onto the next branch.
 - Next: 1.3 gateway — /ws, auth frame, session registry, ping/pong, frame validation.
+
+### [2026-12-02 17:25] SESSION_END — Story 1.3 gateway shipped (PR #6, CI green)
+- Done: /ws with first-frame auth (4401/4409/4503/1009), in-memory SessionRegistry, ping/pong, 16 KB cap, frame validation; GatewayIT 13; coverage 95.9 %. Spec + quality review PASS; quality findings M1, M2, L3, L4, L5a fixed.
+- Open: merge PR #6; this log commit is local-only, so cherry-pick it onto the next branch. Risk logged: anonymous-socket flood → per-IP limit in 4.3.
+- Next: 1.4 send: rate limit → $inc seq with membership → insert → ack; SeqOrderingIT, DedupeIT.

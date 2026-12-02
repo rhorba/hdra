@@ -134,3 +134,9 @@
 - WebSocketConfig (/ws, origins from APP_CORS_ORIGIN, 16 KB container buffers, 60 s idle), GatewayProperties, SecurityConfig permits the /ws handshake.
 - GatewayHandler: 5 s auth deadline (4401), JwtDecoder on first frame, close at token exp (4401), same-device reconnect closes old (4409), oversize 1009, bad frame after auth → error frame, ping → pong; per-connection monitor guards auth vs timer races.
 - GatewayIT 11/11 green (stub JwtDecoder, 1 s deadline). Docker Desktop engine was down; restarted it locally.
+
+### [2026-12-02 17:25] [SHIP] — Story 1.3 WebSocket gateway (PR #6)
+- Summary: feature/1.3-ws-gateway @ 1caae87, PR https://github.com/rhorba/hdra/pull/6.
+- CI: run 1 red (Sonar gate, S2445) → fixed → run 2 green (api verify + Sonar, web, Trivy, image).
+- No video: backend-only story, not a version completion (rule 9).
+- Status: complete
