@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import ma.hdra.gateway.adapter.ws.FrameCodec.FrameRejected;
 import ma.hdra.gateway.adapter.ws.FrameCodec.Reason;
 import org.slf4j.Logger;
@@ -43,13 +44,15 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
 
-    /** One socket's state. Auth and timers race only on these fields, under the connection's monitor. */
+    /** One socket's state. Auth and timers race only on these fields, under {@link #lock}. */
     private static final class Connection {
         final WebSocketSession socket;
         String userId;
         String deviceId;
         ScheduledFuture<?> timer;
         boolean closed;
+        /** Not {@code synchronized}: a monitor would pin the virtual thread on Java 21. */
+        final ReentrantLock lock = new ReentrantLock();
 
         Connection(WebSocketSession socket) {
             this.socket = socket;
@@ -78,8 +81,11 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         var conn = new Connection(
                 new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_LIMIT_BYTES));
         connections.put(session.getId(), conn);
-        synchronized (conn) {
+        conn.lock.lock();
+        try {
             conn.timer = schedule(authDeadline, () -> closeIfAnonymous(conn));
+        } finally {
+            conn.lock.unlock();
         }
     }
 
@@ -119,12 +125,15 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         if (conn == null) {
             return;
         }
-        synchronized (conn) {
+        conn.lock.lock();
+        try {
             conn.closed = true;
             conn.timer.cancel(false);
             if (conn.userId != null) {
                 registry.remove(conn.userId, conn.deviceId, conn.socket);
             }
+        } finally {
+            conn.lock.unlock();
         }
         log.debug("socket closed code={}", status.getCode());
     }
@@ -172,7 +181,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         }
 
         Optional<WebSocketSession> replaced;
-        synchronized (conn) {
+        conn.lock.lock();
+        try {
             if (conn.closed) {
                 return;
             }
@@ -181,6 +191,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             conn.deviceId = auth.deviceId();
             replaced = registry.register(userId, auth.deviceId(), conn.socket);
             conn.timer = schedule(Duration.between(Instant.now(), expiresAt), () -> close(conn.socket, TOKEN_EXPIRED));
+        } finally {
+            conn.lock.unlock();
         }
         replaced.ifPresent(old -> close(old, REPLACED));
         send(conn, new ServerFrame.Authenticated(userId));
@@ -188,10 +200,13 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
 
     private void closeIfAnonymous(Connection conn) {
         boolean anonymous;
-        synchronized (conn) {
+        conn.lock.lock();
+        try {
             anonymous = conn.userId == null && !conn.closed;
             // Marked now, not when the close callback runs, so an auth finishing meanwhile cannot register it.
             conn.closed |= anonymous;
+        } finally {
+            conn.lock.unlock();
         }
         if (anonymous) {
             close(conn.socket, UNAUTHENTICATED);
@@ -199,8 +214,11 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     }
 
     private String userIdOf(Connection conn) {
-        synchronized (conn) {
+        conn.lock.lock();
+        try {
             return conn.userId;
+        } finally {
+            conn.lock.unlock();
         }
     }
 

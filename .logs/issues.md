@@ -43,3 +43,8 @@
 - Spec: cts:spec-reviewer PASS on 2nd round (added INVALID-after-auth IT, deterministic reconnect IT).
 - Caught during verify: ServletServerContainerFactoryBean broke MockMvc ITs → limits applied via ServletContextAware; 12 KB IT proves the 16 KB limit is live. Tomcat client rejects close 1013 → custom 4503.
 - Status: pass
+
+### [2026-12-02 17:10] [VERIFY] — 1.3 Sonar fix: ReentrantLock instead of synchronized(conn)
+- CI red on PR #6: SonarCloud gate, new_reliability_rating C (3× java:S2445 sync on a parameter). Tests had passed in CI.
+- Fix: per-connection ReentrantLock (also avoids virtual-thread pinning on Java 21). Local verify: unit 23/23, IT 76/76, coverage gate met.
+- Security: unchanged. Status: pass
