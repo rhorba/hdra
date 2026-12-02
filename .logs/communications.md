@@ -22,3 +22,8 @@
 - Track: Standard (infra on shared prod cluster). Goal: 1 WS held 10 min with 25 s pings, zero drops, through Traefik (+ OCI LB).
 - Owner picked the machine: OCI k3s (real prod path). No kubectl context for it on this laptop yet (contexts: docker-desktop, kind-devops-demo, minikube).
 - Needed from owner: cluster access (kubeconfig) and the public entry point (LB IP or domain).
+
+### [2026-12-02] [UNDERSTAND] — Story 1.3 WebSocket gateway
+- Track: Standard (auth on the socket + new module code). Branch feature/1.3-ws-gateway off main; 0e5640b cherry-picked.
+- Scope (system design §protocol, security §2-4): /ws, first-frame `auth {accessToken, deviceId}` within 5 s, ping/pong 25 s, max frame 16 KB, Bean Validation per frame, sealed `Frame` + Jackson (ADR-2).
+- Out of scope by story map: send (1.4), Redis fan-out consumers (2.1), presence (2.3), Bucket4j + 5-socket cap (4.3). No new env vars.
