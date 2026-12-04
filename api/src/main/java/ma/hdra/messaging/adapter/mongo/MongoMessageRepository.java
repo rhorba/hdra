@@ -1,0 +1,111 @@
+package ma.hdra.messaging.adapter.mongo;
+
+import com.mongodb.ErrorCategory;
+import com.mongodb.MongoWriteException;
+import com.mongodb.ReadConcern;
+import com.mongodb.WriteConcern;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.Projections;
+import com.mongodb.client.model.ReturnDocument;
+import java.time.Instant;
+import java.util.Date;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.concurrent.TimeUnit;
+import ma.hdra.messaging.MessageSender.Result.Ack;
+import ma.hdra.messaging.application.MessageRepository;
+import ma.hdra.messaging.domain.Message;
+import org.bson.Document;
+import org.bson.types.Binary;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.stereotype.Repository;
+
+/** ADR-3: the atomic operations go straight to the driver collection, with the exact filters the indexes serve. */
+@Repository
+class MongoMessageRepository implements MessageRepository {
+
+    /** Without a timeout a lost majority would stall the send forever; this turns it into UNAVAILABLE instead. */
+    static final WriteConcern DURABLE = WriteConcern.MAJORITY.withWTimeout(5, TimeUnit.SECONDS);
+
+    private final MongoTemplate mongo;
+
+    MongoMessageRepository(MongoTemplate mongo) {
+        this.mongo = mongo;
+    }
+
+    @Override
+    public Optional<Ack> findAck(String conversationId, String senderId, String clientMsgId) {
+        // Served by the unique {conversationId, senderId, clientMsgId} index (M003). Majority read: a retry must
+        // never be acked with a write that is not yet durable and could still roll back (database doc §3.2).
+        var doc = mongo.getCollection("messages")
+                .withReadConcern(ReadConcern.MAJORITY)
+                .find(new Document("conversationId", new ObjectId(conversationId))
+                        .append("senderId", senderId)
+                        .append("clientMsgId", clientMsgId))
+                .projection(Projections.include("seq", "createdAt"))
+                .first();
+        return Optional.ofNullable(doc)
+                .map(d -> new Ack(
+                        d.get("seq", Number.class).longValue(),
+                        d.getDate("createdAt").toInstant()));
+    }
+
+    static final int ORIGINAL_ACK_ATTEMPTS = 20;
+    static final long ORIGINAL_ACK_PAUSE_MS = 25;
+
+    private Optional<Ack> awaitOriginalAck(Message message) {
+        for (int attempt = 0; attempt < ORIGINAL_ACK_ATTEMPTS; attempt++) {
+            var ack = findAck(message.conversationId(), message.senderId(), message.clientMsgId());
+            if (ack.isPresent()) {
+                return ack;
+            }
+            try {
+                Thread.sleep(ORIGINAL_ACK_PAUSE_MS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public OptionalLong nextSeq(String conversationId, String senderId, Instant now) {
+        var after = mongo.getCollection("conversations")
+                .findOneAndUpdate(
+                        new Document("_id", new ObjectId(conversationId)).append("members.userId", senderId),
+                        new Document("$inc", new Document("lastSeq", 1L))
+                                .append("$set", new Document("updatedAt", Date.from(now))),
+                        new FindOneAndUpdateOptions()
+                                .returnDocument(ReturnDocument.AFTER)
+                                .projection(Projections.include("lastSeq")));
+        return after == null
+                ? OptionalLong.empty()
+                : OptionalLong.of(after.get("lastSeq", Number.class).longValue());
+    }
+
+    @Override
+    public Ack insert(Message message) {
+        var doc = new Document("conversationId", new ObjectId(message.conversationId()))
+                .append("seq", message.seq())
+                .append("senderId", message.senderId())
+                .append("senderDeviceId", message.senderDeviceId())
+                .append("clientMsgId", message.clientMsgId())
+                .append("type", message.type().name())
+                .append("bodyEnc", new Binary(message.bodyEnc()))
+                .append("keyVersion", message.keyVersion())
+                .append("createdAt", Date.from(message.createdAt()));
+        try {
+            mongo.getCollection("messages").withWriteConcern(DURABLE).insertOne(doc);
+            return new Ack(message.seq(), message.createdAt());
+        } catch (MongoWriteException e) {
+            if (e.getError().getCategory() != ErrorCategory.DUPLICATE_KEY) {
+                throw e;
+            }
+            // A retry raced the first insert: answer with the original. Its seq stays a gap (database doc §3.5).
+            // The original may be applied but not yet majority-committed, so look again briefly before giving up.
+            return awaitOriginalAck(message).orElseThrow(() -> e);
+        }
+    }
+}

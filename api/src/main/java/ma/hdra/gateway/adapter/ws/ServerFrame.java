@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 @JsonSubTypes({
     @JsonSubTypes.Type(value = ServerFrame.Authenticated.class, name = "authenticated"),
     @JsonSubTypes.Type(value = ServerFrame.Pong.class, name = "pong"),
+    @JsonSubTypes.Type(value = ServerFrame.Ack.class, name = "ack"),
     @JsonSubTypes.Type(value = ServerFrame.Error.class, name = "error")
 })
 sealed interface ServerFrame {
@@ -17,6 +18,9 @@ sealed interface ServerFrame {
     record Authenticated(String userId) implements ServerFrame {}
 
     record Pong() implements ServerFrame {}
+
+    /** The message is stored (story 1.4); {@code serverTs} is epoch milliseconds. */
+    record Ack(String clientMsgId, long seq, long serverTs) implements ServerFrame {}
 
     /** {@code clientMsgId} ties an error to a {@code send} (story 1.4); absent for protocol errors. */
     @JsonInclude(JsonInclude.Include.NON_NULL)

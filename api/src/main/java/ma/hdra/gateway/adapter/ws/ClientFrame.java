@@ -6,12 +6,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import ma.hdra.messaging.MessageSender;
 
 /** Frames a client may send (system design §protocol, ADR-2). Later stories add {@code send}, {@code receipt}, … */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = ClientFrame.Auth.class, name = "auth"),
-    @JsonSubTypes.Type(value = ClientFrame.Ping.class, name = "ping")
+    @JsonSubTypes.Type(value = ClientFrame.Ping.class, name = "ping"),
+    @JsonSubTypes.Type(value = ClientFrame.Send.class, name = "send")
 })
 sealed interface ClientFrame {
 
@@ -27,6 +29,31 @@ sealed interface ClientFrame {
         @Override
         public String toString() {
             return "Auth[deviceId=" + deviceId + "]";
+        }
+    }
+
+    /**
+     * A new message (story 1.4). Only TEXT until media in story 4.1. The sender is the socket's user, never a frame
+     * field (security doc §1); {@code clientMsgId} makes retries safe. {@code messageType}, not {@code type}: that
+     * name is the frame discriminator.
+     */
+    record Send(
+            @NotBlank @Size(max = MessageSender.MAX_CLIENT_MSG_ID_CHARS)
+            String clientMsgId,
+
+            // Not pattern-checked here: a malformed id must answer NOT_MEMBER like an unknown one, so ids cannot be
+            // probed.
+            @NotBlank String conversationId,
+            @NotNull @Pattern(regexp = "TEXT") String messageType,
+
+            @NotBlank @Size(max = MessageSender.MAX_BODY_CHARS)
+            String body)
+            implements ClientFrame {
+
+        /** Bodies are never logged (database doc §3.4). */
+        @Override
+        public String toString() {
+            return "Send[clientMsgId=" + clientMsgId + ", conversationId=" + conversationId + "]";
         }
     }
 

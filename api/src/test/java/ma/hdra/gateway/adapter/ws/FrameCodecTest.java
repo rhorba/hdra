@@ -29,6 +29,54 @@ class FrameCodecTest {
     }
 
     @Test
+    void decodesSendFrame() {
+        var frame = codec.decode("{\"type\":\"send\",\"clientMsgId\":\"m-1\","
+                + "\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"TEXT\",\"body\":\"hi\"}");
+
+        assertThat(frame).isEqualTo(new ClientFrame.Send("m-1", "65f1a2b3c4d5e6f708192a3b", "TEXT", "hi"));
+        assertThat(frame.toString()).doesNotContain("hi\"").doesNotContain("body");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"type\":\"send\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"TEXT\",\"body\":\"x\"}",
+                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"messageType\":\"TEXT\",\"body\":\"x\"}",
+                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"IMAGE\",\"body\":\"x\"}",
+                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"TEXT\",\"body\":\" \"}"
+            })
+    void rejectsSendFramesThatFailValidation(String text) {
+        assertRejected(text, Reason.INVALID);
+    }
+
+    @Test
+    void enforcesTheClientMsgIdAndBodyLimits() {
+        var conversationId = "65f1a2b3c4d5e6f708192a3b";
+
+        assertRejected(sendFrame("m".repeat(65), conversationId, "x"), Reason.INVALID);
+        assertRejected(sendFrame("m", conversationId, "x".repeat(4_001)), Reason.INVALID);
+        assertThat(codec.decode(sendFrame("m".repeat(64), conversationId, "x".repeat(4_000))))
+                .isInstanceOf(ClientFrame.Send.class);
+    }
+
+    @Test
+    void leavesConversationIdShapeToTheServiceSoMalformedLooksLikeUnknown() {
+        assertThat(codec.decode(sendFrame("m", "nope", "x"))).isInstanceOf(ClientFrame.Send.class);
+        assertThat(codec.decode(sendFrame("m", "z".repeat(200), "x"))).isInstanceOf(ClientFrame.Send.class);
+    }
+
+    private static String sendFrame(String clientMsgId, String conversationId, String body) {
+        return "{\"type\":\"send\",\"clientMsgId\":\"" + clientMsgId + "\",\"conversationId\":\"" + conversationId
+                + "\",\"messageType\":\"TEXT\",\"body\":\"" + body + "\"}";
+    }
+
+    @Test
+    void encodesAnAckWithEpochMillis() {
+        assertThat(codec.encode(new ServerFrame.Ack("m-1", 7, 1_700_000_000_000L)))
+                .contains("\"type\":\"ack\"", "\"clientMsgId\":\"m-1\"", "\"seq\":7", "\"serverTs\":1700000000000");
+    }
+
+    @Test
     void ignoresUnknownFieldsSoNewerClientsStillTalkToOlderNodes() {
         assertThat(codec.decode("{\"type\":\"ping\",\"sentAt\":123}")).isEqualTo(new ClientFrame.Ping());
     }

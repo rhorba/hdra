@@ -20,3 +20,9 @@
 ### [2026-12-02] [RISK] — Anonymous socket flood (from 1.3 quality review, L5)
 - Unauthenticated sockets live up to 5 s each with no per-IP or global cap; a flood can exhaust Tomcat maxConnections and starve REST.
 - Mitigation: per-IP handshake limit with Bucket4j in story 4.3. Severity: low until public exposure.
+
+### [2026-12-02] [RISK] — MigrationRunnerIT lock-timeout flake (pre-existing)
+- concurrentReplicasApplyEachMigrationExactlyOnce timed out once after PT2S waiting for the lock on a loaded laptop. Mitigation: raise the test's lock wait if it recurs in CI.
+
+### [2026-12-02] [RISK] — Send limits are per node until 4.3
+- A user connected to N nodes gets N × the allowance. Mitigation: Redis-backed Bucket4j in story 4.3.

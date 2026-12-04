@@ -34,3 +34,13 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-02] [BRAINSTORM] — 1.3 gateway: owner picked 🟢
 - Core: /ws TextWebSocketHandler, sealed Frame + Jackson, 5 s auth deadline, 16 KB cap, Bean Validation, JwtDecoder on first frame, close at token exp.
 - Session registry in memory on this node. Redis route:{userId} + devices upsert deferred to 2.1 with their consumer (YAGNI). reauth/socket cap stay in 4.3.
+
+### [2026-12-02] [BRAINSTORM] — 1.4 send: owner picked 🟡 + fail-fast master key
+- AES-256-GCM body encryption with HDRA_MASTER_KEY (keyVersion 1) behind a BodyCipher port; 4.2 swaps in per-conversation envelope keys.
+- Per-user in-memory token bucket on this node → `error RATE_LIMITED`; 4.3 makes it Redis-distributed.
+- HDRA_MASTER_KEY unset → startup fails with a clear message; tests generate a key; k3s via Secret.
+
+### [2026-12-02] [DECISION] — 1.4 spec-review scope confirmations (owner)
+- Whitespace-only bodies rejected (INVALID); protocol doc says "1–4000 chars, not blank".
+- Keep `error {clientMsgId, UNAVAILABLE}` on storage failure; socket stays open, client retries with the same clientMsgId.
+- Keep conversationId as AES-GCM AAD (documented in database doc §3.4).

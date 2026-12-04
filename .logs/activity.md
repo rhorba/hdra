@@ -134,3 +134,28 @@
 - WebSocketConfig (/ws, origins from APP_CORS_ORIGIN, 16 KB container buffers, 60 s idle), GatewayProperties, SecurityConfig permits the /ws handshake.
 - GatewayHandler: 5 s auth deadline (4401), JwtDecoder on first frame, close at token exp (4401), same-device reconnect closes old (4409), oversize 1009, bad frame after auth → error frame, ping → pong; per-connection monitor guards auth vs timer races.
 - GatewayIT 11/11 green (stub JwtDecoder, 1 s deadline). Docker Desktop engine was down; restarted it locally.
+
+### [2026-12-02 17:25] [SHIP] — Story 1.3 WebSocket gateway (PR #6)
+- Summary: feature/1.3-ws-gateway @ 1caae87, PR https://github.com/rhorba/hdra/pull/6.
+- CI: run 1 red (Sonar gate, S2445) → fixed → run 2 green (api verify + Sonar, web, Trivy, image).
+- No video: backend-only story, not a version completion (rule 9).
+- Status: complete
+
+### [2026-12-02] [PLAN] — 1.4 send (🟡), awaiting owner confirmation
+- PR #6 merged; feature/1.4-send rebased onto main.
+- HANDOFF Backend Dev → Scrum Master → Backend Dev: 3 batches.
+- B1 messaging core: BodyCipher (AES-256-GCM, HDRA_MASTER_KEY, fail fast) · message repo (ack lookup, $inc+membership, MAJORITY insert, dup → original) · public MessageSender API · SeqOrderingIT + DedupeIT.
+- B2 gateway: send/ack frames, per-user Bucket4j bucket (local), wiring + GatewayIT cases, config + .env.example.
+- B3: spec + quality review, verify + coverage, docs (protocol codes, interim-encryption note), PR + CI.
+
+### [2026-12-02] [EXECUTE] — 1.4 Batch 1 done: messaging send core
+- Owner confirmed plan ("start"). Tests written before code (red not run separately this batch; first run caught a test bug: empty-key message check).
+- Public ma.hdra.messaging.MessageSender (Ack | Rejected NOT_MEMBER/INVALID); SendMessageService validate → findAck → seal → $inc+membership → MAJORITY insert (dup → original ack).
+- AesGcmBodyCipher (AES-256-GCM, random IV, conversationId as AAD, keyVersion 1, fail-fast HDRA_MASTER_KEY); MongoMessageRepository; conversationId stored as ObjectId.
+- Config: hdra.crypto.master-key, .env.example note, compose app passes HDRA_MASTER_KEY, tests register a random key.
+- Green: AesGcmBodyCipherTest 10, SeqOrderingIT 1 (1000 unique seqs), DedupeIT 3, MessageSenderIT 5, SchemaIntegrityIT 18, ModularityTest 2.
+
+### [2026-12-02] [EXECUTE] — 1.4 Batch 2 done: gateway send path
+- ClientFrame.Send {clientMsgId, conversationId, messageType: TEXT, body} (renamed from `type`: that is the frame discriminator; system design updated), ServerFrame.Ack {clientMsgId, seq, serverTs ms}, error frames carry clientMsgId.
+- SendRateLimiter: Bucket4j 8.14.0 per user on this node (burst 20, 5/s), dropped on the user's last close → RATE_LIMITED. Storage failure → error UNAVAILABLE, socket kept (client retries with the same clientMsgId).
+- Full verify: unit 42/42, IT 89/89, coverage gate met.

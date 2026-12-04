@@ -38,8 +38,14 @@ hdra:
   # Identifies this replica's Redis channel node:{id} for the last fan-out hop (ADR-4).
   # Falls back to the container hostname, which is unique per replica.
   node-id: ${HDRA_NODE_ID:${HOSTNAME:local-1}}
+  crypto:
+    # Story 1.4: AES-256-GCM key for message bodies (database doc §3.4). No default: startup fails without it.
+    master-key: ${HDRA_MASTER_KEY:}
   gateway:
     # Story 1.3. Browser origins allowed to open /ws (comma-separated).
     allowed-origins: ${APP_CORS_ORIGIN:http://localhost:5173}
     auth-deadline: 5s
     idle-timeout: 60s
+    # Story 1.4: per-user send bucket on this node (Redis-backed in 4.3).
+    send-burst: 20
+    send-refill-every: 200ms
