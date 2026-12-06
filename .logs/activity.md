@@ -188,3 +188,11 @@
 ### [2026-12-06 12:30] [CI] — PR #8 run 47643771027: RED
 - api verify passed (tests green); SonarCloud gate failed: new_reliability_rating C from java:S9354 (comparator `b - a` in HistoryApiIT:112). Coverage on new code 99.2 %, security/hotspots OK. web, Trivy pass.
 - Fix: Comparator.reverseOrder(); HistoryApiIT 20/20 locally.
+
+### [2026-12-06 12:40] [CI] — PR #8 run 47644272440: GREEN
+- api verify + SonarCloud gate, images build + Trivy, security Trivy, web: all pass.
+
+### [2026-12-06 12:40] [SHIP] — Story 1.5 history endpoint (joinedSeq cutoff)
+- Summary: feature/1.5-history @ cd92f43 pushed; PR #8 open, CI green. Coverage 95.7 % (99.2 % on new code per Sonar).
+- No video: not a version completion (rule 9 applies at v1.0, story 6.5).
+- Status: complete
