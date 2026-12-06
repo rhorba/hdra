@@ -48,6 +48,13 @@ class AesGcmBodyCipherTest {
     }
 
     @Test
+    void refusesABodyTooShortToHoldAnIvAndATag() {
+        for (var body : new byte[][] {null, new byte[0], new byte[5], new byte[27]}) {
+            assertThatThrownBy(() -> cipher.open("c-1", body, 1)).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
     void aCiphertextMovedToAnotherConversationDoesNotOpen() {
         var body = cipher.seal("c-1", "for c-1 only").bodyEnc();
 

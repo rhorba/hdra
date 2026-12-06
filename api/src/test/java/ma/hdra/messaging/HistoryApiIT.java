@@ -9,17 +9,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.messaging.application.MessageHistoryService;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -189,6 +195,19 @@ class HistoryApiIT {
                 .andExpect(jsonPath("$.messages", hasSize(0)));
     }
 
+    @Test
+    void aLateJoinersFullPageThatReachesTheirCutoffEndsWithoutANextCursor() throws Exception {
+        send("amina", "m-1", "before karim");
+        send("amina", "m-2", "before karim too");
+        conversations.changeMembers("amina", family, List.of("karim"), List.of());
+        send("amina", "m-3", "after");
+        send("amina", "m-4", "after too");
+
+        history("karim", family, "?limit=2")
+                .andExpect(jsonPath("$.messages[*].seq", contains(4, 3)))
+                .andExpect(jsonPath("$.nextBeforeSeq").value(nullValue()));
+    }
+
     // --- access ---------------------------------------------------------------------------------------------------
 
     @Test
@@ -244,6 +263,57 @@ class HistoryApiIT {
                 .andExpect(jsonPath("$.messages[2].body").value("intact"));
     }
 
+    @Test
+    void theUnreadableBodyLogLineCarriesIdsButNeverTheBody() throws Exception {
+        send("amina", "m-1", "the secret words");
+        byte[] ciphertext = storedBody(family, 1);
+        tamper(family, 1);
+        var logger = (Logger) LoggerFactory.getLogger(MessageHistoryService.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            history("youssef", family, "").andExpect(status().isOk());
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list).singleElement().satisfies(event -> {
+            String line = event.getFormattedMessage();
+            assertThat(line)
+                    .contains("conversationId=" + family)
+                    .contains("seq=1")
+                    .contains("keyVersion=1");
+            assertThat(line).doesNotContain("the secret words");
+            assertThat(line).doesNotContain(Arrays.toString(ciphertext));
+            assertThat(event.getThrowableProxy()).isNull();
+        });
+    }
+
+    @Test
+    void aBodyTooShortToBeSealedIsUnreadableNotAServerError() throws Exception {
+        send("amina", "m-1", "intact");
+        send("amina", "m-2", "will be truncated");
+        setBody(family, 2, new Document("$set", new Document("bodyEnc", new Binary(new byte[5]))));
+
+        history("youssef", family, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[0].unreadable").value(true))
+                .andExpect(jsonPath("$.messages[1].body").value("intact"));
+    }
+
+    @Test
+    void aMessageMissingItsBodyOrKeyVersionIsUnreadableNotAServerError() throws Exception {
+        send("amina", "m-1", "no body");
+        send("amina", "m-2", "no key version");
+        setBody(family, 1, new Document("$unset", new Document("bodyEnc", "")));
+        setBody(family, 2, new Document("$unset", new Document("keyVersion", "")));
+
+        history("youssef", family, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[*].unreadable", contains(true, true)));
+    }
+
     // --- helpers --------------------------------------------------------------------------------------------------
 
     private void send(String userId, String clientMsgId, String body) {
@@ -261,14 +331,21 @@ class HistoryApiIT {
     }
 
     private void tamper(String id, long seq) {
-        var filter = new Document("conversationId", new ObjectId(id)).append("seq", seq);
-        byte[] body = mongo.getCollection("messages")
-                .find(filter)
+        byte[] body = storedBody(id, seq);
+        body[body.length - 1] ^= 1; // flips a bit of the GCM tag
+        setBody(id, seq, new Document("$set", new Document("bodyEnc", new Binary(body))));
+    }
+
+    private byte[] storedBody(String id, long seq) {
+        return mongo.getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(id)).append("seq", seq))
                 .first()
                 .get("bodyEnc", Binary.class)
                 .getData();
-        body[body.length - 1] ^= 1; // flips a bit of the GCM tag
+    }
+
+    private void setBody(String id, long seq, Document update) {
         mongo.getCollection("messages")
-                .updateOne(filter, new Document("$set", new Document("bodyEnc", new Binary(body))));
+                .updateOne(new Document("conversationId", new ObjectId(id)).append("seq", seq), update);
     }
 }

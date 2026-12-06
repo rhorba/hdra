@@ -92,6 +92,8 @@ class MongoMessageRepository implements MessageRepository {
     @Override
     public List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit) {
         // Served by the unique {conversationId: 1, seq: -1} index (M003): an index range scan, no in-memory sort.
+        // M002 does not require bodyEnc or keyVersion: a document missing them reads as an empty body under key
+        // version 0, which the cipher refuses, so it surfaces as unreadable instead of failing the page.
         var page = new ArrayList<Message>(limit);
         mongo.getCollection("messages")
                 .find(new Document("conversationId", new ObjectId(conversationId))
@@ -105,10 +107,15 @@ class MongoMessageRepository implements MessageRepository {
                         d.getString("senderDeviceId"),
                         d.getString("clientMsgId"),
                         MessageType.valueOf(d.getString("type")),
-                        d.get("bodyEnc", Binary.class).getData(),
-                        d.getInteger("keyVersion"),
+                        bodyEnc(d),
+                        d.get("keyVersion", 0),
                         d.getDate("createdAt").toInstant())));
         return page;
+    }
+
+    private static byte[] bodyEnc(Document d) {
+        var binary = d.get("bodyEnc", Binary.class);
+        return binary == null ? new byte[0] : binary.getData();
     }
 
     @Override
