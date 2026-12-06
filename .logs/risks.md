@@ -26,3 +26,8 @@
 
 ### [2026-12-02] [RISK] — Send limits are per node until 4.3
 - A user connected to N nodes gets N × the allowance. Mitigation: Redis-backed Bucket4j in story 4.3.
+
+### [2026-12-06] [RISK] — Story 1.5 follow-ups (backlogged by owner)
+- changeMembers takes Member with an ignored joinedSeq (placeholder 0) → introduce NewMember(userId, role); natural fit 2.2. Impact low.
+- joinedSeq atomicity vs concurrent sends rests on single-document atomicity; no race IT → add with 2.4 MembershipAuthzIT. Impact medium if someone splits the update.
+- M006 requires joinedSeq: any future code adding members must set it (validator refuses otherwise — fails loud, not open).

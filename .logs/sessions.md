@@ -52,3 +52,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: /ws with first-frame auth (4401/4409/4503/1009), in-memory SessionRegistry, ping/pong, 16 KB cap, frame validation; GatewayIT 13; coverage 95.9 %. Spec + quality review PASS; quality findings M1, M2, L3, L4, L5a fixed.
 - Open: merge PR #6; this log commit is local-only, so cherry-pick it onto the next branch. Risk logged: anonymous-socket flood → per-IP limit in 4.3.
 - Next: 1.4 send: rate limit → $inc seq with membership → insert → ack; SeqOrderingIT, DedupeIT.
+
+### [2026-12-02 19:15] SESSION_END — Story 1.4 send shipped (PR #7, CI green)
+- Done: send over /ws → majority dedupe lookup → AES-GCM seal → $inc seq with membership → w:majority insert → ack; NOT_MEMBER/INVALID/RATE_LIMITED/UNAVAILABLE; per-user Bucket4j (sweep of full buckets); SeqOrderingIT + DedupeIT green; coverage 95.0 %.
+- Owner must set HDRA_MASTER_KEY in local .env (openssl rand -base64 32) or the app won't start; k3s needs it as a Secret (6.1).
+- Open: merge PR #7; this log commit is local-only (cherry-pick onto the next branch). Risks: per-node limits until 4.3; MigrationRunnerIT lock-timeout flake.
+- Next: 1.5 history endpoint `GET /conversations/{id}/messages?beforeSeq&limit` (membership check, decrypt via BodyCipher.open).

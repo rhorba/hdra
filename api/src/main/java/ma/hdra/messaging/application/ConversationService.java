@@ -49,7 +49,7 @@ public class ConversationService {
                 newId(),
                 ConversationType.DIRECT,
                 null,
-                List.of(new Member(me, MemberRole.MEMBER, now), new Member(peerId, MemberRole.MEMBER, now)),
+                List.of(Member.founding(me, MemberRole.MEMBER, now), Member.founding(peerId, MemberRole.MEMBER, now)),
                 key,
                 0,
                 0,
@@ -82,8 +82,8 @@ public class ConversationService {
         }
         Instant now = clock.instant();
         var members = new ArrayList<Member>(others.size() + 1);
-        members.add(new Member(me, MemberRole.ADMIN, now));
-        others.forEach(id -> members.add(new Member(id, MemberRole.MEMBER, now)));
+        members.add(Member.founding(me, MemberRole.ADMIN, now));
+        others.forEach(id -> members.add(Member.founding(id, MemberRole.MEMBER, now)));
         return conversations.insert(
                 new Conversation(newId(), ConversationType.GROUP, name, members, null, 0, 0, now, now));
     }
@@ -124,8 +124,9 @@ public class ConversationService {
             }
             checkResultingGroup(conversation, toRemove, toAdd.size());
             Instant now = clock.instant();
+            // joinedSeq is stamped by the store from lastSeq in the same write; 0 here is a placeholder.
             var newMembers = toAdd.stream()
-                    .map(userId -> new Member(userId, MemberRole.MEMBER, now))
+                    .map(userId -> new Member(userId, MemberRole.MEMBER, now, 0))
                     .toList();
             var changed = conversations.changeMembers(id, conversation.membersVersion(), toRemove, newMembers, now);
             if (changed.isPresent()) {

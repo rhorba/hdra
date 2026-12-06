@@ -44,7 +44,7 @@ Voice/video calls, stories, phone-number sign-up, Signal-protocol E2E (see trade
 
 ### MongoDB collections
 ```
-conversations { _id, type: DIRECT|GROUP, title, members: [{userId, role, joinedAt,
+conversations { _id, type: DIRECT|GROUP, title, members: [{userId, role, joinedAt, joinedSeq,
                 lastDeliveredSeq, lastReadSeq, muted}], lastSeq, lastMessage{seq, preview, senderId, at},
                 summaryEnabled, updatedAt }
   idx: { "members.userId": 1, updatedAt: -1 }
@@ -104,6 +104,12 @@ Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+jso
 | `PATCH /conversations/{id}/members` | `{add:[], remove:[]}` | 200 updated conversation. Only `ADMIN` changes others (403); any member may remove themselves; the last admin cannot leave, size stays 2–256, DIRECT never changes (409); non-member 404 |
 
 Response shape: `{id, type, title, members:[{userId, role}], lastSeq, updatedAt}`.
+
+History (story 1.5): `GET /conversations/{id}/messages?beforeSeq&limit` returns the caller's visible messages, newest first.
+`beforeSeq` (≥ 1, exclusive) is optional and absent means "from the newest"; `limit` 1–100, default 50. Only `seq > joinedSeq` of the caller's
+member entry is returned (database doc §3.6). Non-member or unknown id: 404. Response
+`{messages:[{seq, senderId, clientMsgId, type, body, unreadable, createdAt}], nextBeforeSeq}`: `nextBeforeSeq` is the
+lowest seq on a full page, else null. A body that does not decrypt comes back as `body: null, unreadable: true` and the rest of the page is served.
 
 ### Storage choices
 | Store | Holds | Why |

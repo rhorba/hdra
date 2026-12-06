@@ -162,6 +162,52 @@ class SchemaIntegrityIT {
         assertThatThrownBy(() -> mongo.insert(channel, "conversations")).hasMessageContaining(VALIDATION_FAILED);
     }
 
+    @Test
+    void rejectsAMemberWithoutJoinedSeq() {
+        // Absent would read as 0 and show the member the whole history (M006).
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().remove("joinedSeq");
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
+    @Test
+    void rejectsPushingAMemberWithoutJoinedSeq() {
+        var conversation = mongo.insert(group(3), "conversations");
+        var noCutoff = member("karim");
+        noCutoff.remove("joinedSeq");
+
+        assertThatThrownBy(() -> mongo.updateFirst(
+                        Query.query(Criteria.where("_id").is(conversation.get("_id"))),
+                        new Update().push("members", noCutoff),
+                        "conversations"))
+                .hasMessageContaining(VALIDATION_FAILED);
+    }
+
+    @Test
+    void acceptsAMemberWithAJoinedSeq() {
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().append("joinedSeq", 7L);
+
+        assertThatCode(() -> mongo.insert(conversation, "conversations")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsANegativeJoinedSeq() {
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().append("joinedSeq", -1L);
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
+    @Test
+    void rejectsAJoinedSeqThatIsNotANumber() {
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().append("joinedSeq", "7");
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
     // --- indexes --------------------------------------------------------------------------------------------------
 
     @Test
@@ -215,6 +261,7 @@ class SchemaIntegrityIT {
         return new Document("userId", userId)
                 .append("role", "MEMBER")
                 .append("joinedAt", new Date())
+                .append("joinedSeq", 0L)
                 .append("lastDeliveredSeq", 0L)
                 .append("lastReadSeq", 0L);
     }

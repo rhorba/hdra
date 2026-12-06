@@ -7,14 +7,18 @@ import com.mongodb.WriteConcern;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.ReturnDocument;
+import com.mongodb.client.model.Sorts;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import ma.hdra.messaging.MessageSender.Result.Ack;
 import ma.hdra.messaging.application.MessageRepository;
 import ma.hdra.messaging.domain.Message;
+import ma.hdra.messaging.domain.MessageType;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.bson.types.ObjectId;
@@ -83,6 +87,41 @@ class MongoMessageRepository implements MessageRepository {
         return after == null
                 ? OptionalLong.empty()
                 : OptionalLong.of(after.get("lastSeq", Number.class).longValue());
+    }
+
+    @Override
+    public List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit) {
+        // Served by the unique {conversationId: 1, seq: -1} index (M003): an index range scan, no in-memory sort.
+        // M002 does not require bodyEnc or keyVersion: a document missing them reads as an empty body under key
+        // version 0, which the cipher refuses, so it surfaces as unreadable instead of failing the page.
+        var page = new ArrayList<Message>(limit);
+        mongo.getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId))
+                        .append("seq", new Document("$gt", afterSeq).append("$lt", beforeSeq)))
+                .sort(Sorts.descending("seq"))
+                .limit(limit)
+                .forEach(d -> page.add(new Message(
+                        conversationId,
+                        d.get("seq", Number.class).longValue(),
+                        d.getString("senderId"),
+                        d.getString("senderDeviceId"),
+                        d.getString("clientMsgId"),
+                        MessageType.valueOf(d.getString("type")),
+                        bodyEnc(d),
+                        keyVersion(d),
+                        d.getDate("createdAt").toInstant())));
+        return page;
+    }
+
+    /** Int32 as written by insert, but read as any number so a hand-written Int64 cannot fail the page. */
+    private static int keyVersion(Document d) {
+        var version = d.get("keyVersion", Number.class);
+        return version == null ? 0 : version.intValue();
+    }
+
+    private static byte[] bodyEnc(Document d) {
+        var binary = d.get("bodyEnc", Binary.class);
+        return binary == null ? new byte[0] : binary.getData();
     }
 
     @Override

@@ -100,6 +100,48 @@ class ConversationMembersApiIT {
         assertThat(youssef.getLong("lastReadSeq")).isEqualTo(7L);
     }
 
+    // --- joinedSeq (story 1.5, database doc §2) --------------------------------------------------------------------
+
+    @Test
+    void theCreatorAndInitialMembersJoinAtSeqZero() {
+        for (var userId : List.of("amina", "youssef", "salma")) {
+            assertThat(memberDoc(family, userId).get("joinedSeq", Number.class).longValue())
+                    .as(userId)
+                    .isZero();
+        }
+    }
+
+    @Test
+    void anAddedMemberJoinsAtTheConversationsCurrentLastSeq() throws Exception {
+        setLastSeq(family, 7);
+
+        members("amina", family, "{\"add\":[\"karim\"]}").andExpect(status().isOk());
+
+        assertThat(memberDoc(family, "karim").getLong("joinedSeq")).isEqualTo(7L);
+    }
+
+    @Test
+    void addingAMemberLeavesTheOtherMembersJoinedSeqAlone() throws Exception {
+        setLastSeq(family, 7);
+
+        members("amina", family, "{\"add\":[\"karim\"]}").andExpect(status().isOk());
+
+        assertThat(memberDoc(family, "youssef").get("joinedSeq", Number.class).longValue())
+                .isZero();
+    }
+
+    @Test
+    void aMemberRemovedAndAddedAgainGetsAFreshJoinedSeq() throws Exception {
+        setLastSeq(family, 3);
+        members("amina", family, "{\"add\":[\"karim\"]}").andExpect(status().isOk());
+        setLastSeq(family, 9);
+        members("amina", family, "{\"remove\":[\"karim\"]}").andExpect(status().isOk());
+
+        members("amina", family, "{\"add\":[\"karim\"]}").andExpect(status().isOk());
+
+        assertThat(memberDoc(family, "karim").getLong("joinedSeq")).isEqualTo(9L);
+    }
+
     @Test
     void concurrentAdminChangesAreAllKept() throws Exception {
         int adds = 8;
@@ -241,6 +283,13 @@ class ConversationMembersApiIT {
 
     private ResultActions list(String me) throws Exception {
         return mvc.perform(get("/api/v1/conversations").with(as(me)));
+    }
+
+    /** Stands in for sends: only the seq counter matters to joinedSeq. */
+    private void setLastSeq(String id, long lastSeq) {
+        mongo.getCollection("conversations")
+                .updateOne(
+                        new Document("_id", new ObjectId(id)), new Document("$set", new Document("lastSeq", lastSeq)));
     }
 
     private Document memberDoc(String id, String userId) {

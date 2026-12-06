@@ -34,3 +34,10 @@
 - Binding: senderId from the socket; ack only after insert; dedupe returns the original ack (look up before $inc to avoid a gap per retry); bodies encrypted at rest (DB rule 4).
 - Tension: envelope encryption is 4.2 and Bucket4j is 4.3, but rule 4 forbids plaintext now and the story names a rate limit → brainstorm.
 - Env: HDRA_MASTER_KEY needed now (already in .env.example, empty). Gateway → messaging needs a public API in the messaging base package (Modulith).
+
+### [2026-12-06] [UNDERSTAND] — Story 1.5 history endpoint
+- Track: Standard (authz-bearing read path, decrypt, release gate MembershipAuthzIT touches it). PR #7 merged; branch feature/1.5-history off origin/main, a51d46b cherry-picked.
+- Scope (system design §REST, DB index {conversationId:1, seq:-1}): `GET /api/v1/conversations/{id}/messages?beforeSeq&limit` → membership check (security doc §1) → seq-desc page → `BodyCipher.open`.
+- Binding: seq gaps legal (never assume contiguity); non-member treated like ConversationService (404, no existence leak); body plaintext only in the response, never logged.
+- Open decisions → brainstorm: membership check shape, join cutoff (do new group members see older history?), page shape/order, tampered-body behaviour.
+- Env: none new.

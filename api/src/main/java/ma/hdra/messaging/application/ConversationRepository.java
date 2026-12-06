@@ -16,7 +16,9 @@ public interface ConversationRepository {
 
     /**
      * Removes and adds members in one atomic write, only if {@code membersVersion} is still {@code expectedVersion}.
-     * Other fields on the remaining members (receipt cursors) are kept.
+     * Other fields on the remaining members (receipt cursors) are kept. Each added member's {@code joinedSeq} is set to
+     * the conversation's {@code lastSeq} inside the same write, so no send can fall between reading it and adding the
+     * member; the {@code joinedSeq} passed in is ignored (database doc §2).
      *
      * @return the updated conversation, or empty when another change won the race
      */

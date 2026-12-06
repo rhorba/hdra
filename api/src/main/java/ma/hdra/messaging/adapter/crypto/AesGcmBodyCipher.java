@@ -58,6 +58,10 @@ class AesGcmBodyCipher implements BodyCipher {
         if (keyVersion != KEY_VERSION) {
             throw new IllegalStateException("Unknown key version " + keyVersion);
         }
+        // Shorter than IV + tag cannot be a sealed body, and would make the JCE throw IllegalArgumentException.
+        if (bodyEnc == null || bodyEnc.length < IV_BYTES + TAG_BITS / 8) {
+            throw new IllegalStateException("Body is too short to be sealed");
+        }
         try {
             var cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, bodyEnc, 0, IV_BYTES));

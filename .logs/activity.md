@@ -159,3 +159,32 @@
 - ClientFrame.Send {clientMsgId, conversationId, messageType: TEXT, body} (renamed from `type`: that is the frame discriminator; system design updated), ServerFrame.Ack {clientMsgId, seq, serverTs ms}, error frames carry clientMsgId.
 - SendRateLimiter: Bucket4j 8.14.0 per user on this node (burst 20, 5/s), dropped on the user's last close → RATE_LIMITED. Storage failure → error UNAVAILABLE, socket kept (client retries with the same clientMsgId).
 - Full verify: unit 42/42, IT 89/89, coverage gate met.
+
+### [2026-12-02 19:15] [SHIP] — Story 1.4 send (PR #7)
+- Summary: feature/1.4-send @ 9fc9750, PR https://github.com/rhorba/hdra/pull/7.
+- CI: run 1 red (Sonar S6218) → fixed → run 2 green (api verify + Sonar, web, Trivy, image).
+- No video: backend-only story (rule 9).
+- Status: complete
+
+### [2026-12-06] [PLAN] — Story 1.5 history (joinedSeq cutoff)
+- B1 docs+data: DB/system-design docs; Member.joinedSeq (absent=0) stamped from $lastSeq inside the changeMembers pipeline; M005 backfill joinedSeq=0 (arrayFilters, idempotent); M006 validator requires joinedSeq.
+- B2 endpoint: MessageRepository.findPage(after,before,limit) seq-desc; MessageHistoryService (member → page → open; tampered → unreadable); GET /conversations/{id}/messages {messages, nextBeforeSeq}.
+- B3: HistoryApiIT + M005 IT + unit tests; suite, coverage ≥80 %, security pass; PR + CI.
+- Rejoin = fresh joinedSeq (sees only post-rejoin). Awaiting owner confirmation.
+
+### [2026-12-06] [EXECUTE] — Story 1.5 Batch 1 (docs + joinedSeq + migrations)
+- HANDOFF Scrum Master → DBA → Backend Dev: plan B1 confirmed; DBA rule "nullable → backfill → constraint" applied.
+- Docs: database-hdra §2 joinedSeq + rule §3.6 + §4 tests; system-design members field + history endpoint contract.
+- Member.joinedSeq (founding()=0; @PersistenceCreator reads absent as 0); changeMembers pipeline stamps joinedSeq from $lastSeq via $map/$mergeObjects in the same write.
+- M005 backfill (arrayFilters, idempotent); M006 validator = M001 + typed joinedSeq (long ≥ 0).
+- Tests: +4 SchemaIntegrityIT, +4 ConversationMembersApiIT, M005BackfillJoinedSeqIT (6). Full suite 104 IT green + unit green.
+
+### [2026-12-06] [EXECUTE] — Story 1.5 Batch 2 (history endpoint)
+- MessageRepository.findPage(after, before, limit): {conversationId, seq ∈ (after, before)} sort seq desc, index range scan.
+- MessageHistoryService: ObjectId canonicalised (AAD) → member via findById (non-member/unknown/malformed → NOT_FOUND) → cutoff joinedSeq → open each body; IllegalStateException → body null + unreadable, warn log with ids only. Entry.toString hides plaintext. nextBeforeSeq only when a full page can have older visible messages.
+- GET /api/v1/conversations/{id}/messages?beforeSeq(≥1)&limit(1–100, 50).
+- Tests: HistoryApiIT 15 (paging 120→50/50/20, exclusive beforeSeq, gaps, cutoff, rejoin, cutoff not bypassable via beforeSeq, 404s, 401, 400s, tamper) + MessageHistoryServiceTest 2 — green.
+
+### [2026-12-06 12:30] [CI] — PR #8 run 47643771027: RED
+- api verify passed (tests green); SonarCloud gate failed: new_reliability_rating C from java:S9354 (comparator `b - a` in HistoryApiIT:112). Coverage on new code 99.2 %, security/hotspots OK. web, Trivy pass.
+- Fix: Comparator.reverseOrder(); HistoryApiIT 20/20 locally.
