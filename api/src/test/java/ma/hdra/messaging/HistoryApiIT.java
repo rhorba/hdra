@@ -15,6 +15,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.jayway.jsonpath.JsonPath;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.MessageSender.Result;
@@ -109,7 +110,10 @@ class HistoryApiIT {
         }
 
         assertThat(pageSizes).containsExactly(50, 50, 20);
-        assertThat(seen).hasSize(120).isSortedAccordingTo((a, b) -> b - a).doesNotHaveDuplicates();
+        assertThat(seen)
+                .hasSize(120)
+                .isSortedAccordingTo(Comparator.reverseOrder())
+                .doesNotHaveDuplicates();
         assertThat(seen.getFirst()).isEqualTo(120);
         assertThat(seen.getLast()).isEqualTo(1);
     }

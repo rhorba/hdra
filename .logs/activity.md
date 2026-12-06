@@ -184,3 +184,7 @@
 - MessageHistoryService: ObjectId canonicalised (AAD) → member via findById (non-member/unknown/malformed → NOT_FOUND) → cutoff joinedSeq → open each body; IllegalStateException → body null + unreadable, warn log with ids only. Entry.toString hides plaintext. nextBeforeSeq only when a full page can have older visible messages.
 - GET /api/v1/conversations/{id}/messages?beforeSeq(≥1)&limit(1–100, 50).
 - Tests: HistoryApiIT 15 (paging 120→50/50/20, exclusive beforeSeq, gaps, cutoff, rejoin, cutoff not bypassable via beforeSeq, 404s, 401, 400s, tamper) + MessageHistoryServiceTest 2 — green.
+
+### [2026-12-06 12:30] [CI] — PR #8 run 47643771027: RED
+- api verify passed (tests green); SonarCloud gate failed: new_reliability_rating C from java:S9354 (comparator `b - a` in HistoryApiIT:112). Coverage on new code 99.2 %, security/hotspots OK. web, Trivy pass.
+- Fix: Comparator.reverseOrder(); HistoryApiIT 20/20 locally.

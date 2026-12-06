@@ -66,3 +66,8 @@
 - Spec: cts:spec-reviewer FAIL round 1 (no log test; short/missing bodies → 500) → fixed 8d97304 → PASS round 2.
 - Security: cts:quality-reviewer PASS (no critical/high). Fixed: M1 unrequired joinedSeq let a member added by an old node read all history → M006 now requires it (owner); L keyVersion Int64 ClassCastException; L web view decoupled from application records. Backlogged (owner): NewMember type, send-vs-add race IT. No plaintext/ciphertext in logs, toString or ProblemDetail; $literal keeps user ids out of expressions; non-member = unknown = 404.
 - Status: pass
+
+### [2026-12-06 12:30] [VERIFY] — 1.5 Sonar fix: overflow-prone comparator (S9354)
+- CI red on PR #8: Sonar gate new_reliability_rating C (java:S9354, test code). Tests had passed in CI.
+- Fix: Comparator.reverseOrder() in HistoryApiIT. Local: HistoryApiIT 20/20; no main-code change since the 11:40 verify (unit 51/51, IT 125/125, coverage 95.7 %).
+- Security: unchanged. Status: pass
