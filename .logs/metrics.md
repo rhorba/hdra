@@ -10,3 +10,4 @@
 - [2026-12-02] Coverage: 95.9% (line, unit + IT, story 1.3 gateway; gateway.adapter.ws ~92%)
 - [2026-12-02] Coverage: 95.0% (line, unit + IT, story 1.4 send)
 - [2026-12-06] Coverage: 95.7% (line, unit + IT, story 1.5 history)
+- [2026-12-06] Coverage: 96.2% (line, unit + IT, story 2.1 fan-out)

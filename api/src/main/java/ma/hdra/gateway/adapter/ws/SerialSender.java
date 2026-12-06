@@ -27,6 +27,7 @@ final class SerialSender {
     private final ConcurrentLinkedQueue<TextMessage> pending = new ConcurrentLinkedQueue<>();
     private final AtomicInteger size = new AtomicInteger();
     private final AtomicBoolean draining = new AtomicBoolean();
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     private SerialSender(WebSocketSession socket) {
         this.socket = socket;
@@ -38,6 +39,9 @@ final class SerialSender {
     }
 
     void send(TextMessage frame) {
+        if (closed.get()) {
+            return;
+        }
         if (size.incrementAndGet() > MAX_PENDING) {
             size.decrementAndGet();
             log.debug("push backlog full: closing socket");
@@ -55,13 +59,17 @@ final class SerialSender {
             TextMessage frame;
             while ((frame = pending.poll()) != null) {
                 size.decrementAndGet();
+                if (closed.get()) {
+                    pending.clear();
+                    return;
+                }
                 try {
                     socket.sendMessage(frame);
                 } catch (IOException | IllegalStateException | SessionLimitExceededException e) {
                     log.debug("push failed: {}", e.getClass().getSimpleName());
-                    pending.clear();
-                    size.set(0);
                     close();
+                    pending.clear();
+                    return;
                 }
             }
             draining.set(false);
@@ -72,11 +80,20 @@ final class SerialSender {
         }
     }
 
+    /**
+     * Once, and on its own virtual thread: Tomcat's close frame is a blocking write that waits behind a stuck one, and
+     * the caller may be the node-channel thread every other socket depends on.
+     */
     private void close() {
-        try {
-            socket.close(CloseStatus.SESSION_NOT_RELIABLE);
-        } catch (IOException e) {
-            log.debug("close failed: {}", e.getClass().getSimpleName());
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
+        Thread.ofVirtual().name("ws-push-close").start(() -> {
+            try {
+                socket.close(CloseStatus.SESSION_NOT_RELIABLE);
+            } catch (IOException e) {
+                log.debug("close failed: {}", e.getClass().getSimpleName());
+            }
+        });
     }
 }

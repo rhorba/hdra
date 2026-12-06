@@ -94,12 +94,24 @@ class SerialSenderTest {
                 .when(stuck)
                 .sendMessage(any());
 
+        doAnswer(call -> {
+                    unstick.await(); // Tomcat's close frame waits behind the stuck write
+                    return null;
+                })
+                .when(stuck)
+                .close(any());
+
         var sender = SerialSender.of(stuck);
-        for (int i = 0; i <= SerialSender.MAX_PENDING + 1; i++) {
+        long start = System.nanoTime();
+        for (int i = 0; i <= SerialSender.MAX_PENDING + 50; i++) {
             sender.send(new TextMessage("m" + i));
         }
 
+        // The caller (the node channel) never waits for the close, and the socket is closed once.
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofSeconds(1));
         verify(stuck, timeout(2_000)).close(CloseStatus.SESSION_NOT_RELIABLE);
+        Thread.sleep(200);
+        verify(stuck, org.mockito.Mockito.times(1)).close(any());
     }
 
     @Test
@@ -111,9 +123,14 @@ class SerialSenderTest {
                 .when(broken)
                 .sendMessage(any());
 
-        SerialSender.of(broken).send(new TextMessage("one"));
-
+        var sender = SerialSender.of(broken);
+        sender.send(new TextMessage("one"));
         verify(broken, timeout(2_000)).close(CloseStatus.SESSION_NOT_RELIABLE);
+
+        sender.send(new TextMessage("two")); // dropped: the socket is closing
+        Thread.sleep(200);
+        verify(broken, org.mockito.Mockito.times(1)).sendMessage(any());
+        verify(broken, org.mockito.Mockito.times(1)).close(any());
     }
 
     private static WebSocketSession session() {

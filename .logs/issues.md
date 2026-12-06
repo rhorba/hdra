@@ -71,3 +71,9 @@
 - CI red on PR #8: Sonar gate new_reliability_rating C (java:S9354, test code). Tests had passed in CI.
 - Fix: Comparator.reverseOrder() in HistoryApiIT. Local: HistoryApiIT 20/20; no main-code change since the 11:40 verify (unit 51/51, IT 125/125, coverage 95.7 %).
 - Security: unchanged. Status: pass
+
+### [2026-12-06 18:30] [VERIFY] — Story 2.1 Kafka fan-out + Redis node channels
+- Tests: unit 67 passed / 0 failed; IT 144 passed / 0 failed (CrossNodeDeliveryIT release gate 3/3 incl. one-clock 1 s gate and redelivery-after-join; LiveDeliveryIT 9; GatewayRedisDownIT 2; MessagePublishIT 5; SeqOrderingIT + DedupeIT green); ModularityTest green. Gate test repeated 3× green earlier.
+- Spec: cts:spec-reviewer FAIL r1 (untested criteria, loose gate clock) → fixed ec976ca → r2 PASS on owner approval of queue/max.block.ms/topic auto-create.
+- Security/quality: cts:quality-reviewer FAIL r1 → fixed 83eac38: H fan-out ignored joinedSeq (late member got pre-join msg live) → recipientsOf(conv, seq) filters joinedSeq < seq (mutation-checked); M node channel thread-per-message reordering → single worker; M hung Redis stalled auth/pong 60 s → timeout 1 s + answer before route write; M per-member round trips → pipelined HGETALL. r2 PASS + M one stuck socket froze the node channel → SerialSender per socket (cb0261a). r3 PASS + M backlog close blocked caller → close once off-thread, drop after close. No plaintext in Kafka/Redis/logs/toString; userId from JWT, deviceId only as hash field/Lua ARGV.
+- Status: pass
