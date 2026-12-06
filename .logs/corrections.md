@@ -15,3 +15,6 @@
 ### [2026-12-06] [CORRECTION] — Story 1.5 B1 deviations from plan
 - M006 types joinedSeq but does not require it (plan said required): a node on old code during a rolling deploy (2 replicas from 6.1) would fail every member add. Absent already reads as 0.
 - Found + fixed latent bug: Conversation.membersVersion absent (pre-1.2 docs) crashed reads despite "absent = 0" javadoc. Added @PersistenceCreator factory; test aConversationStoredBeforeMembersVersionReadsAsZero.
+
+### [2026-12-06] [CORRECTION] — Story 1.5: M006 back to required
+- Quality review M1: the "typed, not required" deviation opened history to members added by old nodes (absent = 0). Owner chose to require joinedSeq (original plan). M006 unpushed, so edited in place; M005 IT writes pre-1.5 shape with bypassDocumentValidation.

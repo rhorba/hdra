@@ -14,7 +14,7 @@ public record Member(String userId, MemberRole role, Instant joinedAt, long join
         return new Member(userId, role, joinedAt, 0);
     }
 
-    /** Reads a stored member; {@code joinedSeq} is absent on documents from before story 1.5 and means 0. */
+    /** Reads a stored member; {@code joinedSeq} is absent only on documents M005 has not backfilled yet, and means 0. */
     @PersistenceCreator
     static Member read(String userId, MemberRole role, Instant joinedAt, Long joinedSeq) {
         return new Member(userId, role, joinedAt, joinedSeq == null ? 0 : joinedSeq);

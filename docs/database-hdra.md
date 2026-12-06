@@ -10,7 +10,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 - `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
 - `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
   Member changes are a compare-and-set on `membersVersion` (absent = 0) with a pipeline update, so fields other modules keep on a member (receipt cursors) survive.
-  Each member carries `joinedSeq` (long ≥ 0, typed by the validator; absent reads as 0): the conversation's `lastSeq` when the member was added, read from `$lastSeq` inside the same pipeline update, so no send can slip between the read and the add. Creation sets 0. A member removed and added again gets a fresh `joinedSeq` (story 1.5).
+  Each member carries `joinedSeq` (long ≥ 0, required by the validator after the M005 backfill): the conversation's `lastSeq` when the member was added, read from `$lastSeq` inside the same pipeline update, so no send can slip between the read and the add. Creation sets 0. A member removed and added again gets a fresh `joinedSeq` (story 1.5).
 
 | Index | Purpose |
 |---|---|

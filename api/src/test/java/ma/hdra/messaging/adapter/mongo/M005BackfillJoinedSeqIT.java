@@ -2,6 +2,7 @@ package ma.hdra.messaging.adapter.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.mongodb.client.model.InsertOneOptions;
 import java.util.Date;
 import java.util.List;
 import ma.hdra.TestcontainersConfiguration;
@@ -98,7 +99,8 @@ class M005BackfillJoinedSeqIT {
                 .append("members", List.of(members))
                 .append("lastSeq", 12L)
                 .append("updatedAt", new Date());
-        mongo.getCollection("conversations").insertOne(doc);
+        // Pre-1.5 data: M006 now refuses members without joinedSeq, so the old shape is written past the validator.
+        mongo.getCollection("conversations").insertOne(doc, new InsertOneOptions().bypassDocumentValidation(true));
         return doc.getObjectId("_id");
     }
 

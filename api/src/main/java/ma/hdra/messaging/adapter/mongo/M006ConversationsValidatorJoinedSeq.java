@@ -7,9 +7,9 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * M001's schema plus a typed {@code members[].joinedSeq} (long ≥ 0, database doc §2). Typed, not required: absent
- * reads as 0, and a node still on older code during a rolling deploy must keep adding members. M001 shipped, so it is
- * replaced by this full copy rather than edited.
+ * M001's schema plus a required {@code members[].joinedSeq} (long ≥ 0, database doc §2). Required, so no writer can
+ * add a member without a cutoff: an absent value would read as 0 and open the whole history to them (quality review,
+ * story 1.5). Runs after the M005 backfill. M001 shipped, so it is replaced by this full copy rather than edited.
  */
 @Component
 class M006ConversationsValidatorJoinedSeq implements Migration {
@@ -26,7 +26,7 @@ class M006ConversationsValidatorJoinedSeq implements Migration {
                   maxItems: 256,
                   items: {
                     bsonType: "object",
-                    required: ["userId"],
+                    required: ["userId", "joinedSeq"],
                     properties: {
                       userId: { bsonType: "string" },
                       joinedSeq: { bsonType: ["long", "int"], minimum: 0 }

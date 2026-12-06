@@ -163,9 +163,25 @@ class SchemaIntegrityIT {
     }
 
     @Test
-    void acceptsAMemberWithoutJoinedSeq() {
-        // Absent reads as 0; a node still on the old code during a rolling deploy must keep adding members (M006).
-        assertThatCode(() -> mongo.insert(group(3), "conversations")).doesNotThrowAnyException();
+    void rejectsAMemberWithoutJoinedSeq() {
+        // Absent would read as 0 and show the member the whole history (M006).
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().remove("joinedSeq");
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
+    @Test
+    void rejectsPushingAMemberWithoutJoinedSeq() {
+        var conversation = mongo.insert(group(3), "conversations");
+        var noCutoff = member("karim");
+        noCutoff.remove("joinedSeq");
+
+        assertThatThrownBy(() -> mongo.updateFirst(
+                        Query.query(Criteria.where("_id").is(conversation.get("_id"))),
+                        new Update().push("members", noCutoff),
+                        "conversations"))
+                .hasMessageContaining(VALIDATION_FAILED);
     }
 
     @Test
@@ -245,6 +261,7 @@ class SchemaIntegrityIT {
         return new Document("userId", userId)
                 .append("role", "MEMBER")
                 .append("joinedAt", new Date())
+                .append("joinedSeq", 0L)
                 .append("lastDeliveredSeq", 0L)
                 .append("lastReadSeq", 0L);
     }
