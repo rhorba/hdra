@@ -118,6 +118,27 @@ class MongoConversationRepository implements ConversationRepository {
     }
 
     @Override
+    public boolean advanceCursors(String id, String userId, long upToSeq, boolean read) {
+        if (!ObjectId.isValid(id)) {
+            return false;
+        }
+        // members.userId in the filter makes members.$ this user's subdocument; the lastSeq bound keeps a client from
+        // marking messages read before they exist.
+        var filter = new Document("_id", new ObjectId(id))
+                .append("members.userId", userId)
+                .append("lastSeq", new Document("$gte", upToSeq));
+        var max = new Document("members.$.lastDeliveredSeq", upToSeq);
+        if (read) {
+            max.append("members.$.lastReadSeq", upToSeq);
+        }
+        // $max that changes nothing reports modifiedCount 0: a repeated or late receipt is not an advance.
+        return mongo.getCollection(COLLECTION)
+                        .updateOne(filter, new Document("$max", max))
+                        .getModifiedCount()
+                > 0;
+    }
+
+    @Override
     public List<Conversation> findForMember(String userId, int limit) {
         // Served by the members.userId_updatedAt index (M003).
         var query = Query.query(Criteria.where("members.userId").is(userId))

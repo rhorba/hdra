@@ -28,6 +28,15 @@ public interface ConversationRepository {
     /** @throws DirectConversationExists when another request created the same DIRECT pair first. */
     Conversation insert(Conversation conversation);
 
+    /**
+     * Raises {@code userId}'s delivered cursor (and the read cursor too when {@code read}) to {@code upToSeq} with
+     * {@code $max}, only if they are a member and {@code lastSeq >= upToSeq}, in one write (database doc §3.3).
+     * {@code updatedAt} is left alone.
+     *
+     * @return true if a cursor moved
+     */
+    boolean advanceCursors(String id, String userId, long upToSeq, boolean read);
+
     /** The member's conversations, most recently updated first. */
     List<Conversation> findForMember(String userId, int limit);
 

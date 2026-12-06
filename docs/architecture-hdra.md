@@ -26,6 +26,9 @@ Story 2.1: Kafka and Redis are shared with Nuzul in prod, and Redis pub/sub igno
 the socket decrypts, in memory. Publishing is fire-and-forget after the ack; a lost publish costs only the live push, which sync repairs.
 Module calls: `messaging` publishes `MessageStored` · `fanout` consumes it, asks `messaging` for members and calls `gateway`'s
 `LiveDelivery` · `gateway` owns sockets, the `route:{userId}` table and the node channels.
+Receipts (story 2.2): `gateway` → `receipts.ReceiptRecorder` → `messaging.ReadCursors` (`$max`); a moved cursor becomes the in-process
+event `ReceiptAdvanced`, which `fanout` turns into a `LiveDelivery` push. The event breaks what would be a `gateway` → `receipts` →
+`gateway` cycle.
 
 ### ADR-5: Client architecture (React)
 - `ChatSocket`: a reconnecting WebSocket (backoff + jitter) that runs auth on the first frame and the ping/pong heartbeat.
