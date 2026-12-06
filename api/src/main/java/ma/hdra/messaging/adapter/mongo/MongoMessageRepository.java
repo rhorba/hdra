@@ -7,14 +7,18 @@ import com.mongodb.WriteConcern;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.ReturnDocument;
+import com.mongodb.client.model.Sorts;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import ma.hdra.messaging.MessageSender.Result.Ack;
 import ma.hdra.messaging.application.MessageRepository;
 import ma.hdra.messaging.domain.Message;
+import ma.hdra.messaging.domain.MessageType;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.bson.types.ObjectId;
@@ -83,6 +87,28 @@ class MongoMessageRepository implements MessageRepository {
         return after == null
                 ? OptionalLong.empty()
                 : OptionalLong.of(after.get("lastSeq", Number.class).longValue());
+    }
+
+    @Override
+    public List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit) {
+        // Served by the unique {conversationId: 1, seq: -1} index (M003): an index range scan, no in-memory sort.
+        var page = new ArrayList<Message>(limit);
+        mongo.getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId))
+                        .append("seq", new Document("$gt", afterSeq).append("$lt", beforeSeq)))
+                .sort(Sorts.descending("seq"))
+                .limit(limit)
+                .forEach(d -> page.add(new Message(
+                        conversationId,
+                        d.get("seq", Number.class).longValue(),
+                        d.getString("senderId"),
+                        d.getString("senderDeviceId"),
+                        d.getString("clientMsgId"),
+                        MessageType.valueOf(d.getString("type")),
+                        d.get("bodyEnc", Binary.class).getData(),
+                        d.getInteger("keyVersion"),
+                        d.getDate("createdAt").toInstant())));
+        return page;
     }
 
     @Override

@@ -1,6 +1,7 @@
 package ma.hdra.messaging.application;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import ma.hdra.messaging.MessageSender.Result.Ack;
@@ -19,4 +20,10 @@ public interface MessageRepository {
 
     /** Inserts with majority write concern; a duplicate {@code clientMsgId} returns the original message's ack. */
     Ack insert(Message message);
+
+    /**
+     * At most {@code limit} messages with {@code afterSeq < seq < beforeSeq}, highest seq first. Seq may have gaps
+     * (database doc §3.5): a page is whatever exists in the range, never "the next N numbers".
+     */
+    List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit);
 }
