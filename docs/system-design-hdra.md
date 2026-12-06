@@ -81,7 +81,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | S→C | `authenticated {userId}` (reply to a valid `auth`) · `error {code}` for a bad frame after auth: `MALFORMED`, `UNKNOWN_TYPE`, `INVALID`, `ALREADY_AUTHENTICATED` |
 | C→S | `send {clientMsgId, conversationId, messageType, body | mediaKey}` (`messageType`: `type` is the frame discriminator; `body` 1–4000 chars, not blank; `clientMsgId` ≤ 64) |
 | S→C | `ack {clientMsgId, seq, serverTs}` (`serverTs` epoch ms) · `error {clientMsgId, code}`: `NOT_MEMBER` (also an unknown conversation), `RATE_LIMITED`, `UNAVAILABLE` (retry with the same clientMsgId) |
-| S→C | `msg {conversationId, seq, senderId, …}` |
+| S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs}` (story 2.1; to every online device of every member except the sending device, which has the ack) |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` |
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` |
 | C↔S | `typing {conversationId}` (ephemeral) · `ping`/`pong` every 25 s |
@@ -116,7 +116,7 @@ lowest seq on a full page, else null. A body that does not decrypt comes back as
 |---|---|---|
 | **MongoDB 7** (replica set) | Conversations, messages, devices, keys, flags | Append-heavy, document-shaped messages, shards by conversation; replica set gives change streams and transactions when needed |
 | **Redis 7** | Presence (TTL keys), device→node routing, pub/sub to gateway nodes, rate-limit buckets | Ephemeral, sub-millisecond |
-| **Kafka** | `chat.messages` (keyed by conversationId → per-conversation order), `chat.receipts`, `chat.media` | Durable fan-out decoupled from the send path; replayable |
+| **Kafka** | `hdra.chat.messages` (keyed by conversationId → per-conversation order), `hdra.chat.receipts`, `hdra.chat.media` | Durable fan-out decoupled from the send path; replayable |
 | **S3 + CloudFront** | Images and thumbnails | Presigned PUT; signed CloudFront GET URLs, since media is private |
 
 ---
@@ -145,9 +145,9 @@ lowest seq on a full page, else null. A body that does not decrypt comes back as
 ### Flow: Amina sends "Salam" to a group from her phone; Youssef has a laptop online and a phone offline
 1. Phone → `send {clientMsgId: c1}` → node A. A rate-limit check runs, then membership + `seq = 42` in one atomic update, then the encrypted insert.
 2. Node A → `ack {c1, 42}` to Amina's phone (p99 < 200 ms). The message is now durable.
-3. Node A publishes to `chat.messages` (key = conversationId).
+3. Node A publishes `MessageStored` to `hdra.chat.messages` (key = conversationId), carrying the ciphertext, never the plaintext. Fire-and-forget: a failed publish is logged and the ack stands.
 4. A fan-out consumer (any node) loads the members, then the online devices from Redis: Youssef's laptop on node B and Amina's own laptop on node C.
-   It publishes to `node:B` and `node:C`, and those nodes push `msg` frames.
+   It publishes one payload per node to `hdra:node:B` and `hdra:node:C` (target devices + ciphertext); each node decrypts once and pushes `msg` frames.
 5. The laptop shows the message and sends `receipt DELIVERED upTo 42`. The sender sees ✓✓.
 6. Youssef's phone reconnects an hour later and calls `sync {conv: 41}`, which returns seq 42. Nothing is lost and nothing arrives out of order.
 

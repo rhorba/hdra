@@ -65,6 +65,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final JwtDecoder jwtDecoder;
     private final MessageSender messages;
     private final SendRateLimiter rateLimiter;
+    private final RouteTable routes;
     private final Duration authDeadline;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     private final ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(
@@ -76,12 +77,14 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             JwtDecoder jwtDecoder,
             MessageSender messages,
             SendRateLimiter rateLimiter,
+            RouteTable routes,
             GatewayProperties properties) {
         this.codec = codec;
         this.registry = registry;
         this.jwtDecoder = jwtDecoder;
         this.messages = messages;
         this.rateLimiter = rateLimiter;
+        this.routes = routes;
         this.authDeadline = properties.authDeadline();
         // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
         timers.setRemoveOnCancelPolicy(true);
@@ -126,7 +129,11 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         }
         switch (frame) {
             case ClientFrame.Auth ignored -> send(conn, new ServerFrame.Error(null, "ALREADY_AUTHENTICATED"));
-            case ClientFrame.Ping ignored -> send(conn, new ServerFrame.Pong());
+            case ClientFrame.Ping ignored -> {
+                // The answer first: a slow Redis must not make a live socket look dead.
+                send(conn, new ServerFrame.Pong());
+                assignRoute(conn);
+            }
             case ClientFrame.Send outgoing -> handleSend(conn, outgoing);
         }
     }
@@ -137,15 +144,27 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         if (conn == null) {
             return;
         }
+        String userId;
+        String deviceId;
         conn.lock.lock();
         try {
             conn.closed = true;
             conn.timer.cancel(false);
-            if (conn.userId != null) {
-                registry.remove(conn.userId, conn.deviceId, conn.socket);
+            userId = conn.userId;
+            deviceId = conn.deviceId;
+            if (userId != null) {
+                registry.remove(userId, deviceId, conn.socket);
             }
         } finally {
             conn.lock.unlock();
+        }
+        // Outside the lock: a Redis round trip must not hold up this socket's timers.
+        if (userId != null && registry.session(userId, deviceId).isEmpty()) {
+            try {
+                routes.release(userId, deviceId);
+            } catch (RuntimeException e) {
+                log.warn("route release failed: {}", e.getClass().getSimpleName());
+            }
         }
         log.debug("socket closed code={}", status.getCode());
     }
@@ -237,7 +256,18 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             conn.lock.unlock();
         }
         replaced.ifPresent(old -> close(old, REPLACED));
+        // Answer first; a push missed before the route exists is covered by the sync every client runs on connect.
         send(conn, new ServerFrame.Authenticated(userId));
+        assignRoute(conn);
+    }
+
+    /** Story 2.1: auth and every ping (re)claim this device's route; Redis trouble degrades pushes, never the socket. */
+    private void assignRoute(Connection conn) {
+        try {
+            routes.assign(userIdOf(conn), deviceIdOf(conn));
+        } catch (RuntimeException e) {
+            log.warn("route assign failed: {}", e.getClass().getSimpleName());
+        }
     }
 
     private void closeIfAnonymous(Connection conn) {

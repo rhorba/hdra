@@ -19,8 +19,13 @@ STOMP's in-memory broker does not span nodes, and its broker relay would need Ra
 Repositories for simple CRUD. `findAndModify` for the seq increment, and `$max` updates for receipts, are written explicitly.
 
 ### ADR-4: Kafka keyed by conversationId; Redis pub/sub channel per node
-Kafka gives durable, ordered-per-conversation fan-out input; Redis `node:{id}` channels give the last hop to the socket.
+Kafka gives durable, ordered-per-conversation fan-out input; Redis `hdra:node:{id}` channels give the last hop to the socket.
 Consumers are idempotent (they push frames, and the client dedupes by seq).
+Story 2.1: Kafka and Redis are shared with Nuzul in prod, and Redis pub/sub ignores the DB index, so every topic and channel carries the
+`hdra.`/`hdra:` prefix. Neither carries plaintext: events hold the ciphertext (`bodyEnc`, `keyVersion`) and only the node that pushes to
+the socket decrypts, in memory. Publishing is fire-and-forget after the ack; a lost publish costs only the live push, which sync repairs.
+Module calls: `messaging` publishes `MessageStored` · `fanout` consumes it, asks `messaging` for members and calls `gateway`'s
+`LiveDelivery` · `gateway` owns sockets, the `route:{userId}` table and the node channels.
 
 ### ADR-5: Client architecture (React)
 - `ChatSocket`: a reconnecting WebSocket (backoff + jitter) that runs auth on the first frame and the ping/pong heartbeat.

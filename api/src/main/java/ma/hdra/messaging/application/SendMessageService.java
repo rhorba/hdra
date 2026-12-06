@@ -3,26 +3,33 @@ package ma.hdra.messaging.application;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import ma.hdra.messaging.MessageSender;
+import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.domain.Message;
 import ma.hdra.messaging.domain.MessageType;
 import org.bson.types.ObjectId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Validate → dedupe → seal → {@code $inc} seq with membership → insert → ack. The dedupe lookup comes before the
- * increment so a plain retry does not burn a seq; a retry racing the first insert can still leave a gap, which is
- * legal (database doc §3.5).
+ * Validate → dedupe → seal → {@code $inc} seq with membership → insert → publish → ack. The dedupe lookup comes before
+ * the increment so a plain retry does not burn a seq; a retry racing the first insert can still leave a gap, which is
+ * legal (database doc §3.5). Only a fresh insert is published (story 2.1), and a failed publish never costs the ack.
  */
 @Service
 class SendMessageService implements MessageSender {
 
+    private static final Logger log = LoggerFactory.getLogger(SendMessageService.class);
+
     private final MessageRepository messages;
     private final BodyCipher cipher;
+    private final MessagePublisher publisher;
     private final Clock clock = Clock.systemUTC();
 
-    SendMessageService(MessageRepository messages, BodyCipher cipher) {
+    SendMessageService(MessageRepository messages, BodyCipher cipher, MessagePublisher publisher) {
         this.messages = messages;
         this.cipher = cipher;
+        this.publisher = publisher;
     }
 
     @Override
@@ -48,7 +55,7 @@ class SendMessageService implements MessageSender {
         if (seq.isEmpty()) {
             return new Result.Rejected(Reason.NOT_MEMBER);
         }
-        return messages.insert(new Message(
+        var message = new Message(
                 conversationId,
                 seq.getAsLong(),
                 senderId,
@@ -57,7 +64,34 @@ class SendMessageService implements MessageSender {
                 MessageType.TEXT,
                 sealed.bodyEnc(),
                 sealed.keyVersion(),
-                now));
+                now);
+        var ack = messages.insert(message);
+        // Another seq means the insert lost a race to the original, which was published by its own send.
+        if (ack.seq() == message.seq()) {
+            publish(message);
+        }
+        return ack;
+    }
+
+    private void publish(Message m) {
+        try {
+            publisher.publish(new MessageStored(
+                    m.conversationId(),
+                    m.seq(),
+                    m.senderId(),
+                    m.senderDeviceId(),
+                    m.clientMsgId(),
+                    m.type().name(),
+                    m.bodyEnc(),
+                    m.keyVersion(),
+                    m.createdAt()));
+        } catch (RuntimeException e) {
+            log.warn(
+                    "publish failed: conversationId={} seq={} cause={}",
+                    m.conversationId(),
+                    m.seq(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     private static boolean isText(String value, int maxChars) {

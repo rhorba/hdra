@@ -1,0 +1,240 @@
+package ma.hdra.fanout;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.List;
+import ma.hdra.HdraApiApplication;
+import ma.hdra.messaging.MessageStored;
+import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.StubJwt;
+import ma.hdra.support.WsClient;
+import org.bson.Document;
+import org.bson.types.Binary;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.mongodb.MongoDBContainer;
+import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Release gate 3 (test strategy): two nodes in one JVM share Mongo, Redis and Kafka, each with its own node id. A on
+ * node 1 sends; B's device on node 2 receives within 1 s, and so does B's second device on node 1.
+ */
+class CrossNodeDeliveryIT {
+
+    static final Duration GATE = Duration.ofSeconds(1);
+    static final Duration QUIET = Duration.ofSeconds(1);
+    static final String MSG = "\"type\":\"msg\"";
+
+    static MongoDBContainer mongo = new MongoDBContainer(DockerImageName.parse("mongo:7.0"));
+    static GenericContainer<?> redis =
+            new GenericContainer<>(DockerImageName.parse("redis:7.4.12-alpine")).withExposedPorts(6379);
+    static KafkaContainer kafka = new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"));
+
+    static ConfigurableApplicationContext node1;
+    static ConfigurableApplicationContext node2;
+
+    final JsonMapper json = JsonMapper.builder().build();
+
+    @BeforeAll
+    static void startTwoNodes() throws InterruptedException {
+        mongo.start();
+        redis.start();
+        kafka.start();
+        var key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        var masterKey = Base64.getEncoder().encodeToString(key);
+        // One after the other: the second waits for nothing but its own startup (migrations already applied).
+        node1 = start("node-1", masterKey);
+        node2 = start("node-2", masterKey);
+        awaitAllPartitionsAssigned();
+    }
+
+    @AfterAll
+    static void stopTwoNodes() {
+        for (var node : List.of(node2, node1)) {
+            if (node != null) {
+                node.close();
+            }
+        }
+        kafka.stop();
+        redis.stop();
+        mongo.stop();
+    }
+
+    @Test
+    void aMessageSentOnOneNodeReachesTheRecipientsDevicesOnBothNodesWithinOneSecond() throws Exception {
+        var conversationId = node1.getBean(ConversationService.class)
+                .startDirect("x-amina", "x-youssef")
+                .conversation()
+                .id();
+        var aminaPhone = connect(node1, "x-amina", "phone");
+        var aminaLaptop = connect(node2, "x-amina", "laptop");
+        var youssefLaptop = connect(node2, "x-youssef", "laptop");
+        var youssefPhone = connect(node1, "x-youssef", "phone");
+        // Warm-up: the first message also pays for producer metadata and the first fetch; the gate is about steady
+        // state.
+        aminaPhone.send(sendFrame("warm-up", conversationId, "warm up"));
+        youssefLaptop.nextMatching(f -> f.contains(MSG), WsClient.WAIT);
+        youssefPhone.nextMatching(f -> f.contains(MSG), WsClient.WAIT);
+        aminaLaptop.nextMatching(f -> f.contains(MSG), WsClient.WAIT);
+
+        long sentAt = System.nanoTime();
+        aminaPhone.send(sendFrame("m-1", conversationId, "salam from node 1"));
+
+        // One clock for every device: each must have its msg within 1 s of the send, not of the previous device.
+        var pushes = new java.util.ArrayList<JsonNode>();
+        for (var device : List.of(youssefLaptop, youssefPhone, aminaLaptop)) {
+            pushes.add(json.readTree(device.nextMatching(f -> f.contains("m-1"), leftOf(GATE, sentAt))));
+        }
+        var ack =
+                json.readTree(aminaPhone.nextMatching(f -> f.contains("\"ack\"") && f.contains("m-1"), WsClient.WAIT));
+        for (var msg : pushes) {
+            assertThat(msg.get("type").asString()).isEqualTo("msg");
+            assertThat(msg.get("conversationId").asString()).isEqualTo(conversationId);
+            assertThat(msg.get("seq").asLong()).isEqualTo(ack.get("seq").asLong());
+            assertThat(msg.get("senderId").asString()).isEqualTo("x-amina");
+            assertThat(msg.get("body").asString()).isEqualTo("salam from node 1");
+            assertThat(msg.get("serverTs").asLong())
+                    .isEqualTo(ack.get("serverTs").asLong());
+        }
+        // The sending device has the ack; it gets no msg for its own message.
+        aminaPhone.assertNone(f -> f.contains(MSG), QUIET);
+        for (var device : List.of(aminaPhone, aminaLaptop, youssefLaptop, youssefPhone)) {
+            device.close();
+        }
+    }
+
+    @Test
+    void aNonMembersDevicesGetNothing() throws Exception {
+        var conversationId = node1.getBean(ConversationService.class)
+                .startDirect("y-amina", "y-youssef")
+                .conversation()
+                .id();
+        var aminaPhone = connect(node1, "y-amina", "phone");
+        var youssefLaptop = connect(node2, "y-youssef", "laptop");
+        var stranger = connect(node2, "y-stranger", "laptop");
+
+        aminaPhone.send(sendFrame("m-1", conversationId, "private"));
+
+        youssefLaptop.nextMatching(f -> f.contains(MSG), WsClient.WAIT);
+        stranger.assertNone(f -> f.contains(MSG), QUIET);
+        for (var device : List.of(aminaPhone, youssefLaptop, stranger)) {
+            device.close();
+        }
+    }
+
+    @Test
+    void aRedeliveredRecordDoesNotReachAMemberAddedAfterIt() throws Exception {
+        var conversations = node1.getBean(ConversationService.class);
+        var group = conversations.createGroup("z-amina", "Family", List.of("z-youssef"));
+        var aminaPhone = connect(node1, "z-amina", "phone");
+        var youssefLaptop = connect(node2, "z-youssef", "laptop");
+        var karimLaptop = connect(node2, "z-karim", "laptop");
+        aminaPhone.send(sendFrame("m-1", group.id(), "before karim"));
+        youssefLaptop.nextMatching(f -> f.contains("m-1"), WsClient.WAIT);
+        conversations.changeMembers("z-amina", group.id(), List.of("z-karim"), List.of()); // joinedSeq 1
+
+        // The same record again, as a rebalance or a late consumer would deliver it after Karim joined.
+        var stored = storedEvent(group.id(), 1);
+        node1.getBean(KafkaTemplate.class)
+                .send(MessageStored.TOPIC, group.id(), json.writeValueAsString(stored))
+                .get();
+
+        youssefLaptop.nextMatching(f -> f.contains("m-1"), WsClient.WAIT); // members before it still get it
+        karimLaptop.assertNone(f -> f.contains(MSG), QUIET);
+        for (var device : List.of(aminaPhone, youssefLaptop, karimLaptop)) {
+            device.close();
+        }
+    }
+
+    /** The MessageStored the send published, rebuilt from the stored document. */
+    private static MessageStored storedEvent(String conversationId, long seq) {
+        var doc = node1.getBean(MongoTemplate.class)
+                .getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId)).append("seq", seq))
+                .first();
+        return new MessageStored(
+                conversationId,
+                seq,
+                doc.getString("senderId"),
+                doc.getString("senderDeviceId"),
+                doc.getString("clientMsgId"),
+                doc.getString("type"),
+                doc.get("bodyEnc", Binary.class).getData(),
+                doc.getInteger("keyVersion"),
+                doc.getDate("createdAt").toInstant());
+    }
+
+    private static ConfigurableApplicationContext start(String nodeId, String masterKey) {
+        // Command-line arguments: they outrank application.yml, whose ${HDRA_MASTER_KEY:} placeholders would win over
+        // default properties. Each argument splits at its first '=' only.
+        return new SpringApplicationBuilder(HdraApiApplication.class, StubJwt.class)
+                .run(
+                        "--server.port=0",
+                        "--hdra.node-id=" + nodeId,
+                        "--hdra.crypto.master-key=" + masterKey,
+                        "--spring.mongodb.uri=" + mongo.getReplicaSetUrl("hdra"),
+                        "--spring.data.redis.url=redis://" + redis.getHost() + ":" + redis.getMappedPort(6379),
+                        "--spring.kafka.bootstrap-servers=" + kafka.getBootstrapServers());
+    }
+
+    /** The fan-out group starts at the latest offset, so a record sent before assignment would never be pushed. */
+    private static void awaitAllPartitionsAssigned() throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (assigned(node1) + assigned(node2) < 6) {
+            assertThat(System.nanoTime())
+                    .as("fan-out partitions not assigned in time")
+                    .isLessThan(deadline);
+            Thread.sleep(200);
+        }
+    }
+
+    private static int assigned(ConfigurableApplicationContext node) {
+        var container = node.getBean(KafkaListenerEndpointRegistry.class).getListenerContainer("fanout");
+        var partitions = container == null ? null : container.getAssignedPartitions();
+        return partitions == null ? 0 : partitions.size();
+    }
+
+    /** What is left of {@code budget} since {@code startNanos}; at least 1 ms, so a late frame fails the poll. */
+    private static Duration leftOf(Duration budget, long startNanos) {
+        long left = budget.toNanos() - (System.nanoTime() - startNanos);
+        return Duration.ofNanos(Math.max(left, 1_000_000));
+    }
+
+    /** Authenticated, and its route written: the gateway answers before the route write. */
+    private static WsClient connect(ConfigurableApplicationContext node, String userId, String deviceId)
+            throws Exception {
+        var client = WsClient.authenticated(port(node), userId, deviceId);
+        var redis = node.getBean(StringRedisTemplate.class);
+        long deadline = System.nanoTime() + WsClient.WAIT.toNanos();
+        while (redis.opsForHash().get("route:" + userId, deviceId) == null) {
+            assertThat(System.nanoTime()).as("route not written in time").isLessThan(deadline);
+            Thread.sleep(20);
+        }
+        return client;
+    }
+
+    private static int port(ConfigurableApplicationContext node) {
+        return Integer.parseInt(node.getEnvironment().getRequiredProperty("local.server.port"));
+    }
+
+    private static String sendFrame(String clientMsgId, String conversationId, String body) {
+        return "{\"type\":\"send\",\"clientMsgId\":\"" + clientMsgId + "\",\"conversationId\":\"" + conversationId
+                + "\",\"messageType\":\"TEXT\",\"body\":\"" + body + "\"}";
+    }
+}

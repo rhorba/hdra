@@ -31,3 +31,9 @@
 - changeMembers takes Member with an ignored joinedSeq (placeholder 0) → introduce NewMember(userId, role); natural fit 2.2. Impact low.
 - joinedSeq atomicity vs concurrent sends rests on single-document atomicity; no race IT → add with 2.4 MembershipAuthzIT. Impact medium if someone splits the update.
 - M006 requires joinedSeq: any future code adding members must set it (validator refuses otherwise — fails loud, not open).
+
+### [2026-12-06] [RISK] — Story 2.1 follow-ups
+- Redis ≥ 7.4 required (HEXPIRE per field): shared prod Redis with Nuzul must be 7.4+ → check in 6.1. Impact high if missed (route assign fails → no live pushes; sync still works).
+- Route release race (review L5): a release after the guard check can delete a same-node fresh route, or a late assign can point back to an old node; heals on next ping (≤ 25 s), sync covers. Per-session token in Lua deferred.
+- authenticated sent before the route write (review L): a message stored in that ms window misses the device until next gap/sync → client (3.2) should sync again after its first pong.
+- Cross-node publish order is not seq order; client gap repair handles it. Topic auto-created at startup with replicas from config (prod via Helm 6.1).

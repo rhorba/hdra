@@ -16,7 +16,7 @@ Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave on
 1.5 History endpoint (`beforeSeq`).
 
 ## Sprint 2 — Fan-out, receipts, presence
-2.1 Kafka publish + fan-out consumer + Redis `node:{id}` channels → `CrossNodeDeliveryIT`.
+2.1 Kafka publish + fan-out consumer + Redis `hdra:node:{id}` channels → `CrossNodeDeliveryIT`.
 2.2 Receipts with `$max` + fan-out to sender devices. 2.3 Presence, last seen, typing. 2.4 `MembershipAuthzIT`.
 
 ## Sprint 3 — Offline + React app

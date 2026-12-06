@@ -34,5 +34,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases · a member added at `lastSeq` N has `joinedSeq` N · the backfill gives pre-1.5 members `joinedSeq` 0.
 
 ## 5. Redis keys
-`route:{userId}` hash deviceId → nodeId (TTL 60 s, refreshed on heartbeat) · `presence:{userId}` (TTL 60 s) ·
-`lastseen:{userId}` · `rl:{userId}:{bucket}` · channels `node:{nodeId}`, `typing:{conversationId}`.
+`route:{userId}` hash deviceId → nodeId, **per-field** TTL 60 s (`HEXPIRE`, Redis ≥ 7.4) set on auth and refreshed on every ping;
+removed on close only if the field still names this node (Lua compare-and-delete), so a reconnect on another node survives the old close ·
+`presence:{userId}` (TTL 60 s) · `lastseen:{userId}` · `rl:{userId}:{bucket}` · channels `hdra:node:{nodeId}`, `hdra:typing:{conversationId}`
+(pub/sub ignores the DB index, so channels are prefixed: Redis is shared with Nuzul). Payloads on `hdra:node:*` carry ciphertext only (story 2.1).

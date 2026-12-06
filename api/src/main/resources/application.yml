@@ -15,8 +15,16 @@ spring:
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6380}
+      # Story 2.1: a hung Redis fails a command within 1 s instead of Lettuce's 60 s default, so route writes and the
+      # fan-out degrade (sync repairs) rather than stall sockets and the Kafka consumer.
+      timeout: 1s
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
+    producer:
+      properties:
+        # Story 2.1: while the broker is unreachable a send blocks this long for metadata, on the publish worker only
+        # (the ack never waits); the default 60 s would let the bounded queue fill far sooner than needed.
+        max.block.ms: 2000
   security:
     oauth2:
       resourceserver:
@@ -35,6 +43,11 @@ management:
         enabled: true
 
 hdra:
+  kafka:
+    # Story 2.1: hdra.chat.messages is created at startup when missing (never alters existing topics). Partitions bound
+    # fan-out parallelism; prod sets replicas through the Helm values (6.1).
+    partitions: 6
+    replicas: 1
   # Identifies this replica's Redis channel node:{id} for the last fan-out hop (ADR-4).
   # Falls back to the container hostname, which is unique per replica.
   node-id: ${HDRA_NODE_ID:${HOSTNAME:local-1}}
@@ -49,3 +62,5 @@ hdra:
     # Story 1.4: per-user send bucket on this node (Redis-backed in 4.3).
     send-burst: 20
     send-refill-every: 200ms
+    # Story 2.1: a device's route:{userId} entry lives this long without a ping (clients ping every 25 s).
+    route-ttl: 60s

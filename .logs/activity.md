@@ -188,3 +188,36 @@
 ### [2026-12-06 12:30] [CI] — PR #8 run 47643771027: RED
 - api verify passed (tests green); SonarCloud gate failed: new_reliability_rating C from java:S9354 (comparator `b - a` in HistoryApiIT:112). Coverage on new code 99.2 %, security/hotspots OK. web, Trivy pass.
 - Fix: Comparator.reverseOrder(); HistoryApiIT 20/20 locally.
+
+### [2026-12-06 12:40] [CI] — PR #8 run 47644272440: GREEN
+- api verify + SonarCloud gate, images build + Trivy, security Trivy, web: all pass.
+
+### [2026-12-06 12:40] [SHIP] — Story 1.5 history endpoint (joinedSeq cutoff)
+- Summary: feature/1.5-history @ cd92f43 pushed; PR #8 open, CI green. Coverage 95.7 % (99.2 % on new code per Sonar).
+- No video: not a version completion (rule 9 applies at v1.0, story 6.5).
+- Status: complete
+
+### [2026-12-06] [PLAN] — Story 2.1 fan-out (A + 🟢)
+- B1 docs + messaging: MessageStored event (ciphertext only), ConversationMembers + MessageBodies public APIs, async publish after a fresh insert only (dedupe → no republish), topic bean.
+- B2 gateway: RouteTable (HSET + per-field HEXPIRE 60 s, refresh on ping, Lua compare-and-delete on close); LiveDelivery API (routes → group by node → PUBLISH hdra:node:{id}); node subscriber decrypts once, pushes `msg`.
+- B3 fanout @KafkaListener (group hdra-fanout, exclude sender's sending device) + CrossNodeDeliveryIT (2 contexts, shared containers) + verify/ship.
+- Open: topic name hdra.chat.messages vs chat.messages (shared Kafka). Awaiting owner confirmation.
+
+### [2026-12-06] [EXECUTE] — Story 2.1 Batch 1 (docs + publish from messaging)
+- HANDOFF Scrum Master → Backend Dev: plan approved; topic hdra.chat.messages (recommendation, owner "approved").
+- Docs: ADR-4 note (prefixes, ciphertext-only infra, module calls), database §5 route TTL per field + Lua CAD + hdra: channels, system design msg frame/flow/Kafka topics, stories 2.1 name.
+- Public API: MessageStored (TOPIC, ciphertext only, array-safe equals, toString hides bytes), ConversationMembers, MessageBodies (Optional, never throws on bad bodies).
+- SendMessageService publishes only when the insert is fresh (ack.seq == message.seq); publish failure logged by ids, ack unchanged. KafkaMessagePublisher: JSON, key=conversationId, one virtual worker (keeps node order) + bounded queue 10k (drop + warn), producer max.block.ms 2000. NewTopic 6 partitions (hdra.kafka.partitions/replicas).
+- Tests: SendMessageServiceTest 5, MessagePublishIT 4. Full suite 129 IT + unit green.
+
+### [2026-12-06] [EXECUTE] — Story 2.1 Batch 2 (routes, node channels, msg push)
+- Public API gateway.LiveDelivery.deliver(event, userIds); the sending device is skipped inside the gateway (it knows devices) — moved from fanout vs plan, fanout just passes members.
+- RouteTable: Lua HSET+HEXPIRE per field (route-ttl 60s) on auth and every ping; Lua compare-and-delete on close, only when no session for that device remains on this node. Redis errors logged, socket unaffected.
+- RedisLiveDelivery: routes → group by node → one PUBLISH hdra:node:{id} (NodePayload targets + ciphertext event); uniform path, own node included. NodeChannelConfig listener → LocalPush: open body once (MessageBodies), msg frame to targeted sessions; unreadable → skip + warn ids.
+- Placed in gateway.adapter.ws to avoid a ws↔redis package cycle. ServerFrame.Msg (toString hides body), SessionRegistry.session().
+- Tests: LiveDeliveryIT 7 (route TTL, ping refresh, close per device, CAD keeps other node's route, push skips sending device + reaches sender's other device, remote node payload has no plaintext, unreadable not pushed); support.WsClient + StubJwt shared. Full suite 136 IT green.
+
+### [2026-12-06] [EXECUTE] — Story 2.1 Batch 3 (fanout consumer + CrossNodeDeliveryIT)
+- FanoutListener @KafkaListener(id fanout, group hdra-fanout, topic hdra.chat.messages): JSON → ConversationMembers.memberIds → LiveDelivery.deliver. Default error handler retries then skips.
+- CrossNodeDeliveryIT (release gate 3): static shared Mongo/Redis/Kafka, two SpringApplication nodes (node-1, node-2, same master key) started via command-line args (default properties lose to application.yml placeholders), waits for all 6 partitions assigned (group starts at latest). Warm-up message, then: B laptop (node 2), B phone (node 1), A laptop (node 2) each get msg within 1 s with ack's seq/serverTs; A's sending phone gets none; non-member gets nothing. 3/3 runs green.
+- Full suite: IT 138, unit 56 green; line coverage 92.9 %.
