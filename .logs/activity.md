@@ -216,3 +216,8 @@
 - RedisLiveDelivery: routes → group by node → one PUBLISH hdra:node:{id} (NodePayload targets + ciphertext event); uniform path, own node included. NodeChannelConfig listener → LocalPush: open body once (MessageBodies), msg frame to targeted sessions; unreadable → skip + warn ids.
 - Placed in gateway.adapter.ws to avoid a ws↔redis package cycle. ServerFrame.Msg (toString hides body), SessionRegistry.session().
 - Tests: LiveDeliveryIT 7 (route TTL, ping refresh, close per device, CAD keeps other node's route, push skips sending device + reaches sender's other device, remote node payload has no plaintext, unreadable not pushed); support.WsClient + StubJwt shared. Full suite 136 IT green.
+
+### [2026-12-06] [EXECUTE] — Story 2.1 Batch 3 (fanout consumer + CrossNodeDeliveryIT)
+- FanoutListener @KafkaListener(id fanout, group hdra-fanout, topic hdra.chat.messages): JSON → ConversationMembers.memberIds → LiveDelivery.deliver. Default error handler retries then skips.
+- CrossNodeDeliveryIT (release gate 3): static shared Mongo/Redis/Kafka, two SpringApplication nodes (node-1, node-2, same master key) started via command-line args (default properties lose to application.yml placeholders), waits for all 6 partitions assigned (group starts at latest). Warm-up message, then: B laptop (node 2), B phone (node 1), A laptop (node 2) each get msg within 1 s with ack's seq/serverTs; A's sending phone gets none; non-member gets nothing. 3/3 runs green.
+- Full suite: IT 138, unit 56 green; line coverage 92.9 %.
