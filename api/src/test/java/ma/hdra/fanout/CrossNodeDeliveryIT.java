@@ -86,11 +86,17 @@ class CrossNodeDeliveryIT {
         youssefPhone.nextMatching(f -> f.contains(MSG), WsClient.WAIT);
         aminaLaptop.nextMatching(f -> f.contains(MSG), WsClient.WAIT);
 
+        long sentAt = System.nanoTime();
         aminaPhone.send(sendFrame("m-1", conversationId, "salam from node 1"));
 
-        var ack = json.readTree(aminaPhone.nextMatching(f -> f.contains("\"ack\"") && f.contains("m-1"), GATE));
+        // One clock for every device: each must have its msg within 1 s of the send, not of the previous device.
+        var pushes = new java.util.ArrayList<JsonNode>();
         for (var device : List.of(youssefLaptop, youssefPhone, aminaLaptop)) {
-            JsonNode msg = json.readTree(device.nextMatching(f -> f.contains("m-1"), GATE));
+            pushes.add(json.readTree(device.nextMatching(f -> f.contains("m-1"), leftOf(GATE, sentAt))));
+        }
+        var ack =
+                json.readTree(aminaPhone.nextMatching(f -> f.contains("\"ack\"") && f.contains("m-1"), WsClient.WAIT));
+        for (var msg : pushes) {
             assertThat(msg.get("type").asString()).isEqualTo("msg");
             assertThat(msg.get("conversationId").asString()).isEqualTo(conversationId);
             assertThat(msg.get("seq").asLong()).isEqualTo(ack.get("seq").asLong());
@@ -153,6 +159,12 @@ class CrossNodeDeliveryIT {
         var container = node.getBean(KafkaListenerEndpointRegistry.class).getListenerContainer("fanout");
         var partitions = container == null ? null : container.getAssignedPartitions();
         return partitions == null ? 0 : partitions.size();
+    }
+
+    /** What is left of {@code budget} since {@code startNanos}; at least 1 ms, so a late frame fails the poll. */
+    private static Duration leftOf(Duration budget, long startNanos) {
+        long left = budget.toNanos() - (System.nanoTime() - startNanos);
+        return Duration.ofNanos(Math.max(left, 1_000_000));
     }
 
     private static int port(ConfigurableApplicationContext node) {

@@ -91,6 +91,17 @@ class LiveDeliveryIT {
     }
 
     @Test
+    void aReconnectOnThisNodeKeepsTheRouteWhenTheReplacedSocketCloses() throws Exception {
+        var first = WsClient.authenticated(port, "rt-nadia", "phone");
+        var second = WsClient.authenticated(port, "rt-nadia", "phone"); // closes the first as REPLACED (4409)
+
+        Thread.sleep(QUIET.toMillis()); // the replaced socket's close has been processed
+        assertThat(redis.opsForHash().get("route:rt-nadia", "phone")).isEqualTo("node-it");
+        second.close();
+        first.close();
+    }
+
+    @Test
     void closingKeepsARouteThatAnotherNodeTookOver() throws Exception {
         var phone = WsClient.authenticated(port, "rt-karim", "phone");
         // The device reconnected on another node before this socket's close was processed.
