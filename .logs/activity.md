@@ -221,3 +221,11 @@
 - FanoutListener @KafkaListener(id fanout, group hdra-fanout, topic hdra.chat.messages): JSON → ConversationMembers.memberIds → LiveDelivery.deliver. Default error handler retries then skips.
 - CrossNodeDeliveryIT (release gate 3): static shared Mongo/Redis/Kafka, two SpringApplication nodes (node-1, node-2, same master key) started via command-line args (default properties lose to application.yml placeholders), waits for all 6 partitions assigned (group starts at latest). Warm-up message, then: B laptop (node 2), B phone (node 1), A laptop (node 2) each get msg within 1 s with ack's seq/serverTs; A's sending phone gets none; non-member gets nothing. 3/3 runs green.
 - Full suite: IT 138, unit 56 green; line coverage 92.9 %.
+
+### [2026-12-06 18:50] [CI] — PR #9 run 47678732964: GREEN
+- api verify + SonarCloud gate, images build + Trivy, security Trivy, web: all pass (first run).
+
+### [2026-12-06 18:50] [SHIP] — Story 2.1 Kafka fan-out + cross-node live delivery
+- Summary: feature/2.1-fanout @ 26ad835 pushed; PR #9 open, CI green. Coverage 96.2 %. Release gate CrossNodeDeliveryIT green.
+- No video: not a version completion (rule 9 at v1.0, story 6.5).
+- Status: complete
