@@ -54,3 +54,5 @@ hdra:
     # Story 1.4: per-user send bucket on this node (Redis-backed in 4.3).
     send-burst: 20
     send-refill-every: 200ms
+    # Story 2.1: a device's route:{userId} entry lives this long without a ping (clients ping every 25 s).
+    route-ttl: 60s

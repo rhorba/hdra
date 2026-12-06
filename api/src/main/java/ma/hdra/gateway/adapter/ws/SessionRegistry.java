@@ -11,7 +11,7 @@ import org.springframework.web.socket.WebSocketSession;
 
 /**
  * Authenticated sockets on this node: userId → deviceId → session. One session per device; a reconnect replaces
- * the old one. Cross-node routing ({@code route:{userId}} in Redis) is added with its consumer in story 2.1.
+ * the old one. Cross-node routing lives in {@link RouteTable} (story 2.1).
  */
 @Component
 class SessionRegistry {
@@ -35,6 +35,11 @@ class SessionRegistry {
             devices.remove(deviceId, session);
             return devices.isEmpty() ? null : devices;
         });
+    }
+
+    Optional<WebSocketSession> session(String userId, String deviceId) {
+        var devices = byUser.get(userId);
+        return devices == null ? Optional.empty() : Optional.ofNullable(devices.get(deviceId));
     }
 
     Collection<WebSocketSession> sessionsOf(String userId) {

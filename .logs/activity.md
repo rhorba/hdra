@@ -209,3 +209,10 @@
 - Public API: MessageStored (TOPIC, ciphertext only, array-safe equals, toString hides bytes), ConversationMembers, MessageBodies (Optional, never throws on bad bodies).
 - SendMessageService publishes only when the insert is fresh (ack.seq == message.seq); publish failure logged by ids, ack unchanged. KafkaMessagePublisher: JSON, key=conversationId, one virtual worker (keeps node order) + bounded queue 10k (drop + warn), producer max.block.ms 2000. NewTopic 6 partitions (hdra.kafka.partitions/replicas).
 - Tests: SendMessageServiceTest 5, MessagePublishIT 4. Full suite 129 IT + unit green.
+
+### [2026-12-06] [EXECUTE] — Story 2.1 Batch 2 (routes, node channels, msg push)
+- Public API gateway.LiveDelivery.deliver(event, userIds); the sending device is skipped inside the gateway (it knows devices) — moved from fanout vs plan, fanout just passes members.
+- RouteTable: Lua HSET+HEXPIRE per field (route-ttl 60s) on auth and every ping; Lua compare-and-delete on close, only when no session for that device remains on this node. Redis errors logged, socket unaffected.
+- RedisLiveDelivery: routes → group by node → one PUBLISH hdra:node:{id} (NodePayload targets + ciphertext event); uniform path, own node included. NodeChannelConfig listener → LocalPush: open body once (MessageBodies), msg frame to targeted sessions; unreadable → skip + warn ids.
+- Placed in gateway.adapter.ws to avoid a ws↔redis package cycle. ServerFrame.Msg (toString hides body), SessionRegistry.session().
+- Tests: LiveDeliveryIT 7 (route TTL, ping refresh, close per device, CAD keeps other node's route, push skips sending device + reaches sender's other device, remote node payload has no plaintext, unreadable not pushed); support.WsClient + StubJwt shared. Full suite 136 IT green.

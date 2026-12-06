@@ -14,8 +14,8 @@ class SendRateLimiterTest {
     final SendRateLimiter limiter = limiter(Duration.ofMinutes(1));
 
     static SendRateLimiter limiter(Duration refillEvery) {
-        return new SendRateLimiter(
-                new GatewayProperties(List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), 3, refillEvery));
+        return new SendRateLimiter(new GatewayProperties(
+                List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), 3, refillEvery, Duration.ofSeconds(60)));
     }
 
     @AfterEach

@@ -10,7 +10,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = ServerFrame.Authenticated.class, name = "authenticated"),
     @JsonSubTypes.Type(value = ServerFrame.Pong.class, name = "pong"),
     @JsonSubTypes.Type(value = ServerFrame.Ack.class, name = "ack"),
-    @JsonSubTypes.Type(value = ServerFrame.Error.class, name = "error")
+    @JsonSubTypes.Type(value = ServerFrame.Error.class, name = "error"),
+    @JsonSubTypes.Type(value = ServerFrame.Msg.class, name = "msg")
 })
 sealed interface ServerFrame {
 
@@ -21,6 +22,24 @@ sealed interface ServerFrame {
 
     /** The message is stored (story 1.4); {@code serverTs} is epoch milliseconds. */
     record Ack(String clientMsgId, long seq, long serverTs) implements ServerFrame {}
+
+    /** A message for this device (story 2.1); {@code serverTs} is epoch milliseconds. */
+    record Msg(
+            String conversationId,
+            long seq,
+            String senderId,
+            String clientMsgId,
+            String messageType,
+            String body,
+            long serverTs)
+            implements ServerFrame {
+
+        /** Plaintext is never logged (database doc §3.4). */
+        @Override
+        public String toString() {
+            return "Msg[conversationId=" + conversationId + ", seq=" + seq + ", body=" + body.length() + " chars]";
+        }
+    }
 
     /** {@code clientMsgId} ties an error to a {@code send} (story 1.4); absent for protocol errors. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
