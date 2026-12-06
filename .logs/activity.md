@@ -196,3 +196,16 @@
 - Summary: feature/1.5-history @ cd92f43 pushed; PR #8 open, CI green. Coverage 95.7 % (99.2 % on new code per Sonar).
 - No video: not a version completion (rule 9 applies at v1.0, story 6.5).
 - Status: complete
+
+### [2026-12-06] [PLAN] — Story 2.1 fan-out (A + 🟢)
+- B1 docs + messaging: MessageStored event (ciphertext only), ConversationMembers + MessageBodies public APIs, async publish after a fresh insert only (dedupe → no republish), topic bean.
+- B2 gateway: RouteTable (HSET + per-field HEXPIRE 60 s, refresh on ping, Lua compare-and-delete on close); LiveDelivery API (routes → group by node → PUBLISH hdra:node:{id}); node subscriber decrypts once, pushes `msg`.
+- B3 fanout @KafkaListener (group hdra-fanout, exclude sender's sending device) + CrossNodeDeliveryIT (2 contexts, shared containers) + verify/ship.
+- Open: topic name hdra.chat.messages vs chat.messages (shared Kafka). Awaiting owner confirmation.
+
+### [2026-12-06] [EXECUTE] — Story 2.1 Batch 1 (docs + publish from messaging)
+- HANDOFF Scrum Master → Backend Dev: plan approved; topic hdra.chat.messages (recommendation, owner "approved").
+- Docs: ADR-4 note (prefixes, ciphertext-only infra, module calls), database §5 route TTL per field + Lua CAD + hdra: channels, system design msg frame/flow/Kafka topics, stories 2.1 name.
+- Public API: MessageStored (TOPIC, ciphertext only, array-safe equals, toString hides bytes), ConversationMembers, MessageBodies (Optional, never throws on bad bodies).
+- SendMessageService publishes only when the insert is fresh (ack.seq == message.seq); publish failure logged by ids, ack unchanged. KafkaMessagePublisher: JSON, key=conversationId, one virtual worker (keeps node order) + bounded queue 10k (drop + warn), producer max.block.ms 2000. NewTopic 6 partitions (hdra.kafka.partitions/replicas).
+- Tests: SendMessageServiceTest 5, MessagePublishIT 4. Full suite 129 IT + unit green.

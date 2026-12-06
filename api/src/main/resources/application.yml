@@ -17,6 +17,11 @@ spring:
       url: ${REDIS_URL:redis://localhost:6380}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
+    producer:
+      properties:
+        # Story 2.1: while the broker is unreachable a send blocks this long for metadata, on the publish worker only
+        # (the ack never waits); the default 60 s would let the bounded queue fill far sooner than needed.
+        max.block.ms: 2000
   security:
     oauth2:
       resourceserver:

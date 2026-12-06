@@ -41,3 +41,11 @@
 - Binding: seq gaps legal (never assume contiguity); non-member treated like ConversationService (404, no existence leak); body plaintext only in the response, never logged.
 - Open decisions → brainstorm: membership check shape, join cutoff (do new group members see older history?), page shape/order, tampered-body behaviour.
 - Env: none new.
+
+### [2026-12-06] [UNDERSTAND] — Story 2.1 Kafka fan-out + Redis node channels
+- Track: Standard (cross-module, new infra paths, plaintext-handling rule, release gate CrossNodeDeliveryIT). PR #8 merged; branch feature/2.1-fanout off origin/main, b4565c6 cherry-picked.
+- Scope (system design §flow steps 3–4, ADR-4): after ack publish to `chat.messages` keyed by conversationId → fanout consumer (group) loads members → Redis `route:{userId}` (deviceId → nodeId, TTL 60 s, refreshed on ping) → PUBLISH node:{nodeId} → owning node pushes S→C `msg` frame. Sender's sending device excluded (it has the ack); sender's other devices included.
+- Gate: CrossNodeDeliveryIT — A on node 1, B on node 2, B receives within 1 s; also B's second device on node 1 (two Spring contexts, shared containers).
+- Tensions → brainstorm: plaintext must never be written (Kafka is a durable log → no plaintext in it); publish durability after ack (doc tolerates loss via gap repair); Redis shared with Nuzul in prod and pub/sub ignores DB index → channel names need an `hdra:` prefix.
+- Out of scope: receipts (2.2), presence/typing (2.3), MembershipAuthzIT (2.4), sync (3.1), OTel headers (6.3).
+- Env: none new (REDIS_URL, KAFKA_BOOTSTRAP, HDRA_NODE_ID already in .env.example).
