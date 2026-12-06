@@ -19,8 +19,9 @@ class NodeChannelConfig {
     private static final Logger log = LoggerFactory.getLogger(NodeChannelConfig.class);
 
     /**
-     * One thread, so payloads are pushed in the order they arrived (per-conversation order from the Kafka key) and a
-     * burst never spawns a thread per message. Sends do not block it: each socket buffers in its decorator.
+     * One thread, so payloads are handed on in the order they arrived (per-conversation order from the Kafka key) and
+     * a burst never spawns a thread per message. It never writes to a socket itself: {@link SerialSender} does, one
+     * virtual thread per busy socket, so a client that stops reading stalls only itself.
      */
     @Bean(destroyMethod = "shutdownNow")
     ExecutorService nodeChannelWorker() {
