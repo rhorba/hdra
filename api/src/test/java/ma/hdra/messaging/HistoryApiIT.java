@@ -303,6 +303,14 @@ class HistoryApiIT {
     }
 
     @Test
+    void aKeyVersionStoredAsInt64StillOpens() throws Exception {
+        send("amina", "m-1", "written by hand");
+        setBody(family, 1, new Document("$set", new Document("keyVersion", 1L)));
+
+        history("youssef", family, "").andExpect(jsonPath("$.messages[0].body").value("written by hand"));
+    }
+
+    @Test
     void aMessageMissingItsBodyOrKeyVersionIsUnreadableNotAServerError() throws Exception {
         send("amina", "m-1", "no body");
         send("amina", "m-2", "no key version");

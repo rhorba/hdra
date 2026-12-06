@@ -108,9 +108,15 @@ class MongoMessageRepository implements MessageRepository {
                         d.getString("clientMsgId"),
                         MessageType.valueOf(d.getString("type")),
                         bodyEnc(d),
-                        d.get("keyVersion", 0),
+                        keyVersion(d),
                         d.getDate("createdAt").toInstant())));
         return page;
+    }
+
+    /** Int32 as written by insert, but read as any number so a hand-written Int64 cannot fail the page. */
+    private static int keyVersion(Document d) {
+        var version = d.get("keyVersion", Number.class);
+        return version == null ? 0 : version.intValue();
     }
 
     private static byte[] bodyEnc(Document d) {
