@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.PersistenceCreator;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
@@ -26,6 +27,30 @@ public record Conversation(
 
     public static final int MAX_MEMBERS = 256;
     public static final int MAX_TITLE = 100;
+
+    /** Reads a stored conversation; {@code membersVersion} is absent on documents from before story 1.2 and means 0. */
+    @PersistenceCreator
+    static Conversation read(
+            String id,
+            ConversationType type,
+            String title,
+            List<Member> members,
+            String directKey,
+            long lastSeq,
+            Long membersVersion,
+            Instant createdAt,
+            Instant updatedAt) {
+        return new Conversation(
+                id,
+                type,
+                title,
+                members,
+                directKey,
+                lastSeq,
+                membersVersion == null ? 0 : membersVersion,
+                createdAt,
+                updatedAt);
+    }
 
     public Optional<Member> member(String userId) {
         return members.stream().filter(m -> m.userId().equals(userId)).findFirst();

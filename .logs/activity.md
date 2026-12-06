@@ -165,3 +165,16 @@
 - CI: run 1 red (Sonar S6218) → fixed → run 2 green (api verify + Sonar, web, Trivy, image).
 - No video: backend-only story (rule 9).
 - Status: complete
+
+### [2026-12-06] [PLAN] — Story 1.5 history (joinedSeq cutoff)
+- B1 docs+data: DB/system-design docs; Member.joinedSeq (absent=0) stamped from $lastSeq inside the changeMembers pipeline; M005 backfill joinedSeq=0 (arrayFilters, idempotent); M006 validator requires joinedSeq.
+- B2 endpoint: MessageRepository.findPage(after,before,limit) seq-desc; MessageHistoryService (member → page → open; tampered → unreadable); GET /conversations/{id}/messages {messages, nextBeforeSeq}.
+- B3: HistoryApiIT + M005 IT + unit tests; suite, coverage ≥80 %, security pass; PR + CI.
+- Rejoin = fresh joinedSeq (sees only post-rejoin). Awaiting owner confirmation.
+
+### [2026-12-06] [EXECUTE] — Story 1.5 Batch 1 (docs + joinedSeq + migrations)
+- HANDOFF Scrum Master → DBA → Backend Dev: plan B1 confirmed; DBA rule "nullable → backfill → constraint" applied.
+- Docs: database-hdra §2 joinedSeq + rule §3.6 + §4 tests; system-design members field + history endpoint contract.
+- Member.joinedSeq (founding()=0; @PersistenceCreator reads absent as 0); changeMembers pipeline stamps joinedSeq from $lastSeq via $map/$mergeObjects in the same write.
+- M005 backfill (arrayFilters, idempotent); M006 validator = M001 + typed joinedSeq (long ≥ 0).
+- Tests: +4 SchemaIntegrityIT, +4 ConversationMembersApiIT, M005BackfillJoinedSeqIT (6). Full suite 104 IT green + unit green.

@@ -44,3 +44,8 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Whitespace-only bodies rejected (INVALID); protocol doc says "1–4000 chars, not blank".
 - Keep `error {clientMsgId, UNAVAILABLE}` on storage failure; socket stays open, client retries with the same clientMsgId.
 - Keep conversationId as AES-GCM AAD (documented in database doc §3.4).
+
+### [2026-12-06] [BRAINSTORM] — Story 1.5 history: join cutoff
+- Options: 🟢 full history for every member · 🟡 cutoff by createdAt >= joinedAt (clock) · 🔴 cutoff by joinedSeq stored on the member.
+- Chosen: 🔴 (owner). Exact cutoff by seq, no clock skew. Carries 🟡's unreadable-body handling (one tampered body → body null + unreadable, page still served).
+- Consequence: data migration (backfill joinedSeq on existing members) + changeMembers must stamp joinedSeq atomically with the add.

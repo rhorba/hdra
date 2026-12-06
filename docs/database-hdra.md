@@ -10,6 +10,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 - `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
 - `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
   Member changes are a compare-and-set on `membersVersion` (absent = 0) with a pipeline update, so fields other modules keep on a member (receipt cursors) survive.
+  Each member carries `joinedSeq` (long ≥ 0, typed by the validator; absent reads as 0): the conversation's `lastSeq` when the member was added, read from `$lastSeq` inside the same pipeline update, so no send can slip between the read and the add. Creation sets 0. A member removed and added again gets a fresh `joinedSeq` (story 1.5).
 
 | Index | Purpose |
 |---|---|
@@ -27,9 +28,10 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 4. **Bodies are stored encrypted** (`bodyEnc`, `keyVersion`); plaintext is never written, including in logs.
    Interim (story 1.4): AES-256-GCM under `HDRA_MASTER_KEY` directly, `keyVersion: 1`, conversation id as AAD, layout IV(12) ‖ ciphertext ‖ tag. Story 4.2 introduces per-conversation data keys as `keyVersion ≥ 2`; version-1 bodies stay readable.
 5. Gaps in seq are legal. Code must never assume `seq` is contiguous.
+6. **History and sync return only `seq > joinedSeq`** of the caller's member entry, so a member never reads what was sent before they joined (story 1.5).
 
 ## 4. Integrity tests (Testcontainers)
-Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases.
+Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases · a member added at `lastSeq` N has `joinedSeq` N · the backfill gives pre-1.5 members `joinedSeq` 0.
 
 ## 5. Redis keys
 `route:{userId}` hash deviceId → nodeId (TTL 60 s, refreshed on heartbeat) · `presence:{userId}` (TTL 60 s) ·

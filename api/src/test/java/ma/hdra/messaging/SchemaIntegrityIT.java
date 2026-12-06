@@ -162,6 +162,36 @@ class SchemaIntegrityIT {
         assertThatThrownBy(() -> mongo.insert(channel, "conversations")).hasMessageContaining(VALIDATION_FAILED);
     }
 
+    @Test
+    void acceptsAMemberWithoutJoinedSeq() {
+        // Absent reads as 0; a node still on the old code during a rolling deploy must keep adding members (M006).
+        assertThatCode(() -> mongo.insert(group(3), "conversations")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void acceptsAMemberWithAJoinedSeq() {
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().append("joinedSeq", 7L);
+
+        assertThatCode(() -> mongo.insert(conversation, "conversations")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsANegativeJoinedSeq() {
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().append("joinedSeq", -1L);
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
+    @Test
+    void rejectsAJoinedSeqThatIsNotANumber() {
+        var conversation = group(3);
+        conversation.getList("members", Document.class).getFirst().append("joinedSeq", "7");
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
     // --- indexes --------------------------------------------------------------------------------------------------
 
     @Test

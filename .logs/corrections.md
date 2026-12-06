@@ -11,3 +11,7 @@
 
 ### [2026-11-30] [PLAN] — 1.2 scope reverted 🟡 → 🟢 by owner
 - Final: three conversation endpoints only; user directory deferred to new story 3.0. Plan of 23:30 is back in force.
+
+### [2026-12-06] [CORRECTION] — Story 1.5 B1 deviations from plan
+- M006 types joinedSeq but does not require it (plan said required): a node on old code during a rolling deploy (2 replicas from 6.1) would fail every member add. Absent already reads as 0.
+- Found + fixed latent bug: Conversation.membersVersion absent (pre-1.2 docs) crashed reads despite "absent = 0" javadoc. Added @PersistenceCreator factory; test aConversationStoredBeforeMembersVersionReadsAsZero.

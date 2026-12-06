@@ -58,7 +58,8 @@ class MongoConversationRepository implements ConversationRepository {
     /**
      * One pipeline update: filter out removed members, append new ones, bump the version. A pipeline (not
      * {@code $set members}) keeps fields other modules store on member subdocuments; {@code $literal} keeps user ids
-     * from ever being read as expressions.
+     * from ever being read as expressions. New members get {@code joinedSeq = $lastSeq}, read by the same atomic
+     * write that adds them: sends {@code $inc} the same document, so no message lands between the two.
      */
     @Override
     public Optional<Conversation> changeMembers(
@@ -82,13 +83,26 @@ class MongoConversationRepository implements ConversationRepository {
                                                 List.of(
                                                         "$$m.userId",
                                                         new Document("$literal", List.copyOf(remove))))))));
-        var added = new Document(
+        var literal = new Document(
                 "$literal",
                 add.stream()
                         .map(m -> new Document("userId", m.userId())
                                 .append("role", m.role().name())
                                 .append("joinedAt", Date.from(m.joinedAt())))
                         .toList());
+        var added = new Document(
+                "$map",
+                new Document("input", literal)
+                        .append("as", "a")
+                        .append(
+                                "in",
+                                new Document(
+                                        "$mergeObjects",
+                                        List.of(
+                                                "$$a",
+                                                new Document(
+                                                        "joinedSeq",
+                                                        new Document("$ifNull", Arrays.asList("$lastSeq", 0L)))))));
         var set = new Document("members", new Document("$concatArrays", List.of(kept, added)))
                 .append(
                         "membersVersion",
