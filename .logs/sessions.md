@@ -69,3 +69,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Open: merge PR #9; this log commit is local-only (cherry-pick onto the next branch). Risks: prod Redis must be ≥ 7.4 (6.1); client re-sync after first pong (3.2); route races heal on ping. Backlog: NewMember type (2.2), send-vs-add race IT (2.4).
 - Note: full suite now ~12 min locally (two-node gate + extra contexts) — run it in the background.
 - Next: 2.2 receipts with $max + fan-out to sender devices (reuse LiveDelivery; joinedSeq-aware recipients).
+
+### [2026-12-06 19:40] SESSION_END — Story 2.1 merged (PR #9); story 2.2 Batch 1 done
+- Branch feature/2.2-receipts (local only, not pushed: mid-story, no VERIFY yet). Commits: 2b8bdc0 cherry-pick (2.1 logs), 209c23b (docs + messaging.ReadCursors, ReadCursorsIT 9/9), plus this log commit.
+- Decisions: 🟢 in-process event ReceiptAdvanced (no Kafka receipts topic) + recipients A (all members' online devices with joinedSeq < upToSeq, minus the reporting device). No NewMember add-on.
+- Next: Batch 2 — receipts.ReceiptRecorder (→ ReadCursors, publish ReceiptAdvanced on a move) + ClientFrame.Receipt in GatewayHandler (no reply; INVALID on bad kind/upToSeq). Then Batch 3 — fanout @EventListener → recipientsOf(conv, upTo) → LiveDelivery.deliverReceipt (NodePayload receipt variant, SerialSender), ReceiptsIT on two nodes, reviews, coverage, PR, CI.
+- Carry-over: prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); send-vs-add race IT (2.4); full suite ~12 min → run in background.

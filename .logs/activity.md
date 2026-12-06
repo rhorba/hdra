@@ -229,3 +229,15 @@
 - Summary: feature/2.1-fanout @ 26ad835 pushed; PR #9 open, CI green. Coverage 96.2 %. Release gate CrossNodeDeliveryIT green.
 - No video: not a version completion (rule 9 at v1.0, story 6.5).
 - Status: complete
+
+### [2026-12-06] [PLAN] — Story 2.2 receipts (🟢 + A)
+- B1 docs + messaging: docs (protocol receipt rules, database §3.3 clamp + READ⇒DELIVERED, system-design Kafka table: no receipts topic and why); messaging.ReadCursors.advance(conv, user, upTo, kind) → one updateOne (member + lastSeq ≥ upTo in the filter, $max on members.$ cursors) → advanced or not.
+- B2 receipts + gateway frame: receipts.ReceiptService (public API ReceiptRecorder) → ReadCursors → on advance publish ReceiptAdvanced; ClientFrame.Receipt (upToSeq ≥ 1, kind enum) → GatewayHandler → recorder (no reply).
+- B3 fan-out + verify/ship: fanout @EventListener → recipientsOf(conv, upTo) → LiveDelivery.deliverReceipt (NodePayload gets a receipt kind; skip reporting device) → S→C receipt frame; ReceiptsIT across two nodes; reviews, coverage, PR, CI.
+- Awaiting owner confirmation.
+
+### [2026-12-06] [EXECUTE] — Story 2.2 Batch 1: docs + messaging cursors (209c23b)
+- Docs: database §3.3 (one updateOne, membership + lastSeq ≥ upToSeq in the filter, READ ⇒ DELIVERED, updatedAt untouched, fan-out only on a move); system-design protocol rules + Kafka table without a receipts topic; architecture receipts flow via ReceiptAdvanced.
+- messaging.ReadCursors (public, Kind DELIVERED|READ) → ReadCursorsService → ConversationRepository.advanceCursors: $max on members.$ cursors; advanced = modifiedCount > 0. No migration (validator allows extra member fields).
+- ReadCursorsIT 9/9 test-first (red: no bean); ConversationMembersApiIT 22, ModularityTest green. Mutation: lastSeq bound removed → test fails.
+- Removed a stray untracked bash.exe.stackdump from the messaging source folder.
