@@ -40,6 +40,11 @@ management:
         enabled: true
 
 hdra:
+  kafka:
+    # Story 2.1: hdra.chat.messages is created at startup when missing (never alters existing topics). Partitions bound
+    # fan-out parallelism; prod sets replicas through the Helm values (6.1).
+    partitions: 6
+    replicas: 1
   # Identifies this replica's Redis channel node:{id} for the last fan-out hop (ADR-4).
   # Falls back to the container hostname, which is unique per replica.
   node-id: ${HDRA_NODE_ID:${HOSTNAME:local-1}}

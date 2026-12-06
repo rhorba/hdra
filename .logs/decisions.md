@@ -54,3 +54,6 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Q1 plaintext placement: A chosen (owner "ok" to recommendation) — Kafka and Redis carry ciphertext (bodyEnc, keyVersion); only the pushing node decrypts, plaintext lives in memory only.
 - Q2 durability: 🟢 chosen — fire-and-forget KafkaTemplate.send after insert, failure logged, ack unaffected; gap repair covers loss (system design §failures). Rejected 🟡 Modulith outbox + DLT (new collection/dependency for pushes sync recovers anyway), 🔴 EOS/backpressure (YAGNI, 6.3 owns metrics).
 - Also fixed: Redis channel `hdra:node:{id}` (pub/sub ignores DB index; Redis shared with Nuzul).
+
+### [2026-12-06] [DECISION] — Story 2.1 Kafka publish extras (spec review finding 6)
+- Owner approved: single publish worker + bounded queue 10k (drop + warn when full, sync repairs), producer max.block.ms 2000, topic auto-create at startup (hdra.kafka.partitions 6 / replicas 1, now in application.yml; prod replicas via Helm in 6.1). Spec review → PASS on that approval (reviewer round 2).
