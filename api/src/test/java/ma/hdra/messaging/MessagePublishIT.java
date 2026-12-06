@@ -97,13 +97,24 @@ class MessagePublishIT {
     }
 
     @Test
-    void membersOfAConversationAreListedAndAnUnknownOneHasNone() {
+    void recipientsAreTheMembersAndAnUnknownConversationHasNone() {
         var group = conversations.createGroup("pub-e", "Family", List.of("pub-f", "pub-g"));
 
-        assertThat(members.memberIds(group.id())).containsExactlyInAnyOrder("pub-e", "pub-f", "pub-g");
-        assertThat(members.memberIds("not-an-id")).isEmpty();
-        assertThat(members.memberIds(new org.bson.types.ObjectId().toHexString()))
+        assertThat(members.recipientsOf(group.id(), 1)).containsExactlyInAnyOrder("pub-e", "pub-f", "pub-g");
+        assertThat(members.recipientsOf("not-an-id", 1)).isEmpty();
+        assertThat(members.recipientsOf(new org.bson.types.ObjectId().toHexString(), 1))
                 .isEmpty();
+    }
+
+    @Test
+    void aMemberAddedAfterAMessageIsNotARecipientOfIt() {
+        var group = conversations.createGroup("pub-j", "Family", List.of("pub-k"));
+        sender.send("pub-j", "phone", group.id(), "m-1", "one");
+        sender.send("pub-j", "phone", group.id(), "m-2", "two");
+        conversations.changeMembers("pub-j", group.id(), List.of("pub-late"), List.of()); // joinedSeq 2
+
+        assertThat(members.recipientsOf(group.id(), 2)).containsExactlyInAnyOrder("pub-j", "pub-k");
+        assertThat(members.recipientsOf(group.id(), 3)).containsExactlyInAnyOrder("pub-j", "pub-k", "pub-late");
     }
 
     @Test

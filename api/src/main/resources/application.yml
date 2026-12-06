@@ -15,6 +15,9 @@ spring:
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6380}
+      # Story 2.1: a hung Redis fails a command within 1 s instead of Lettuce's 60 s default, so route writes and the
+      # fan-out degrade (sync repairs) rather than stall sockets and the Kafka consumer.
+      timeout: 1s
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
     producer:

@@ -130,8 +130,9 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         switch (frame) {
             case ClientFrame.Auth ignored -> send(conn, new ServerFrame.Error(null, "ALREADY_AUTHENTICATED"));
             case ClientFrame.Ping ignored -> {
-                assignRoute(conn);
+                // The answer first: a slow Redis must not make a live socket look dead.
                 send(conn, new ServerFrame.Pong());
+                assignRoute(conn);
             }
             case ClientFrame.Send outgoing -> handleSend(conn, outgoing);
         }
@@ -255,8 +256,9 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             conn.lock.unlock();
         }
         replaced.ifPresent(old -> close(old, REPLACED));
-        assignRoute(conn);
+        // Answer first; a push missed before the route exists is covered by the sync every client runs on connect.
         send(conn, new ServerFrame.Authenticated(userId));
+        assignRoute(conn);
     }
 
     /** Story 2.1: auth and every ping (re)claim this device's route; Redis trouble degrades pushes, never the socket. */

@@ -1,9 +1,12 @@
 package ma.hdra.gateway.adapter.ws;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -52,10 +55,26 @@ class RouteTable {
         redis.execute(RELEASE, List.of(key(userId)), deviceId, nodeId);
     }
 
-    /** deviceId → nodeId; expired devices are already gone. */
-    Map<String, String> devicesOf(String userId) {
-        return redis.<String, String>opsForHash().entries(key(userId)).entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    /**
+     * userId → (deviceId → nodeId) for all these users in one pipelined round trip, not one per member (a group has
+     * up to 256). Expired devices are already gone; users with no device are absent.
+     */
+    @SuppressWarnings("unchecked")
+    Map<String, Map<String, String>> devicesOf(Collection<String> userIds) {
+        var users = List.copyOf(userIds);
+        List<Object> replies = redis.executePipelined((RedisCallback<Object>) connection -> {
+            for (var userId : users) {
+                connection.hashCommands().hGetAll(key(userId).getBytes(StandardCharsets.UTF_8));
+            }
+            return null;
+        });
+        var routes = new LinkedHashMap<String, Map<String, String>>();
+        for (int i = 0; i < users.size(); i++) {
+            if (replies.get(i) instanceof Map<?, ?> devices && !devices.isEmpty()) {
+                routes.put(users.get(i), (Map<String, String>) devices);
+            }
+        }
+        return routes;
     }
 
     private static String key(String userId) {

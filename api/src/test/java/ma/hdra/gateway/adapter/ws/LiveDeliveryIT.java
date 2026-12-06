@@ -59,7 +59,7 @@ class LiveDeliveryIT {
 
     @Test
     void anAuthenticatedDeviceIsRoutedToThisNodeForAtMostTheTtl() throws Exception {
-        var client = WsClient.authenticated(port, "rt-amina", "phone");
+        var client = connect("rt-amina", "phone");
 
         assertThat(redis.opsForHash().get("route:rt-amina", "phone")).isEqualTo("node-it");
         assertThat(fieldTtl("route:rt-amina", "phone")).isBetween(1L, 60L);
@@ -68,20 +68,21 @@ class LiveDeliveryIT {
 
     @Test
     void aPingRefreshesTheRoute() throws Exception {
-        var client = WsClient.authenticated(port, "rt-youssef", "phone");
+        var client = connect("rt-youssef", "phone");
         setFieldTtl("route:rt-youssef", "phone", 5);
 
         client.send("{\"type\":\"ping\"}");
         client.nextMatching(f -> f.contains("pong"), WsClient.WAIT);
 
-        assertThat(fieldTtl("route:rt-youssef", "phone")).isGreaterThan(50L);
+        // The route write follows the pong.
+        awaitTrue(() -> fieldTtl("route:rt-youssef", "phone") > 50L);
         client.close();
     }
 
     @Test
     void closingRemovesTheRouteOfThatDeviceOnly() throws Exception {
-        var phone = WsClient.authenticated(port, "rt-salma", "phone");
-        var laptop = WsClient.authenticated(port, "rt-salma", "laptop");
+        var phone = connect("rt-salma", "phone");
+        var laptop = connect("rt-salma", "laptop");
 
         phone.close();
 
@@ -92,8 +93,8 @@ class LiveDeliveryIT {
 
     @Test
     void aReconnectOnThisNodeKeepsTheRouteWhenTheReplacedSocketCloses() throws Exception {
-        var first = WsClient.authenticated(port, "rt-nadia", "phone");
-        var second = WsClient.authenticated(port, "rt-nadia", "phone"); // closes the first as REPLACED (4409)
+        var first = connect("rt-nadia", "phone");
+        var second = connect("rt-nadia", "phone"); // closes the first as REPLACED (4409)
 
         Thread.sleep(QUIET.toMillis()); // the replaced socket's close has been processed
         assertThat(redis.opsForHash().get("route:rt-nadia", "phone")).isEqualTo("node-it");
@@ -103,7 +104,7 @@ class LiveDeliveryIT {
 
     @Test
     void closingKeepsARouteThatAnotherNodeTookOver() throws Exception {
-        var phone = WsClient.authenticated(port, "rt-karim", "phone");
+        var phone = connect("rt-karim", "phone");
         // The device reconnected on another node before this socket's close was processed.
         redis.opsForHash().put("route:rt-karim", "phone", "node-other");
 
@@ -117,9 +118,9 @@ class LiveDeliveryIT {
 
     @Test
     void pushesToEveryRecipientDeviceExceptTheSendingDevice() throws Exception {
-        var aminaPhone = WsClient.authenticated(port, "lv-amina", "phone");
-        var aminaLaptop = WsClient.authenticated(port, "lv-amina", "laptop");
-        var youssefPhone = WsClient.authenticated(port, "lv-youssef", "phone");
+        var aminaPhone = connect("lv-amina", "phone");
+        var aminaLaptop = connect("lv-amina", "laptop");
+        var youssefPhone = connect("lv-youssef", "phone");
         var event = stored("lv-amina", "phone", "salam");
 
         delivery.deliver(event, List.of("lv-amina", "lv-youssef", "lv-offline"));
@@ -172,8 +173,38 @@ class LiveDeliveryIT {
     }
 
     @Test
+    void pushesForOneDeviceArriveInTheOrderTheyWereDelivered() throws Exception {
+        var phone = connect("lv-order", "phone");
+        var first = stored("lv-sender", "phone", "m");
+
+        for (long seq = 1; seq <= 50; seq++) {
+            delivery.deliver(
+                    new MessageStored(
+                            first.conversationId(),
+                            seq,
+                            "lv-sender",
+                            "phone",
+                            "m-" + seq,
+                            "TEXT",
+                            first.bodyEnc(),
+                            first.keyVersion(),
+                            first.createdAt()),
+                    List.of("lv-order"));
+        }
+
+        var seqs = new java.util.ArrayList<Long>();
+        for (int i = 0; i < 50; i++) {
+            seqs.add(json.readTree(phone.nextMatching(f -> f.contains("\"msg\""), WsClient.WAIT))
+                    .get("seq")
+                    .asLong());
+        }
+        assertThat(seqs).isSorted().hasSize(50).doesNotHaveDuplicates();
+        phone.close();
+    }
+
+    @Test
     void aBodyThatDoesNotOpenIsNotPushed() throws Exception {
-        var phone = WsClient.authenticated(port, "lv-salma", "phone");
+        var phone = connect("lv-salma", "phone");
         var good = stored("lv-sender", "phone", "fine");
         var bad = new MessageStored(
                 good.conversationId(),
@@ -196,6 +227,13 @@ class LiveDeliveryIT {
     }
 
     // --- helpers --------------------------------------------------------------------------------------------------
+
+    /** Authenticated, and its route written: the gateway answers before the route write (story 2.1). */
+    private WsClient connect(String userId, String deviceId) throws Exception {
+        var client = WsClient.authenticated(port, userId, deviceId);
+        awaitTrue(() -> "node-it".equals(redis.opsForHash().get("route:" + userId, deviceId)));
+        return client;
+    }
 
     private MessageStored stored(String senderId, String deviceId, String body) {
         var conversationId = new ObjectId().toHexString();

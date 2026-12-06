@@ -33,7 +33,10 @@ class KafkaMessagePublisher implements MessagePublisher, DisposableBean {
             TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(QUEUE_CAPACITY),
             Thread.ofVirtual().name("kafka-publish").factory(),
-            (task, executor) -> log.warn("publish queue full: live push dropped, sync will repair"));
+            (task, executor) -> log.warn(
+                    executor.isShutdown()
+                            ? "publish after shutdown: live push dropped, sync will repair"
+                            : "publish queue full: live push dropped, sync will repair"));
 
     KafkaMessagePublisher(KafkaTemplate<String, String> kafka, JsonMapper json) {
         this.kafka = kafka;

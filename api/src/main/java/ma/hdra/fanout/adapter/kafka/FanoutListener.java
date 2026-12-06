@@ -9,7 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * System design §flow step 4: one node of the {@code hdra-fanout} group takes each stored message, loads the members
- * and hands them to the gateway, which routes to their online devices (ADR-4). A record that keeps failing is retried
+ * who may see it (joined before it, database doc §3.6) and hands them to the gateway, which routes to their online devices (ADR-4). A record that keeps failing is retried
  * by Spring Kafka's default error handler, then skipped: the live push is lost, sync is not.
  */
 @Component
@@ -30,6 +30,6 @@ class FanoutListener {
     @KafkaListener(id = "fanout", groupId = GROUP, topics = MessageStored.TOPIC)
     void onMessageStored(String value) {
         var event = json.readValue(value, MessageStored.class);
-        delivery.deliver(event, members.memberIds(event.conversationId()));
+        delivery.deliver(event, members.recipientsOf(event.conversationId(), event.seq()));
     }
 }

@@ -37,15 +37,14 @@ class RedisLiveDelivery implements LiveDelivery {
     @Override
     public void deliver(MessageStored event, Collection<String> userIds) {
         Map<String, List<NodePayload.Target>> byNode = new TreeMap<>();
-        for (var userId : new LinkedHashSet<>(userIds)) {
-            routes.devicesOf(userId).forEach((deviceId, nodeId) -> {
-                boolean sendingDevice = userId.equals(event.senderId()) && deviceId.equals(event.senderDeviceId());
-                if (!sendingDevice) {
-                    byNode.computeIfAbsent(nodeId, n -> new ArrayList<>())
-                            .add(new NodePayload.Target(userId, deviceId));
-                }
-            });
-        }
+        routes.devicesOf(new LinkedHashSet<>(userIds))
+                .forEach((userId, devices) -> devices.forEach((deviceId, nodeId) -> {
+                    boolean sendingDevice = userId.equals(event.senderId()) && deviceId.equals(event.senderDeviceId());
+                    if (!sendingDevice) {
+                        byNode.computeIfAbsent(nodeId, n -> new ArrayList<>())
+                                .add(new NodePayload.Target(userId, deviceId));
+                    }
+                }));
         byNode.forEach((nodeId, targets) ->
                 redis.convertAndSend(channel(nodeId), json.writeValueAsString(new NodePayload(targets, event))));
     }

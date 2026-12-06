@@ -1,9 +1,12 @@
 package ma.hdra.gateway.adapter.ws;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.support.TaskExecutorAdapter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
@@ -15,11 +18,26 @@ class NodeChannelConfig {
 
     private static final Logger log = LoggerFactory.getLogger(NodeChannelConfig.class);
 
+    /**
+     * One thread, so payloads are pushed in the order they arrived (per-conversation order from the Kafka key) and a
+     * burst never spawns a thread per message. Sends do not block it: each socket buffers in its decorator.
+     */
+    @Bean(destroyMethod = "shutdownNow")
+    ExecutorService nodeChannelWorker() {
+        return Executors.newSingleThreadExecutor(
+                Thread.ofVirtual().name("node-channel").factory());
+    }
+
     @Bean
     RedisMessageListenerContainer nodeChannel(
-            RedisConnectionFactory connections, RouteTable routes, LocalPush push, JsonMapper json) {
+            RedisConnectionFactory connections,
+            RouteTable routes,
+            LocalPush push,
+            JsonMapper json,
+            ExecutorService nodeChannelWorker) {
         var container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connections);
+        container.setTaskExecutor(new TaskExecutorAdapter(nodeChannelWorker));
         container.addMessageListener(
                 (message, pattern) -> {
                     try {

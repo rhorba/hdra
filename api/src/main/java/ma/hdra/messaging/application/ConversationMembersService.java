@@ -16,13 +16,16 @@ class ConversationMembersService implements ConversationMembers {
     }
 
     @Override
-    public List<String> memberIds(String conversationId) {
+    public List<String> recipientsOf(String conversationId, long seq) {
         if (conversationId == null || !ObjectId.isValid(conversationId)) {
             return List.of();
         }
         return conversations
                 .findById(conversationId)
-                .map(c -> c.members().stream().map(Member::userId).toList())
+                .map(c -> c.members().stream()
+                        .filter(m -> m.joinedSeq() < seq)
+                        .map(Member::userId)
+                        .toList())
                 .orElse(List.of());
     }
 }

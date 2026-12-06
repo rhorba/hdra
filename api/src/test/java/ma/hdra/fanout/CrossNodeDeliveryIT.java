@@ -7,15 +7,22 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import ma.hdra.HdraApiApplication;
+import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
+import org.bson.Document;
+import org.bson.types.Binary;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
@@ -75,10 +82,10 @@ class CrossNodeDeliveryIT {
                 .startDirect("x-amina", "x-youssef")
                 .conversation()
                 .id();
-        var aminaPhone = WsClient.authenticated(port(node1), "x-amina", "phone");
-        var aminaLaptop = WsClient.authenticated(port(node2), "x-amina", "laptop");
-        var youssefLaptop = WsClient.authenticated(port(node2), "x-youssef", "laptop");
-        var youssefPhone = WsClient.authenticated(port(node1), "x-youssef", "phone");
+        var aminaPhone = connect(node1, "x-amina", "phone");
+        var aminaLaptop = connect(node2, "x-amina", "laptop");
+        var youssefLaptop = connect(node2, "x-youssef", "laptop");
+        var youssefPhone = connect(node1, "x-youssef", "phone");
         // Warm-up: the first message also pays for producer metadata and the first fetch; the gate is about steady
         // state.
         aminaPhone.send(sendFrame("warm-up", conversationId, "warm up"));
@@ -118,9 +125,9 @@ class CrossNodeDeliveryIT {
                 .startDirect("y-amina", "y-youssef")
                 .conversation()
                 .id();
-        var aminaPhone = WsClient.authenticated(port(node1), "y-amina", "phone");
-        var youssefLaptop = WsClient.authenticated(port(node2), "y-youssef", "laptop");
-        var stranger = WsClient.authenticated(port(node2), "y-stranger", "laptop");
+        var aminaPhone = connect(node1, "y-amina", "phone");
+        var youssefLaptop = connect(node2, "y-youssef", "laptop");
+        var stranger = connect(node2, "y-stranger", "laptop");
 
         aminaPhone.send(sendFrame("m-1", conversationId, "private"));
 
@@ -129,6 +136,48 @@ class CrossNodeDeliveryIT {
         for (var device : List.of(aminaPhone, youssefLaptop, stranger)) {
             device.close();
         }
+    }
+
+    @Test
+    void aRedeliveredRecordDoesNotReachAMemberAddedAfterIt() throws Exception {
+        var conversations = node1.getBean(ConversationService.class);
+        var group = conversations.createGroup("z-amina", "Family", List.of("z-youssef"));
+        var aminaPhone = connect(node1, "z-amina", "phone");
+        var youssefLaptop = connect(node2, "z-youssef", "laptop");
+        var karimLaptop = connect(node2, "z-karim", "laptop");
+        aminaPhone.send(sendFrame("m-1", group.id(), "before karim"));
+        youssefLaptop.nextMatching(f -> f.contains("m-1"), WsClient.WAIT);
+        conversations.changeMembers("z-amina", group.id(), List.of("z-karim"), List.of()); // joinedSeq 1
+
+        // The same record again, as a rebalance or a late consumer would deliver it after Karim joined.
+        var stored = storedEvent(group.id(), 1);
+        node1.getBean(KafkaTemplate.class)
+                .send(MessageStored.TOPIC, group.id(), json.writeValueAsString(stored))
+                .get();
+
+        youssefLaptop.nextMatching(f -> f.contains("m-1"), WsClient.WAIT); // members before it still get it
+        karimLaptop.assertNone(f -> f.contains(MSG), QUIET);
+        for (var device : List.of(aminaPhone, youssefLaptop, karimLaptop)) {
+            device.close();
+        }
+    }
+
+    /** The MessageStored the send published, rebuilt from the stored document. */
+    private static MessageStored storedEvent(String conversationId, long seq) {
+        var doc = node1.getBean(MongoTemplate.class)
+                .getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId)).append("seq", seq))
+                .first();
+        return new MessageStored(
+                conversationId,
+                seq,
+                doc.getString("senderId"),
+                doc.getString("senderDeviceId"),
+                doc.getString("clientMsgId"),
+                doc.getString("type"),
+                doc.get("bodyEnc", Binary.class).getData(),
+                doc.getInteger("keyVersion"),
+                doc.getDate("createdAt").toInstant());
     }
 
     private static ConfigurableApplicationContext start(String nodeId, String masterKey) {
@@ -165,6 +214,19 @@ class CrossNodeDeliveryIT {
     private static Duration leftOf(Duration budget, long startNanos) {
         long left = budget.toNanos() - (System.nanoTime() - startNanos);
         return Duration.ofNanos(Math.max(left, 1_000_000));
+    }
+
+    /** Authenticated, and its route written: the gateway answers before the route write. */
+    private static WsClient connect(ConfigurableApplicationContext node, String userId, String deviceId)
+            throws Exception {
+        var client = WsClient.authenticated(port(node), userId, deviceId);
+        var redis = node.getBean(StringRedisTemplate.class);
+        long deadline = System.nanoTime() + WsClient.WAIT.toNanos();
+        while (redis.opsForHash().get("route:" + userId, deviceId) == null) {
+            assertThat(System.nanoTime()).as("route not written in time").isLessThan(deadline);
+            Thread.sleep(20);
+        }
+        return client;
     }
 
     private static int port(ConfigurableApplicationContext node) {
