@@ -90,3 +90,10 @@
 - M2 HLEN may count expired-but-unreclaimed route fields → HGETALL. PresenceApiIT expired-route case.
 - M3 Redis down → 500; now 503 ProblemDetail without the cause; doc updated. PresenceControllerTest.
 - L5 non-member typing test now also proves a member's typing arrives. L4 (2.2 nodes drop typing payloads mid-rollout, logged) accepted.
+
+### [2026-12-07 17:45] [VERIFY] — Story 2.3 presence, last seen, typing
+- Tests: full api verify after the review fixes: 88 unit + 166 IT passed, 0 failed.
+- Security: pass — presence and typing members only; non-member/unknown/malformed ids get the same 404 (REST) or silence (typing); typing work bounded per socket (ObjectId-shaped ids only, sync membership read); 503 body names no cause; new logs carry exception class names only.
+- Review (cts:quality-reviewer): round 1 FAIL (H1 typing flood) → fixed; round 2 PASS. Accepted low: 2.2 nodes drop typing payloads mid-rollout (logged); throttle entries for valid-shaped unknown ids live ≤ 60 s (rate limits in 4.3).
+- Mutations: close no longer stamps lastseen → PresenceApiIT fails; typing membership check removed → CrossNodeDeliveryIT fails.
+- Status: pass
