@@ -29,6 +29,9 @@ Module calls: `messaging` publishes `MessageStored` · `fanout` consumes it, ask
 Receipts (story 2.2): `gateway` → `receipts.ReceiptRecorder` → `messaging.ReadCursors` (`$max`); a moved cursor becomes the in-process
 event `ReceiptAdvanced`, which `fanout` turns into a `LiveDelivery` push. The event breaks what would be a `gateway` → `receipts` →
 `gateway` cycle.
+Presence (story 2.3): `presence`'s endpoint asks `messaging.ConversationMembers.membersOf` for the members and `gateway.PresenceLookup`
+for their state; the gateway owns the Redis route table that online and last seen come from. Typing stays inside `gateway` (frame →
+throttle → members → node channels).
 
 ### ADR-5: Client architecture (React)
 - `ChatSocket`: a reconnecting WebSocket (backoff + jitter) that runs auth on the first frame and the ping/pong heartbeat.

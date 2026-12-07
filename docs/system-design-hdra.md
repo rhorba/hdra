@@ -84,14 +84,16 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs}` (story 2.1; to every online device of every member except the sending device, which has the ack) |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` (story 2.2; `upToSeq` ≥ 1; no reply; a non-member or `upToSeq` above `lastSeq` changes nothing) |
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device). Unordered between nodes and against `msg`: clients apply it with max() per (conversation, user, kind), READ raising delivered too, and accept a seq they have not received yet |
-| C↔S | `typing {conversationId}` (ephemeral) · `ping`/`pong` every 25 s |
+| C→S | `typing {conversationId}` (story 2.3; ephemeral, no reply; a non-member's is dropped silently) |
+| S→C | `typing {conversationId, userId}` (to the other members' online devices, never the typist's own; at most one per user and conversation every 3 s per node; clients hide it after 5 s) |
+| C↔S | `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
 **4409** replaced by a newer socket from the same device · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
 
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
-`GET /conversations/{id}/messages?beforeSeq&limit` · `POST /sync` · `POST /media/presign` ·
+`GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `POST /media/presign` ·
 `POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /messages/{id}` (soft delete for everyone, within 1 h)
 
 Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
@@ -110,6 +112,11 @@ History (story 1.5): `GET /conversations/{id}/messages?beforeSeq&limit` returns 
 member entry is returned (database doc §3.6). Non-member or unknown id: 404. Response
 `{messages:[{seq, senderId, clientMsgId, type, body, unreadable, createdAt}], nextBeforeSeq}`: `nextBeforeSeq` is the
 lowest seq on a full page, else null. A body that does not decrypt comes back as `body: null, unreadable: true` and the rest of the page is served.
+
+Presence (story 2.3): `GET /conversations/{id}/presence` returns `{members:[{userId, online, lastSeenAt}]}` for the caller's fellow
+members (the caller is not listed). `online` = the user has a live device route; `lastSeenAt` (ISO instant, null if never seen in 30 days)
+is the last auth, ping or close on any device, so it is at most one ping interval stale after a node dies. Clients ask when a chat opens and
+every 30 s while it stays open; no push (story 2.3 option A). Non-member or unknown id: 404.
 
 ### Storage choices
 | Store | Holds | Why |
@@ -134,7 +141,7 @@ lowest seq on a full page, else null. A body that does not decrypt comes back as
   ├─ messaging   seq assignment, dedupe, persist, encrypt → ack → publish Kafka
   ├─ fanout      Kafka consumer: members → online devices → Redis PUBLISH node:{nodeId}
   ├─ receipts    $max on member cursors → fan-out to sender's devices
-  ├─ presence    heartbeats, last seen, typing (Redis only)
+  ├─ presence    members-only presence endpoint (online + last seen from the gateway's Redis routes)
   ├─ media       presign, thumbnail consumer (Thumbnailator) → S3
   ├─ ai          Spring AI ChatClient: summarise unread messages (flagged)
   └─ jobs        Spring Batch: cleanup of deleted messages, orphan media, key rotation

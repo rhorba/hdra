@@ -260,3 +260,16 @@
 ### [2026-12-07 15:35] [SHIP] — Story 2.2 delivered/read receipts
 - Summary: feature/2.2-receipts @ 504752c pushed; PR #10 open, CI green. Coverage 96.2 %.
 - Status: complete
+
+### [2026-12-07] [PLAN] — Story 2.3 presence, last seen, typing (🟢 A)
+- B1 docs + presence read: docs (database §5 keys, protocol typing frames, architecture module calls); RouteTable ASSIGN also SETs lastseen, close writes it too; gateway public PresenceLookup.statusOf(users); messaging ConversationMembers.membersOf; presence.adapter.web PresenceController GET → PresenceApiIT.
+- B2 typing: ClientFrame.Typing → TypingThrottle (3 s) → virtual thread → membersOf (drop if not a member) → LiveDelivery.deliverTyping (NodePayload typing, skip all sender's devices) → S→C typing; tests in throttle unit test, FrameCodecTest, GatewayIT, CrossNodeDeliveryIT.
+- B3 verify + ship: full suite, review, coverage, PR, CI.
+- Awaiting owner confirmation.
+
+### [2026-12-07] [EXECUTE] — Story 2.3 Batch 1: docs + presence read
+- Docs: system design (REST presence endpoint, typing frames C→S/S→C, presence module line), database §5 (no presence key: online = live route; lastseen:{userId} epoch ms, 30 d; no hdra:typing channel), architecture module calls.
+- gateway: RouteTable ASSIGN/RELEASE scripts stamp lastseen in the same step; public PresenceLookup.statusOf → RedisPresenceLookup (one pipeline: HLEN route + GET lastseen per user).
+- messaging: ConversationMembers.membersOf (default, all current members). presence.adapter.web.PresenceController GET /api/v1/conversations/{id}/presence → other members {userId, online, lastSeenAt}; 404 for non-member/unknown/malformed.
+- PresenceApiIT 5/5 test-first (online + never seen, offline after last device closes with lastSeen ≥ close, 404s incl. removed member, 401). LiveDeliveryIT 9, GatewayIT 19, GatewayRedisDownIT 2, ModularityTest green.
+- Mutation: close no longer stamps lastseen → PresenceApiIT fails (test tightened to need it); restored.

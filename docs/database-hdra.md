@@ -39,5 +39,7 @@ Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT membe
 ## 5. Redis keys
 `route:{userId}` hash deviceId → nodeId, **per-field** TTL 60 s (`HEXPIRE`, Redis ≥ 7.4) set on auth and refreshed on every ping;
 removed on close only if the field still names this node (Lua compare-and-delete), so a reconnect on another node survives the old close ·
-`presence:{userId}` (TTL 60 s) · `lastseen:{userId}` · `rl:{userId}:{bucket}` · channels `hdra:node:{nodeId}`, `hdra:typing:{conversationId}`
+presence (story 2.3) has no key of its own: a user is online while `route:{userId}` holds a device ·
+`lastseen:{userId}` epoch ms, set in the same script as every route assign (auth, ping) and on close, TTL 30 days ·
+`rl:{userId}:{bucket}` · channel `hdra:node:{nodeId}` (typing travels it too: no `hdra:typing` channel)
 (pub/sub ignores the DB index, so channels are prefixed: Redis is shared with Nuzul). Payloads on `hdra:node:*` carry ciphertext only (story 2.1).
