@@ -241,3 +241,9 @@
 - messaging.ReadCursors (public, Kind DELIVERED|READ) → ReadCursorsService → ConversationRepository.advanceCursors: $max on members.$ cursors; advanced = modifiedCount > 0. No migration (validator allows extra member fields).
 - ReadCursorsIT 9/9 test-first (red: no bean); ConversationMembersApiIT 22, ModularityTest green. Mutation: lastSeq bound removed → test fails.
 - Removed a stray untracked bash.exe.stackdump from the messaging source folder.
+
+### [2026-12-07] [EXECUTE] — Story 2.2 Batch 2: receipts recorder + gateway receipt frame
+- receipts public API: ReceiptRecorder.record(user, device, conv, upTo, kind) and the in-process event ReceiptAdvanced(conv, user, device, upTo, kind). ReceiptService → ReadCursors.advance → publishes only on a move; a publish failure is logged, never thrown (the cursor is durable, sync repairs). Storage failures propagate.
+- gateway: ClientFrame.Receipt (conversationId @NotBlank, upToSeq @Min(1), kind "DELIVERED|READ" checked string → INVALID, not MALFORMED) → GatewayHandler.handleReceipt → recorder; no reply in any case (no id probing), storage errors are logged.
+- Tests first: ReceiptServiceTest 4/4, FrameCodecTest +7 (32), GatewayIT +2 (19/19), ReadCursorsIT 9/9, ModularityTest green (gateway → receipts → messaging; no cycle).
+- Risk noted for VERIFY: receipts are not rate-limited (each one is a single conditional updateOne).

@@ -71,6 +71,28 @@ class FrameCodecTest {
     }
 
     @Test
+    void decodesReceiptFrame() {
+        var frame = codec.decode("{\"type\":\"receipt\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\","
+                + "\"upToSeq\":42,\"kind\":\"READ\"}");
+
+        assertThat(frame).isEqualTo(new ClientFrame.Receipt("65f1a2b3c4d5e6f708192a3b", 42L, "READ"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"type\":\"receipt\",\"upToSeq\":1,\"kind\":\"READ\"}",
+                "{\"type\":\"receipt\",\"conversationId\":\"c\",\"kind\":\"READ\"}",
+                "{\"type\":\"receipt\",\"conversationId\":\"c\",\"upToSeq\":0,\"kind\":\"READ\"}",
+                "{\"type\":\"receipt\",\"conversationId\":\"c\",\"upToSeq\":-5,\"kind\":\"DELIVERED\"}",
+                "{\"type\":\"receipt\",\"conversationId\":\"c\",\"upToSeq\":1,\"kind\":\"SEEN\"}",
+                "{\"type\":\"receipt\",\"conversationId\":\"c\",\"upToSeq\":1}"
+            })
+    void rejectsReceiptFramesThatFailValidation(String text) {
+        assertRejected(text, Reason.INVALID);
+    }
+
+    @Test
     void encodesAnAckWithEpochMillis() {
         assertThat(codec.encode(new ServerFrame.Ack("m-1", 7, 1_700_000_000_000L)))
                 .contains("\"type\":\"ack\"", "\"clientMsgId\":\"m-1\"", "\"seq\":7", "\"serverTs\":1700000000000");

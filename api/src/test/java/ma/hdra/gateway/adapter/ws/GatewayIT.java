@@ -85,6 +85,9 @@ class GatewayIT {
     @Autowired
     ConversationService conversations;
 
+    @Autowired
+    ma.hdra.messaging.ReadCursors cursors;
+
     final JsonMapper json = JsonMapper.builder().build();
 
     @Test
@@ -317,6 +320,50 @@ class GatewayIT {
         again.send(sendFrame("m-after", conversationId, "still limited"));
         assertThat(error(again.next())).containsExactly("m-after", "RATE_LIMITED");
         again.close();
+    }
+
+    // ---- story 2.2: receipt ----
+
+    @Test
+    void aReceiptMovesTheCursorWithoutAReply() throws Exception {
+        var conversationId =
+                conversations.startDirect("rc-a", "rc-b").conversation().id();
+        var sender = authenticated("rc-a", "web-1");
+        sender.send(sendFrame("m-1", conversationId, "hi"));
+        assertThat(json.readTree(sender.next()).get("type").asString()).isEqualTo("ack");
+        sender.close();
+        var reader = authenticated("rc-b", "web-1");
+
+        reader.send(receiptFrame(conversationId, 1, "READ"));
+        // No reply: the next frame is the pong.
+        reader.send("{\"type\":\"ping\"}");
+        assertThat(reader.next()).isEqualTo("{\"type\":\"pong\"}");
+
+        assertThat(cursors.advance(conversationId, "rc-b", 1, ma.hdra.messaging.ReadCursors.Kind.READ))
+                .as("already at 1, so a repeat does not move it")
+                .isFalse();
+        reader.close();
+    }
+
+    @Test
+    void anInvalidReceiptIsAnsweredAndTheSocketStays() throws Exception {
+        var client = authenticated("rc-inv", "web-1");
+
+        client.send(receiptFrame("c", 1, "SEEN"));
+        assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
+        client.send(receiptFrame("c", 0, "READ"));
+        assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
+
+        // A non-member or unknown conversation changes nothing and gets no reply, so ids cannot be probed.
+        client.send(receiptFrame("nope", 1, "READ"));
+        client.send("{\"type\":\"ping\"}");
+        assertThat(client.next()).isEqualTo("{\"type\":\"pong\"}");
+        client.close();
+    }
+
+    private static String receiptFrame(String conversationId, long upToSeq, String kind) {
+        return "{\"type\":\"receipt\",\"conversationId\":\"" + conversationId + "\",\"upToSeq\":" + upToSeq
+                + ",\"kind\":\"" + kind + "\"}";
     }
 
     private static String sendFrame(String clientMsgId, String conversationId, String body) {

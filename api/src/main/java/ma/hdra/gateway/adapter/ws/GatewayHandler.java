@@ -13,6 +13,8 @@ import java.util.concurrent.locks.ReentrantLock;
 import ma.hdra.gateway.adapter.ws.FrameCodec.FrameRejected;
 import ma.hdra.gateway.adapter.ws.FrameCodec.Reason;
 import ma.hdra.messaging.MessageSender;
+import ma.hdra.messaging.ReadCursors;
+import ma.hdra.receipts.ReceiptRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -64,6 +66,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final SessionRegistry registry;
     private final JwtDecoder jwtDecoder;
     private final MessageSender messages;
+    private final ReceiptRecorder receipts;
     private final SendRateLimiter rateLimiter;
     private final RouteTable routes;
     private final Duration authDeadline;
@@ -76,6 +79,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             SessionRegistry registry,
             JwtDecoder jwtDecoder,
             MessageSender messages,
+            ReceiptRecorder receipts,
             SendRateLimiter rateLimiter,
             RouteTable routes,
             GatewayProperties properties) {
@@ -83,6 +87,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         this.registry = registry;
         this.jwtDecoder = jwtDecoder;
         this.messages = messages;
+        this.receipts = receipts;
         this.rateLimiter = rateLimiter;
         this.routes = routes;
         this.authDeadline = properties.authDeadline();
@@ -135,6 +140,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
                 assignRoute(conn);
             }
             case ClientFrame.Send outgoing -> handleSend(conn, outgoing);
+            case ClientFrame.Receipt receipt -> handleReceipt(conn, receipt);
         }
     }
 
@@ -206,6 +212,20 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
                         conn,
                         new ServerFrame.Error(
                                 frame.clientMsgId(), rejected.reason().name()));
+        }
+    }
+
+    /** Story 2.2: no reply either way; on storage trouble the client's next receipt or sync carries the cursor. */
+    private void handleReceipt(Connection conn, ClientFrame.Receipt frame) {
+        try {
+            receipts.record(
+                    userIdOf(conn),
+                    deviceIdOf(conn),
+                    frame.conversationId(),
+                    frame.upToSeq(),
+                    ReadCursors.Kind.valueOf(frame.kind()));
+        } catch (RuntimeException e) {
+            log.warn("receipt failed: {}", e.getClass().getSimpleName());
         }
     }
 
