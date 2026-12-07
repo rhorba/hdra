@@ -75,3 +75,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Decisions: 🟢 in-process event ReceiptAdvanced (no Kafka receipts topic) + recipients A (all members' online devices with joinedSeq < upToSeq, minus the reporting device). No NewMember add-on.
 - Next: Batch 2 — receipts.ReceiptRecorder (→ ReadCursors, publish ReceiptAdvanced on a move) + ClientFrame.Receipt in GatewayHandler (no reply; INVALID on bad kind/upToSeq). Then Batch 3 — fanout @EventListener → recipientsOf(conv, upTo) → LiveDelivery.deliverReceipt (NodePayload receipt variant, SerialSender), ReceiptsIT on two nodes, reviews, coverage, PR, CI.
 - Carry-over: prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); send-vs-add race IT (2.4); full suite ~12 min → run in background.
+
+### [2026-12-07 15:40] SESSION_END — Story 2.2 receipts shipped (PR #10, CI green)
+- Batches 2–3 done: receipts.ReceiptRecorder + ReceiptAdvanced, gateway receipt frame (no reply), fanout.ReceiptFanout (virtual thread) → LiveDelivery.deliverReceipt → S→C receipt. CrossNodeDeliveryIT +2 (two-node receipts), GatewayIT +2, review PASS with follow-ups applied.
+- Branch feature/2.2-receipts pushed @ 504752c; this log commit is local only (cherry-pick onto the next branch, as with 2.1).
+- Next: owner merges PR #10 → story 2.3 presence, last seen, typing (consider frame rate limits for receipts/typing there).
+- Carry-over: receipts not rate-limited; NodePayload cross-version unit test (review L4); prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); send-vs-add race IT (2.4); full suite ~12 min locally → background.

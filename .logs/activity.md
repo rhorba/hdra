@@ -253,3 +253,10 @@
 - gateway: LiveDelivery.deliverReceipt; RedisLiveDelivery shares targetsByNode (skips the origin device) between msg and receipt; NodePayload(targets, event, receipt) with message()/receipt() factories; LocalPush sends ServerFrame.Receipt {conversationId, userId, upToSeq, kind}.
 - CrossNodeDeliveryIT +2 (5/5): READ reaches sender's devices on both nodes and the reader's other device, not the reporting device; a repeat is not pushed; a member who joined after upToSeq and a non-member get nothing. GatewayIT 19/19, LiveDeliveryIT 9/9, ModularityTest green.
 - Mutation: origin-device skip removed for receipts → CrossNodeDeliveryIT fails; restored.
+
+### [2026-12-07 15:35] [CI] — PR #10 run 47842303576: GREEN
+- api verify (78 unit + 157 IT) + SonarCloud gate PASSED, images build + Trivy, deps/secrets Trivy, web — all pass.
+
+### [2026-12-07 15:35] [SHIP] — Story 2.2 delivered/read receipts
+- Summary: feature/2.2-receipts @ 504752c pushed; PR #10 open, CI green. Coverage 96.2 %.
+- Status: complete
