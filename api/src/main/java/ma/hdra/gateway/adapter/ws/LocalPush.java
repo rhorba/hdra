@@ -8,8 +8,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 
 /**
- * The last hop: this node's share of a delivery becomes {@code msg} (or {@code receipt}) frames on its own sockets. The body is opened
- * here, once, in memory only (ADR-4). A body that does not open is skipped; the client finds the seq gap and syncs.
+ * The last hop: this node's share of a delivery becomes {@code msg} (or {@code receipt}) frames on its own sockets.
+ * A message body is opened here, once, in memory only (ADR-4). A body that does not open is skipped; the client finds
+ * the seq gap and syncs.
  */
 @Component
 class LocalPush {

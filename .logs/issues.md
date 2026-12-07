@@ -77,3 +77,10 @@
 - Spec: cts:spec-reviewer FAIL r1 (untested criteria, loose gate clock) → fixed ec976ca → r2 PASS on owner approval of queue/max.block.ms/topic auto-create.
 - Security/quality: cts:quality-reviewer FAIL r1 → fixed 83eac38: H fan-out ignored joinedSeq (late member got pre-join msg live) → recipientsOf(conv, seq) filters joinedSeq < seq (mutation-checked); M node channel thread-per-message reordering → single worker; M hung Redis stalled auth/pong 60 s → timeout 1 s + answer before route write; M per-member round trips → pipelined HGETALL. r2 PASS + M one stuck socket froze the node channel → SerialSender per socket (cb0261a). r3 PASS + M backlog close blocked caller → close once off-thread, drop after close. No plaintext in Kafka/Redis/logs/toString; userId from JWT, deviceId only as hash field/Lua ARGV.
 - Status: pass
+
+### [2026-12-07 16:30] [VERIFY] — Story 2.2 receipts
+- Tests: full api verify 78 unit + 157 IT passed, 0 failed (before review fixes); after fixes, ReceiptServiceTest 4, ModularityTest 2, CrossNodeDeliveryIT 5, GatewayIT 19, LiveDeliveryIT 9 all green.
+- Security: pass — new logs carry exception class names only; no reply to any receipt, so a non-member, unknown or malformed id cannot be told apart (GatewayIT covers all three); kind/upToSeq Bean-Validated.
+- Review (cts:quality-reviewer): PASS, no critical/high. Fixed: M1 fan-out moved off the socket's inbound thread (virtual thread, failures logged); L2 protocol doc says clients apply receipts with max(); L5 GatewayIT asserts stored cursors and covers a real non-member conversation; L6 Javadoc wraps. Deferred: L3 (joinedSeq not checked on the cursor write, harmless), L4 (NodePayload cross-version unit test).
+- Mutation: origin-device skip removed → CrossNodeDeliveryIT fails.
+- Status: pass

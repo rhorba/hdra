@@ -83,7 +83,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | S→C | `ack {clientMsgId, seq, serverTs}` (`serverTs` epoch ms) · `error {clientMsgId, code}`: `NOT_MEMBER` (also an unknown conversation), `RATE_LIMITED`, `UNAVAILABLE` (retry with the same clientMsgId) |
 | S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs}` (story 2.1; to every online device of every member except the sending device, which has the ack) |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` (story 2.2; `upToSeq` ≥ 1; no reply; a non-member or `upToSeq` above `lastSeq` changes nothing) |
-| S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device) |
+| S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device). Unordered between nodes and against `msg`: clients apply it with max() per (conversation, user, kind), READ raising delivered too, and accept a seq they have not received yet |
 | C↔S | `typing {conversationId}` (ephemeral) · `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·

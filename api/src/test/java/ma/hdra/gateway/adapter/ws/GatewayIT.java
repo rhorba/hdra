@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -86,7 +89,7 @@ class GatewayIT {
     ConversationService conversations;
 
     @Autowired
-    ma.hdra.messaging.ReadCursors cursors;
+    MongoTemplate mongo;
 
     final JsonMapper json = JsonMapper.builder().build();
 
@@ -339,9 +342,10 @@ class GatewayIT {
         reader.send("{\"type\":\"ping\"}");
         assertThat(reader.next()).isEqualTo("{\"type\":\"pong\"}");
 
-        assertThat(cursors.advance(conversationId, "rc-b", 1, ma.hdra.messaging.ReadCursors.Kind.READ))
-                .as("already at 1, so a repeat does not move it")
-                .isFalse();
+        var readerCursors = member(conversationId, "rc-b");
+        assertThat(readerCursors.get("lastReadSeq", Number.class).longValue()).isEqualTo(1L);
+        assertThat(readerCursors.get("lastDeliveredSeq", Number.class).longValue())
+                .isEqualTo(1L);
         reader.close();
     }
 
@@ -354,11 +358,31 @@ class GatewayIT {
         client.send(receiptFrame("c", 0, "READ"));
         assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
 
-        // A non-member or unknown conversation changes nothing and gets no reply, so ids cannot be probed.
+        // A non-member, an unknown or a malformed id changes nothing and gets no reply, so ids cannot be probed.
+        var theirs = conversations.startDirect("rc-x", "rc-y").conversation().id();
+        var other = authenticated("rc-x", "web-1");
+        other.send(sendFrame("m-1", theirs, "private"));
+        assertThat(json.readTree(other.next()).get("type").asString()).isEqualTo("ack");
+        other.close();
+        client.send(receiptFrame(theirs, 1, "READ"));
+        client.send(receiptFrame(new ObjectId().toHexString(), 1, "READ"));
         client.send(receiptFrame("nope", 1, "READ"));
         client.send("{\"type\":\"ping\"}");
         assertThat(client.next()).isEqualTo("{\"type\":\"pong\"}");
+        for (var userId : java.util.List.of("rc-x", "rc-y")) {
+            assertThat(member(theirs, userId).get("lastReadSeq")).isNull();
+        }
         client.close();
+    }
+
+    private Document member(String conversationId, String userId) {
+        var conversation = mongo.getCollection("conversations")
+                .find(new Document("_id", new ObjectId(conversationId)))
+                .first();
+        return conversation.getList("members", Document.class).stream()
+                .filter(m -> userId.equals(m.getString("userId")))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static String receiptFrame(String conversationId, long upToSeq, String kind) {
