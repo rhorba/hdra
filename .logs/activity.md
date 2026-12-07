@@ -278,3 +278,10 @@
 - gateway: ClientFrame.Typing (@NotBlank conversationId) → TypingRelay: TypingThrottle (3 s per user+conversation, per node, dropped frames don't restart it, sweep each minute) → virtual thread → membersOf; non-member dropped silently → RedisLiveDelivery.deliverTyping (other members only) → NodePayload.typing → LocalPush → S→C typing {conversationId, userId}.
 - Tests first: TypingThrottleTest 4, FrameCodecTest +3 (35), GatewayIT +1 (20), CrossNodeDeliveryIT +2 (7/7: both nodes, typist's other device excluded, throttled repeat, non-member reaches nobody). LiveDeliveryIT 9, ModularityTest green.
 - Mutation: membership check removed → aNonMembersTypingReachesNobody fails; restored.
+
+### [2026-12-07 18:10] [CI] — PR #11 run 47935917920: GREEN
+- api verify (88 unit + 166 IT) + SonarCloud gate PASSED, images build + Trivy, deps/secrets Trivy, web — all pass.
+
+### [2026-12-07 18:10] [SHIP] — Story 2.3 presence, last seen, typing
+- Summary: feature/2.3-presence @ 5bf105b pushed; PR #11 open, CI green. Coverage 95.8 %.
+- Status: complete
