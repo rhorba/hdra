@@ -47,6 +47,13 @@ class RedisLiveDelivery implements LiveDelivery {
                 .forEach((nodeId, targets) -> publish(nodeId, NodePayload.receipt(targets, receipt)));
     }
 
+    /** Story 2.3, inside the gateway only: the typist is never among {@code userIds}, so no origin device to skip. */
+    void deliverTyping(String conversationId, String userId, Collection<String> userIds) {
+        var typing = new NodePayload.Typing(conversationId, userId);
+        targetsByNode(userIds, null, null)
+                .forEach((nodeId, targets) -> publish(nodeId, NodePayload.typing(targets, typing)));
+    }
+
     /** Every routed device of these users, grouped by node, except the one device the event came from. */
     private Map<String, List<NodePayload.Target>> targetsByNode(
             Collection<String> userIds, String originUserId, String originDeviceId) {

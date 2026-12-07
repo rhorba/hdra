@@ -15,7 +15,8 @@ import ma.hdra.messaging.MessageSender;
     @JsonSubTypes.Type(value = ClientFrame.Auth.class, name = "auth"),
     @JsonSubTypes.Type(value = ClientFrame.Ping.class, name = "ping"),
     @JsonSubTypes.Type(value = ClientFrame.Send.class, name = "send"),
-    @JsonSubTypes.Type(value = ClientFrame.Receipt.class, name = "receipt")
+    @JsonSubTypes.Type(value = ClientFrame.Receipt.class, name = "receipt"),
+    @JsonSubTypes.Type(value = ClientFrame.Typing.class, name = "typing")
 })
 sealed interface ClientFrame {
 
@@ -70,6 +71,11 @@ sealed interface ClientFrame {
             @NotNull @Min(1) Long upToSeq,
             @NotNull @Pattern(regexp = "DELIVERED|READ") String kind)
             implements ClientFrame {}
+
+    /** Story 2.3: the user is typing here. Ephemeral, throttled, never answered; a non-member's is dropped. */
+    record Typing(
+            // Not pattern-checked, as in Send: a malformed id behaves like an unknown one.
+            @NotBlank String conversationId) implements ClientFrame {}
 
     /** Heartbeat every 25 s (spike 0.4); answered with {@link ServerFrame.Pong}. */
     record Ping() implements ClientFrame {}

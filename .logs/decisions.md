@@ -61,3 +61,9 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-06] [BRAINSTORM] — Story 2.2 receipts
 - Chosen (owner "ok" to recommendation): 🟢 in-process Spring event ReceiptAdvanced (receipts → fanout @EventListener → LiveDelivery; Redis already crosses nodes) + recipients A = all members' online devices with joinedSeq < upToSeq, minus the reporting device. No NewMember add-on.
 - Rejected: 🟡 Kafka hdra.chat.receipts (cursors already durable in Mongo, sync is source of truth) → update the system-design table; 🔴 coalescing / server read-by (YAGNI); recipients B (range query per receipt, stale group read-by).
+
+### [2026-12-07] [DECISION] — Story 2.3 presence: option 🟢 A (pull presence, push typing)
+- Online = the user has a live `route:{userId}` device (no separate presence key); `lastseen:{userId}` written on ping/auth and on close.
+- GET /api/v1/conversations/{id}/presence for members only (404 otherwise); clients poll on open + every 30 s.
+- typing {conversationId} → membership check → push to other members' online devices over node channels (no hdra:typing channel); 1 per 3 s per (user, conversation) per node; client hides after 5 s.
+- Rejected: 🟡 B subscribe + push (dynamic per-user channels, needs keyspace notifications), 🔴 C push to all contacts (YAGNI).

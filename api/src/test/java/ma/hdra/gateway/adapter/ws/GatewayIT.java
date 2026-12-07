@@ -375,6 +375,23 @@ class GatewayIT {
         client.close();
     }
 
+    // ---- story 2.3: typing ----
+
+    @Test
+    void typingNeverGetsAReplyAndAnInvalidOneIsAnswered() throws Exception {
+        var client = authenticated("ty-a", "web-1");
+
+        client.send("{\"type\":\"typing\"}");
+        assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
+
+        // Unknown, malformed or not a member: dropped without a word, so ids cannot be probed.
+        client.send("{\"type\":\"typing\",\"conversationId\":\"" + new ObjectId().toHexString() + "\"}");
+        client.send("{\"type\":\"typing\",\"conversationId\":\"nope\"}");
+        client.send("{\"type\":\"ping\"}");
+        assertThat(client.next()).isEqualTo("{\"type\":\"pong\"}");
+        client.close();
+    }
+
     private Document member(String conversationId, String userId) {
         var conversation = mongo.getCollection("conversations")
                 .find(new Document("_id", new ObjectId(conversationId)))

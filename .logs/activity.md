@@ -253,3 +253,28 @@
 - gateway: LiveDelivery.deliverReceipt; RedisLiveDelivery shares targetsByNode (skips the origin device) between msg and receipt; NodePayload(targets, event, receipt) with message()/receipt() factories; LocalPush sends ServerFrame.Receipt {conversationId, userId, upToSeq, kind}.
 - CrossNodeDeliveryIT +2 (5/5): READ reaches sender's devices on both nodes and the reader's other device, not the reporting device; a repeat is not pushed; a member who joined after upToSeq and a non-member get nothing. GatewayIT 19/19, LiveDeliveryIT 9/9, ModularityTest green.
 - Mutation: origin-device skip removed for receipts → CrossNodeDeliveryIT fails; restored.
+
+### [2026-12-07 15:35] [CI] — PR #10 run 47842303576: GREEN
+- api verify (78 unit + 157 IT) + SonarCloud gate PASSED, images build + Trivy, deps/secrets Trivy, web — all pass.
+
+### [2026-12-07 15:35] [SHIP] — Story 2.2 delivered/read receipts
+- Summary: feature/2.2-receipts @ 504752c pushed; PR #10 open, CI green. Coverage 96.2 %.
+- Status: complete
+
+### [2026-12-07] [PLAN] — Story 2.3 presence, last seen, typing (🟢 A)
+- B1 docs + presence read: docs (database §5 keys, protocol typing frames, architecture module calls); RouteTable ASSIGN also SETs lastseen, close writes it too; gateway public PresenceLookup.statusOf(users); messaging ConversationMembers.membersOf; presence.adapter.web PresenceController GET → PresenceApiIT.
+- B2 typing: ClientFrame.Typing → TypingThrottle (3 s) → virtual thread → membersOf (drop if not a member) → LiveDelivery.deliverTyping (NodePayload typing, skip all sender's devices) → S→C typing; tests in throttle unit test, FrameCodecTest, GatewayIT, CrossNodeDeliveryIT.
+- B3 verify + ship: full suite, review, coverage, PR, CI.
+- Awaiting owner confirmation.
+
+### [2026-12-07] [EXECUTE] — Story 2.3 Batch 1: docs + presence read
+- Docs: system design (REST presence endpoint, typing frames C→S/S→C, presence module line), database §5 (no presence key: online = live route; lastseen:{userId} epoch ms, 30 d; no hdra:typing channel), architecture module calls.
+- gateway: RouteTable ASSIGN/RELEASE scripts stamp lastseen in the same step; public PresenceLookup.statusOf → RedisPresenceLookup (one pipeline: HLEN route + GET lastseen per user).
+- messaging: ConversationMembers.membersOf (default, all current members). presence.adapter.web.PresenceController GET /api/v1/conversations/{id}/presence → other members {userId, online, lastSeenAt}; 404 for non-member/unknown/malformed.
+- PresenceApiIT 5/5 test-first (online + never seen, offline after last device closes with lastSeen ≥ close, 404s incl. removed member, 401). LiveDeliveryIT 9, GatewayIT 19, GatewayRedisDownIT 2, ModularityTest green.
+- Mutation: close no longer stamps lastseen → PresenceApiIT fails (test tightened to need it); restored.
+
+### [2026-12-07] [EXECUTE] — Story 2.3 Batch 2: typing
+- gateway: ClientFrame.Typing (@NotBlank conversationId) → TypingRelay: TypingThrottle (3 s per user+conversation, per node, dropped frames don't restart it, sweep each minute) → virtual thread → membersOf; non-member dropped silently → RedisLiveDelivery.deliverTyping (other members only) → NodePayload.typing → LocalPush → S→C typing {conversationId, userId}.
+- Tests first: TypingThrottleTest 4, FrameCodecTest +3 (35), GatewayIT +1 (20), CrossNodeDeliveryIT +2 (7/7: both nodes, typist's other device excluded, throttled repeat, non-member reaches nobody). LiveDeliveryIT 9, ModularityTest green.
+- Mutation: membership check removed → aNonMembersTypingReachesNobody fails; restored.

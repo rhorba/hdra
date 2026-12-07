@@ -42,3 +42,8 @@
 - Receipts are not rate-limited: each frame is one conditional updateOne (plus fan-out on a move). Revisit with presence/typing (2.3) frame limits. Likelihood low, impact medium.
 - NodePayload cross-version compatibility relies on Boot's JsonMapper ignoring unknown properties; no unit test guards it (review L4). A receipt payload reaching a pre-2.2 node is dropped and logged; sync repairs it.
 - Receipt fan-out runs on one virtual thread per moved cursor: unbounded, but limited by the receipt rate.
+
+### [2026-12-07] [RISK] — Story 2.3 presence/typing
+- Typing and receipts have no per-user frame limit (story 4.3); typing is bounded to one synchronous Mongo read per frame per socket and 3 s per conversation per node.
+- Rolling deploy 2.2 → 2.3: older nodes drop typing payloads (logged "node payload dropped"); no data impact.
+- Presence is polled (30 s): online/offline can lag that long by design (option A).

@@ -1,6 +1,7 @@
 package ma.hdra.gateway.adapter.ws;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,14 +20,22 @@ import org.springframework.stereotype.Component;
 @Component
 class RouteTable {
 
-    /** HSET + per-field HEXPIRE (Redis ≥ 7.4) in one step, so a route never exists without its expiry. */
+    /** How long {@code lastseen:{userId}} outlives the user's last connection (story 2.3). */
+    static final Duration LAST_SEEN_TTL = Duration.ofDays(30);
+
+    /**
+     * HSET + per-field HEXPIRE (Redis ≥ 7.4) in one step, so a route never exists without its expiry; the same step
+     * stamps last seen (story 2.3), so a node that dies leaves it at most one ping interval stale.
+     */
     private static final RedisScript<Long> ASSIGN = RedisScript.of("""
+            redis.call('SET', KEYS[2], ARGV[4], 'EX', ARGV[5])
             redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
             return redis.call('HEXPIRE', KEYS[1], ARGV[3], 'FIELDS', 1, ARGV[1])[1]
             """, Long.class);
 
-    /** Compare-and-delete: only this node's own route for the device. */
+    /** Stamps last seen, then compare-and-delete: only this node's own route for the device. */
     private static final RedisScript<Long> RELEASE = RedisScript.of("""
+            redis.call('SET', KEYS[2], ARGV[3], 'EX', ARGV[4])
             if redis.call('HGET', KEYS[1], ARGV[1]) == ARGV[2] then
               return redis.call('HDEL', KEYS[1], ARGV[1])
             end
@@ -48,11 +57,12 @@ class RouteTable {
     }
 
     void assign(String userId, String deviceId) {
-        redis.execute(ASSIGN, List.of(key(userId)), deviceId, nodeId, ttlSeconds);
+        redis.execute(
+                ASSIGN, List.of(key(userId), lastSeenKey(userId)), deviceId, nodeId, ttlSeconds, now(), lastSeenTtl());
     }
 
     void release(String userId, String deviceId) {
-        redis.execute(RELEASE, List.of(key(userId)), deviceId, nodeId);
+        redis.execute(RELEASE, List.of(key(userId), lastSeenKey(userId)), deviceId, nodeId, now(), lastSeenTtl());
     }
 
     /**
@@ -77,7 +87,20 @@ class RouteTable {
         return routes;
     }
 
-    private static String key(String userId) {
+    static String key(String userId) {
         return "route:" + userId;
+    }
+
+    /** Epoch milliseconds of the user's last auth, ping or close on any device. */
+    static String lastSeenKey(String userId) {
+        return "lastseen:" + userId;
+    }
+
+    private static String now() {
+        return String.valueOf(System.currentTimeMillis());
+    }
+
+    private static String lastSeenTtl() {
+        return String.valueOf(LAST_SEEN_TTL.toSeconds());
     }
 }

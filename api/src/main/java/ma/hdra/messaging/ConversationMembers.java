@@ -2,7 +2,7 @@ package ma.hdra.messaging;
 
 import java.util.List;
 
-/** Story 2.1, public API: who receives a conversation's messages (the fan-out asks it per message). */
+/** Story 2.1, public API: who is in a conversation (the fan-out asks it per message, presence per request). */
 public interface ConversationMembers {
 
     /**
@@ -11,4 +11,9 @@ public interface ConversationMembers {
      * redelivered. Empty for an unknown or malformed conversation id.
      */
     List<String> recipientsOf(String conversationId, long seq);
+
+    /** Story 2.3: every current member. Empty for an unknown or malformed conversation id. */
+    default List<String> membersOf(String conversationId) {
+        return recipientsOf(conversationId, Long.MAX_VALUE);
+    }
 }
