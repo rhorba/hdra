@@ -11,3 +11,4 @@
 - [2026-12-02] Coverage: 95.0% (line, unit + IT, story 1.4 send)
 - [2026-12-06] Coverage: 95.7% (line, unit + IT, story 1.5 history)
 - [2026-12-06] Coverage: 96.2% (line, unit + IT, story 2.1 fan-out)
+- [2026-12-07] Coverage: 96.2% (line, unit + IT, story 2.2 receipts; full run before the review fixes, receipts/fanout/LocalPush/RedisLiveDelivery 100%)

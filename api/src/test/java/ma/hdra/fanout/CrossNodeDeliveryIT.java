@@ -32,13 +32,15 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Release gate 3 (test strategy): two nodes in one JVM share Mongo, Redis and Kafka, each with its own node id. A on
- * node 1 sends; B's device on node 2 receives within 1 s, and so does B's second device on node 1.
+ * node 1 sends; B's device on node 2 receives within 1 s, and so does B's second device on node 1. Story 2.2 reuses the
+ * two nodes for receipts, which travel the same node channels.
  */
 class CrossNodeDeliveryIT {
 
     static final Duration GATE = Duration.ofSeconds(1);
     static final Duration QUIET = Duration.ofSeconds(1);
     static final String MSG = "\"type\":\"msg\"";
+    static final String RECEIPT = "\"type\":\"receipt\"";
 
     static MongoDBContainer mongo = new MongoDBContainer(DockerImageName.parse("mongo:7.0"));
     static GenericContainer<?> redis =
@@ -162,6 +164,65 @@ class CrossNodeDeliveryIT {
         }
     }
 
+    // ---- story 2.2: receipts ----
+
+    @Test
+    void aReadReceiptReachesEveryOtherDeviceOfTheMembersOnBothNodesOnceOnly() throws Exception {
+        var conversationId = node1.getBean(ConversationService.class)
+                .startDirect("r-amina", "r-youssef")
+                .conversation()
+                .id();
+        var aminaPhone = connect(node1, "r-amina", "phone");
+        var aminaLaptop = connect(node2, "r-amina", "laptop");
+        var youssefLaptop = connect(node2, "r-youssef", "laptop");
+        var youssefPhone = connect(node1, "r-youssef", "phone");
+        aminaPhone.send(sendFrame("m-1", conversationId, "read me"));
+        var seq = json.readTree(youssefLaptop.nextMatching(f -> f.contains("m-1"), WsClient.WAIT))
+                .get("seq")
+                .asLong();
+
+        youssefLaptop.send(receiptFrame(conversationId, seq, "READ"));
+
+        // The sender's devices show the ticks; the reader's other device clears its unread badge.
+        for (var device : List.of(aminaPhone, aminaLaptop, youssefPhone)) {
+            var receipt = json.readTree(device.nextMatching(f -> f.contains(RECEIPT), WsClient.WAIT));
+            assertThat(receipt.get("conversationId").asString()).isEqualTo(conversationId);
+            assertThat(receipt.get("userId").asString()).isEqualTo("r-youssef");
+            assertThat(receipt.get("upToSeq").asLong()).isEqualTo(seq);
+            assertThat(receipt.get("kind").asString()).isEqualTo("READ");
+        }
+        // The reporting device knows already, and a repeat moves no cursor, so it is not pushed again.
+        youssefLaptop.send(receiptFrame(conversationId, seq, "READ"));
+        youssefLaptop.send(receiptFrame(conversationId, seq, "DELIVERED"));
+        for (var device : List.of(youssefLaptop, aminaPhone, aminaLaptop, youssefPhone)) {
+            device.assertNone(f -> f.contains(RECEIPT), QUIET);
+            device.close();
+        }
+    }
+
+    @Test
+    void aReceiptSkipsMembersWhoJoinedAfterItAndNonMembers() throws Exception {
+        var conversations = node1.getBean(ConversationService.class);
+        var group = conversations.createGroup("s-amina", "Family", List.of("s-youssef"));
+        var aminaPhone = connect(node1, "s-amina", "phone");
+        var youssefLaptop = connect(node2, "s-youssef", "laptop");
+        aminaPhone.send(sendFrame("m-1", group.id(), "before karim"));
+        youssefLaptop.nextMatching(f -> f.contains("m-1"), WsClient.WAIT);
+        conversations.changeMembers("s-amina", group.id(), List.of("s-karim"), List.of()); // joinedSeq 1
+        var karimLaptop = connect(node2, "s-karim", "laptop");
+        var stranger = connect(node1, "s-stranger", "laptop");
+
+        youssefLaptop.send(receiptFrame(group.id(), 1, "DELIVERED"));
+
+        aminaPhone.nextMatching(f -> f.contains(RECEIPT), WsClient.WAIT);
+        for (var device : List.of(karimLaptop, stranger)) {
+            device.assertNone(f -> f.contains(RECEIPT), QUIET);
+        }
+        for (var device : List.of(aminaPhone, youssefLaptop, karimLaptop, stranger)) {
+            device.close();
+        }
+    }
+
     /** The MessageStored the send published, rebuilt from the stored document. */
     private static MessageStored storedEvent(String conversationId, long seq) {
         var doc = node1.getBean(MongoTemplate.class)
@@ -231,6 +292,11 @@ class CrossNodeDeliveryIT {
 
     private static int port(ConfigurableApplicationContext node) {
         return Integer.parseInt(node.getEnvironment().getRequiredProperty("local.server.port"));
+    }
+
+    private static String receiptFrame(String conversationId, long upToSeq, String kind) {
+        return "{\"type\":\"receipt\",\"conversationId\":\"" + conversationId + "\",\"upToSeq\":" + upToSeq
+                + ",\"kind\":\"" + kind + "\"}";
     }
 
     private static String sendFrame(String clientMsgId, String conversationId, String body) {

@@ -2,18 +2,20 @@ package ma.hdra.gateway.adapter.ws;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import ma.hdra.messaging.MessageSender;
 
-/** Frames a client may send (system design §protocol, ADR-2). Later stories add {@code send}, {@code receipt}, … */
+/** Frames a client may send (system design §protocol, ADR-2). */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = ClientFrame.Auth.class, name = "auth"),
     @JsonSubTypes.Type(value = ClientFrame.Ping.class, name = "ping"),
-    @JsonSubTypes.Type(value = ClientFrame.Send.class, name = "send")
+    @JsonSubTypes.Type(value = ClientFrame.Send.class, name = "send"),
+    @JsonSubTypes.Type(value = ClientFrame.Receipt.class, name = "receipt")
 })
 sealed interface ClientFrame {
 
@@ -56,6 +58,18 @@ sealed interface ClientFrame {
             return "Send[clientMsgId=" + clientMsgId + ", conversationId=" + conversationId + "]";
         }
     }
+
+    /**
+     * Story 2.2: this device has delivered or read everything up to {@code upToSeq}. No reply, whatever the outcome
+     * (system design §protocol). {@code kind} is a checked string, not the enum, so a bad value answers INVALID rather
+     * than MALFORMED.
+     */
+    record Receipt(
+            // Not pattern-checked, as in Send: a malformed id behaves like an unknown one.
+            @NotBlank String conversationId,
+            @NotNull @Min(1) Long upToSeq,
+            @NotNull @Pattern(regexp = "DELIVERED|READ") String kind)
+            implements ClientFrame {}
 
     /** Heartbeat every 25 s (spike 0.4); answered with {@link ServerFrame.Pong}. */
     record Ping() implements ClientFrame {}

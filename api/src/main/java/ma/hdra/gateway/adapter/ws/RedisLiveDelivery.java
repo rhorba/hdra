@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import ma.hdra.gateway.LiveDelivery;
 import ma.hdra.messaging.MessageStored;
+import ma.hdra.receipts.ReceiptAdvanced;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,16 +37,32 @@ class RedisLiveDelivery implements LiveDelivery {
 
     @Override
     public void deliver(MessageStored event, Collection<String> userIds) {
+        targetsByNode(userIds, event.senderId(), event.senderDeviceId())
+                .forEach((nodeId, targets) -> publish(nodeId, NodePayload.message(targets, event)));
+    }
+
+    @Override
+    public void deliverReceipt(ReceiptAdvanced receipt, Collection<String> userIds) {
+        targetsByNode(userIds, receipt.userId(), receipt.deviceId())
+                .forEach((nodeId, targets) -> publish(nodeId, NodePayload.receipt(targets, receipt)));
+    }
+
+    /** Every routed device of these users, grouped by node, except the one device the event came from. */
+    private Map<String, List<NodePayload.Target>> targetsByNode(
+            Collection<String> userIds, String originUserId, String originDeviceId) {
         Map<String, List<NodePayload.Target>> byNode = new TreeMap<>();
         routes.devicesOf(new LinkedHashSet<>(userIds))
                 .forEach((userId, devices) -> devices.forEach((deviceId, nodeId) -> {
-                    boolean sendingDevice = userId.equals(event.senderId()) && deviceId.equals(event.senderDeviceId());
-                    if (!sendingDevice) {
+                    boolean origin = userId.equals(originUserId) && deviceId.equals(originDeviceId);
+                    if (!origin) {
                         byNode.computeIfAbsent(nodeId, n -> new ArrayList<>())
                                 .add(new NodePayload.Target(userId, deviceId));
                     }
                 }));
-        byNode.forEach((nodeId, targets) ->
-                redis.convertAndSend(channel(nodeId), json.writeValueAsString(new NodePayload(targets, event))));
+        return byNode;
+    }
+
+    private void publish(String nodeId, NodePayload payload) {
+        redis.convertAndSend(channel(nodeId), json.writeValueAsString(payload));
     }
 }

@@ -82,8 +82,8 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | C→S | `send {clientMsgId, conversationId, messageType, body | mediaKey}` (`messageType`: `type` is the frame discriminator; `body` 1–4000 chars, not blank; `clientMsgId` ≤ 64) |
 | S→C | `ack {clientMsgId, seq, serverTs}` (`serverTs` epoch ms) · `error {clientMsgId, code}`: `NOT_MEMBER` (also an unknown conversation), `RATE_LIMITED`, `UNAVAILABLE` (retry with the same clientMsgId) |
 | S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs}` (story 2.1; to every online device of every member except the sending device, which has the ack) |
-| C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` |
-| S→C | `receipt {conversationId, userId, upToSeq, kind}` |
+| C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` (story 2.2; `upToSeq` ≥ 1; no reply; a non-member or `upToSeq` above `lastSeq` changes nothing) |
+| S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device). Unordered between nodes and against `msg`: clients apply it with max() per (conversation, user, kind), READ raising delivered too, and accept a seq they have not received yet |
 | C↔S | `typing {conversationId}` (ephemeral) · `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
@@ -116,7 +116,7 @@ lowest seq on a full page, else null. A body that does not decrypt comes back as
 |---|---|---|
 | **MongoDB 7** (replica set) | Conversations, messages, devices, keys, flags | Append-heavy, document-shaped messages, shards by conversation; replica set gives change streams and transactions when needed |
 | **Redis 7** | Presence (TTL keys), device→node routing, pub/sub to gateway nodes, rate-limit buckets | Ephemeral, sub-millisecond |
-| **Kafka** | `hdra.chat.messages` (keyed by conversationId → per-conversation order), `hdra.chat.receipts`, `hdra.chat.media` | Durable fan-out decoupled from the send path; replayable |
+| **Kafka** | `hdra.chat.messages` (keyed by conversationId → per-conversation order), `hdra.chat.media` | Durable fan-out decoupled from the send path; replayable. No receipts topic (story 2.2): cursors are durable in Mongo and sync is the source of truth, so a receipt is pushed through an in-process event and the Redis node channels |
 | **S3 + CloudFront** | Images and thumbnails | Presigned PUT; signed CloudFront GET URLs, since media is private |
 
 ---

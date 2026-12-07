@@ -37,3 +37,8 @@
 - Route release race (review L5): a release after the guard check can delete a same-node fresh route, or a late assign can point back to an old node; heals on next ping (≤ 25 s), sync covers. Per-session token in Lua deferred.
 - authenticated sent before the route write (review L): a message stored in that ms window misses the device until next gap/sync → client (3.2) should sync again after its first pong.
 - Cross-node publish order is not seq order; client gap repair handles it. Topic auto-created at startup with replicas from config (prod via Helm 6.1).
+
+### [2026-12-07] [RISK] — Story 2.2 receipts
+- Receipts are not rate-limited: each frame is one conditional updateOne (plus fan-out on a move). Revisit with presence/typing (2.3) frame limits. Likelihood low, impact medium.
+- NodePayload cross-version compatibility relies on Boot's JsonMapper ignoring unknown properties; no unit test guards it (review L4). A receipt payload reaching a pre-2.2 node is dropped and logged; sync repairs it.
+- Receipt fan-out runs on one virtual thread per moved cursor: unbounded, but limited by the receipt rate.

@@ -57,3 +57,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-12-06] [DECISION] — Story 2.1 Kafka publish extras (spec review finding 6)
 - Owner approved: single publish worker + bounded queue 10k (drop + warn when full, sync repairs), producer max.block.ms 2000, topic auto-create at startup (hdra.kafka.partitions 6 / replicas 1, now in application.yml; prod replicas via Helm in 6.1). Spec review → PASS on that approval (reviewer round 2).
+
+### [2026-12-06] [BRAINSTORM] — Story 2.2 receipts
+- Chosen (owner "ok" to recommendation): 🟢 in-process Spring event ReceiptAdvanced (receipts → fanout @EventListener → LiveDelivery; Redis already crosses nodes) + recipients A = all members' online devices with joinedSeq < upToSeq, minus the reporting device. No NewMember add-on.
+- Rejected: 🟡 Kafka hdra.chat.receipts (cursors already durable in Mongo, sync is source of truth) → update the system-design table; 🔴 coalescing / server read-by (YAGNI); recipients B (range query per receipt, stale group read-by).

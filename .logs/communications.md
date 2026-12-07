@@ -49,3 +49,10 @@
 - Tensions → brainstorm: plaintext must never be written (Kafka is a durable log → no plaintext in it); publish durability after ack (doc tolerates loss via gap repair); Redis shared with Nuzul in prod and pub/sub ignores DB index → channel names need an `hdra:` prefix.
 - Out of scope: receipts (2.2), presence/typing (2.3), MembershipAuthzIT (2.4), sync (3.1), OTel headers (6.3).
 - Env: none new (REDIS_URL, KAFKA_BOOTSTRAP, HDRA_NODE_ID already in .env.example).
+
+### [2026-12-06] [UNDERSTAND] — Story 2.2 receipts
+- Track: Standard (authz on a write path, cross-module, DB rule §3.3). PR #9 merged; branch feature/2.2-receipts off origin/main, 2b8bdc0 cherry-picked.
+- Scope (system design §protocol, database §3.3, ux flows 2/4/6): C→S `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` → `$max` on the caller's member cursor (lastDeliveredSeq / lastReadSeq; READ implies DELIVERED), membership in the same filter → S→C `receipt {conversationId, userId, upToSeq, kind}` to the other devices that need it (sender ✓✓ / blue ✓✓, group "read by N", same read state on a second device).
+- Found: a client could send upToSeq > lastSeq and pre-mark future messages read → clamp in the atomic update. A cycle gateway → receipts → gateway (LiveDelivery) would fail Modulith verify → needs an event hop.
+- Out of scope: sync returning cursors (3.1), unread counts in the list, presence (2.3), MembershipAuthzIT (2.4). Backlog candidate that fits: NewMember type (receipts touch members).
+- Env: none new.

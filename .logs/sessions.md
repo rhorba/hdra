@@ -63,3 +63,15 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: Member.joinedSeq stamped from $lastSeq in the changeMembers pipeline; M005 backfill + M006 validator (required); GET /conversations/{id}/messages (newest first, seq > joinedSeq, 404 non-members, unreadable bodies served as null); membersVersion-absent read fix; spec review PASS r2, quality review PASS (M1 fixed by requiring joinedSeq); Sonar S9354 fixed.
 - Open: merge PR #8; this log commit is local-only (cherry-pick onto the next branch). Backlog: NewMember type (2.2), send-vs-add race IT (2.4).
 - Next: Sprint 2 — 2.1 Kafka publish + fan-out consumer + Redis node:{id} channels → CrossNodeDeliveryIT.
+
+### [2026-12-06 18:55] SESSION_END — Stories 1.5 (PR #8 merged) and 2.1 (PR #9, CI green) shipped
+- 2.1 done: MessageStored (ciphertext only) → hdra.chat.messages (async worker, bounded queue); fanout group hdra-fanout → recipientsOf(conv, seq) (joinedSeq < seq) → LiveDelivery; route:{userId} per-device HEXPIRE TTL (auth + ping), Lua CAD on close; one PUBLISH per hdra:node:{id}; ordered node worker + per-socket SerialSender; Redis timeout 1 s. Spec PASS r2, quality PASS r3.
+- Open: merge PR #9; this log commit is local-only (cherry-pick onto the next branch). Risks: prod Redis must be ≥ 7.4 (6.1); client re-sync after first pong (3.2); route races heal on ping. Backlog: NewMember type (2.2), send-vs-add race IT (2.4).
+- Note: full suite now ~12 min locally (two-node gate + extra contexts) — run it in the background.
+- Next: 2.2 receipts with $max + fan-out to sender devices (reuse LiveDelivery; joinedSeq-aware recipients).
+
+### [2026-12-06 19:40] SESSION_END — Story 2.1 merged (PR #9); story 2.2 Batch 1 done
+- Branch feature/2.2-receipts (local only, not pushed: mid-story, no VERIFY yet). Commits: 2b8bdc0 cherry-pick (2.1 logs), 209c23b (docs + messaging.ReadCursors, ReadCursorsIT 9/9), plus this log commit.
+- Decisions: 🟢 in-process event ReceiptAdvanced (no Kafka receipts topic) + recipients A (all members' online devices with joinedSeq < upToSeq, minus the reporting device). No NewMember add-on.
+- Next: Batch 2 — receipts.ReceiptRecorder (→ ReadCursors, publish ReceiptAdvanced on a move) + ClientFrame.Receipt in GatewayHandler (no reply; INVALID on bad kind/upToSeq). Then Batch 3 — fanout @EventListener → recipientsOf(conv, upTo) → LiveDelivery.deliverReceipt (NodePayload receipt variant, SerialSender), ReceiptsIT on two nodes, reviews, coverage, PR, CI.
+- Carry-over: prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); send-vs-add race IT (2.4); full suite ~12 min → run in background.

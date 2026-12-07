@@ -221,3 +221,35 @@
 - FanoutListener @KafkaListener(id fanout, group hdra-fanout, topic hdra.chat.messages): JSON → ConversationMembers.memberIds → LiveDelivery.deliver. Default error handler retries then skips.
 - CrossNodeDeliveryIT (release gate 3): static shared Mongo/Redis/Kafka, two SpringApplication nodes (node-1, node-2, same master key) started via command-line args (default properties lose to application.yml placeholders), waits for all 6 partitions assigned (group starts at latest). Warm-up message, then: B laptop (node 2), B phone (node 1), A laptop (node 2) each get msg within 1 s with ack's seq/serverTs; A's sending phone gets none; non-member gets nothing. 3/3 runs green.
 - Full suite: IT 138, unit 56 green; line coverage 92.9 %.
+
+### [2026-12-06 18:50] [CI] — PR #9 run 47678732964: GREEN
+- api verify + SonarCloud gate, images build + Trivy, security Trivy, web: all pass (first run).
+
+### [2026-12-06 18:50] [SHIP] — Story 2.1 Kafka fan-out + cross-node live delivery
+- Summary: feature/2.1-fanout @ 26ad835 pushed; PR #9 open, CI green. Coverage 96.2 %. Release gate CrossNodeDeliveryIT green.
+- No video: not a version completion (rule 9 at v1.0, story 6.5).
+- Status: complete
+
+### [2026-12-06] [PLAN] — Story 2.2 receipts (🟢 + A)
+- B1 docs + messaging: docs (protocol receipt rules, database §3.3 clamp + READ⇒DELIVERED, system-design Kafka table: no receipts topic and why); messaging.ReadCursors.advance(conv, user, upTo, kind) → one updateOne (member + lastSeq ≥ upTo in the filter, $max on members.$ cursors) → advanced or not.
+- B2 receipts + gateway frame: receipts.ReceiptService (public API ReceiptRecorder) → ReadCursors → on advance publish ReceiptAdvanced; ClientFrame.Receipt (upToSeq ≥ 1, kind enum) → GatewayHandler → recorder (no reply).
+- B3 fan-out + verify/ship: fanout @EventListener → recipientsOf(conv, upTo) → LiveDelivery.deliverReceipt (NodePayload gets a receipt kind; skip reporting device) → S→C receipt frame; ReceiptsIT across two nodes; reviews, coverage, PR, CI.
+- Awaiting owner confirmation.
+
+### [2026-12-06] [EXECUTE] — Story 2.2 Batch 1: docs + messaging cursors (209c23b)
+- Docs: database §3.3 (one updateOne, membership + lastSeq ≥ upToSeq in the filter, READ ⇒ DELIVERED, updatedAt untouched, fan-out only on a move); system-design protocol rules + Kafka table without a receipts topic; architecture receipts flow via ReceiptAdvanced.
+- messaging.ReadCursors (public, Kind DELIVERED|READ) → ReadCursorsService → ConversationRepository.advanceCursors: $max on members.$ cursors; advanced = modifiedCount > 0. No migration (validator allows extra member fields).
+- ReadCursorsIT 9/9 test-first (red: no bean); ConversationMembersApiIT 22, ModularityTest green. Mutation: lastSeq bound removed → test fails.
+- Removed a stray untracked bash.exe.stackdump from the messaging source folder.
+
+### [2026-12-07] [EXECUTE] — Story 2.2 Batch 2: receipts recorder + gateway receipt frame
+- receipts public API: ReceiptRecorder.record(user, device, conv, upTo, kind) and the in-process event ReceiptAdvanced(conv, user, device, upTo, kind). ReceiptService → ReadCursors.advance → publishes only on a move; a publish failure is logged, never thrown (the cursor is durable, sync repairs). Storage failures propagate.
+- gateway: ClientFrame.Receipt (conversationId @NotBlank, upToSeq @Min(1), kind "DELIVERED|READ" checked string → INVALID, not MALFORMED) → GatewayHandler.handleReceipt → recorder; no reply in any case (no id probing), storage errors are logged.
+- Tests first: ReceiptServiceTest 4/4, FrameCodecTest +7 (32), GatewayIT +2 (19/19), ReadCursorsIT 9/9, ModularityTest green (gateway → receipts → messaging; no cycle).
+- Risk noted for VERIFY: receipts are not rate-limited (each one is a single conditional updateOne).
+
+### [2026-12-07] [EXECUTE] — Story 2.2 Batch 3: receipt fan-out
+- fanout.adapter.event.ReceiptFanout (@EventListener, synchronous) → ConversationMembers.recipientsOf(conv, upToSeq) → LiveDelivery.deliverReceipt.
+- gateway: LiveDelivery.deliverReceipt; RedisLiveDelivery shares targetsByNode (skips the origin device) between msg and receipt; NodePayload(targets, event, receipt) with message()/receipt() factories; LocalPush sends ServerFrame.Receipt {conversationId, userId, upToSeq, kind}.
+- CrossNodeDeliveryIT +2 (5/5): READ reaches sender's devices on both nodes and the reader's other device, not the reporting device; a repeat is not pushed; a member who joined after upToSeq and a non-member get nothing. GatewayIT 19/19, LiveDeliveryIT 9/9, ModularityTest green.
+- Mutation: origin-device skip removed for receipts → CrossNodeDeliveryIT fails; restored.

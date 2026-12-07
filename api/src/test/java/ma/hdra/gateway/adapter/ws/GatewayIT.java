@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -84,6 +87,9 @@ class GatewayIT {
 
     @Autowired
     ConversationService conversations;
+
+    @Autowired
+    MongoTemplate mongo;
 
     final JsonMapper json = JsonMapper.builder().build();
 
@@ -317,6 +323,71 @@ class GatewayIT {
         again.send(sendFrame("m-after", conversationId, "still limited"));
         assertThat(error(again.next())).containsExactly("m-after", "RATE_LIMITED");
         again.close();
+    }
+
+    // ---- story 2.2: receipt ----
+
+    @Test
+    void aReceiptMovesTheCursorWithoutAReply() throws Exception {
+        var conversationId =
+                conversations.startDirect("rc-a", "rc-b").conversation().id();
+        var sender = authenticated("rc-a", "web-1");
+        sender.send(sendFrame("m-1", conversationId, "hi"));
+        assertThat(json.readTree(sender.next()).get("type").asString()).isEqualTo("ack");
+        sender.close();
+        var reader = authenticated("rc-b", "web-1");
+
+        reader.send(receiptFrame(conversationId, 1, "READ"));
+        // No reply: the next frame is the pong.
+        reader.send("{\"type\":\"ping\"}");
+        assertThat(reader.next()).isEqualTo("{\"type\":\"pong\"}");
+
+        var readerCursors = member(conversationId, "rc-b");
+        assertThat(readerCursors.get("lastReadSeq", Number.class).longValue()).isEqualTo(1L);
+        assertThat(readerCursors.get("lastDeliveredSeq", Number.class).longValue())
+                .isEqualTo(1L);
+        reader.close();
+    }
+
+    @Test
+    void anInvalidReceiptIsAnsweredAndTheSocketStays() throws Exception {
+        var client = authenticated("rc-inv", "web-1");
+
+        client.send(receiptFrame("c", 1, "SEEN"));
+        assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
+        client.send(receiptFrame("c", 0, "READ"));
+        assertThat(client.next()).isEqualTo("{\"type\":\"error\",\"code\":\"INVALID\"}");
+
+        // A non-member, an unknown or a malformed id changes nothing and gets no reply, so ids cannot be probed.
+        var theirs = conversations.startDirect("rc-x", "rc-y").conversation().id();
+        var other = authenticated("rc-x", "web-1");
+        other.send(sendFrame("m-1", theirs, "private"));
+        assertThat(json.readTree(other.next()).get("type").asString()).isEqualTo("ack");
+        other.close();
+        client.send(receiptFrame(theirs, 1, "READ"));
+        client.send(receiptFrame(new ObjectId().toHexString(), 1, "READ"));
+        client.send(receiptFrame("nope", 1, "READ"));
+        client.send("{\"type\":\"ping\"}");
+        assertThat(client.next()).isEqualTo("{\"type\":\"pong\"}");
+        for (var userId : java.util.List.of("rc-x", "rc-y")) {
+            assertThat(member(theirs, userId).get("lastReadSeq")).isNull();
+        }
+        client.close();
+    }
+
+    private Document member(String conversationId, String userId) {
+        var conversation = mongo.getCollection("conversations")
+                .find(new Document("_id", new ObjectId(conversationId)))
+                .first();
+        return conversation.getList("members", Document.class).stream()
+                .filter(m -> userId.equals(m.getString("userId")))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static String receiptFrame(String conversationId, long upToSeq, String kind) {
+        return "{\"type\":\"receipt\",\"conversationId\":\"" + conversationId + "\",\"upToSeq\":" + upToSeq
+                + ",\"kind\":\"" + kind + "\"}";
     }
 
     private static String sendFrame(String clientMsgId, String conversationId, String body) {

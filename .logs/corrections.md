@@ -18,3 +18,6 @@
 
 ### [2026-12-06] [CORRECTION] — Story 1.5: M006 back to required
 - Quality review M1: the "typed, not required" deviation opened history to members added by old nodes (absent = 0). Owner chose to require joinedSeq (original plan). M006 unpushed, so edited in place; M005 IT writes pre-1.5 shape with bypassDocumentValidation.
+
+### [2026-12-07] [CORRECTION] — Story 2.2: receipts IT lives in CrossNodeDeliveryIT
+- Plan said a new ReceiptsIT on two nodes; the two receipt tests went into CrossNodeDeliveryIT instead, reusing its two nodes and containers (saves a third two-node startup, ~1 min of a ~12 min suite). Same coverage.
