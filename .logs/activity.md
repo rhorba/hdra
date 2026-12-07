@@ -247,3 +247,9 @@
 - gateway: ClientFrame.Receipt (conversationId @NotBlank, upToSeq @Min(1), kind "DELIVERED|READ" checked string → INVALID, not MALFORMED) → GatewayHandler.handleReceipt → recorder; no reply in any case (no id probing), storage errors are logged.
 - Tests first: ReceiptServiceTest 4/4, FrameCodecTest +7 (32), GatewayIT +2 (19/19), ReadCursorsIT 9/9, ModularityTest green (gateway → receipts → messaging; no cycle).
 - Risk noted for VERIFY: receipts are not rate-limited (each one is a single conditional updateOne).
+
+### [2026-12-07] [EXECUTE] — Story 2.2 Batch 3: receipt fan-out
+- fanout.adapter.event.ReceiptFanout (@EventListener, synchronous) → ConversationMembers.recipientsOf(conv, upToSeq) → LiveDelivery.deliverReceipt.
+- gateway: LiveDelivery.deliverReceipt; RedisLiveDelivery shares targetsByNode (skips the origin device) between msg and receipt; NodePayload(targets, event, receipt) with message()/receipt() factories; LocalPush sends ServerFrame.Receipt {conversationId, userId, upToSeq, kind}.
+- CrossNodeDeliveryIT +2 (5/5): READ reaches sender's devices on both nodes and the reader's other device, not the reporting device; a repeat is not pushed; a member who joined after upToSeq and a non-member get nothing. GatewayIT 19/19, LiveDeliveryIT 9/9, ModularityTest green.
+- Mutation: origin-device skip removed for receipts → CrossNodeDeliveryIT fails; restored.
