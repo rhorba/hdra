@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Release gate 3 (test strategy): two nodes in one JVM share Mongo, Redis and Kafka, each with its own node id. A on
  * node 1 sends; B's device on node 2 receives within 1 s, and so does B's second device on node 1. Story 2.2 reuses the
- * two nodes for receipts, which travel the same node channels.
+ * two nodes for receipts, and story 2.3 for typing, which travel the same node channels.
  */
 class CrossNodeDeliveryIT {
 
@@ -41,6 +41,7 @@ class CrossNodeDeliveryIT {
     static final Duration QUIET = Duration.ofSeconds(1);
     static final String MSG = "\"type\":\"msg\"";
     static final String RECEIPT = "\"type\":\"receipt\"";
+    static final String TYPING = "\"type\":\"typing\"";
 
     static MongoDBContainer mongo = new MongoDBContainer(DockerImageName.parse("mongo:7.0"));
     static GenericContainer<?> redis =
@@ -223,6 +224,49 @@ class CrossNodeDeliveryIT {
         }
     }
 
+    // ---- story 2.3: typing ----
+
+    @Test
+    void typingReachesTheOtherMembersOnBothNodesButNotTheTypistsOwnDevicesAndIsThrottled() throws Exception {
+        var group = node1.getBean(ConversationService.class)
+                .createGroup("t-amina", "Family", List.of("t-youssef", "t-salma"));
+        var aminaPhone = connect(node1, "t-amina", "phone");
+        var aminaLaptop = connect(node2, "t-amina", "laptop");
+        var youssefLaptop = connect(node2, "t-youssef", "laptop");
+        var salmaPhone = connect(node1, "t-salma", "phone");
+
+        aminaPhone.send(typingFrame(group.id()));
+
+        for (var device : List.of(youssefLaptop, salmaPhone)) {
+            var typing = json.readTree(device.nextMatching(f -> f.contains(TYPING), WsClient.WAIT));
+            assertThat(typing.get("conversationId").asString()).isEqualTo(group.id());
+            assertThat(typing.get("userId").asString()).isEqualTo("t-amina");
+        }
+        // Within 3 s of the last push: dropped on the node that received it.
+        aminaPhone.send(typingFrame(group.id()));
+        for (var device : List.of(aminaPhone, aminaLaptop, youssefLaptop, salmaPhone)) {
+            device.assertNone(f -> f.contains(TYPING), QUIET);
+            device.close();
+        }
+    }
+
+    @Test
+    void aNonMembersTypingReachesNobody() throws Exception {
+        var chat = node1.getBean(ConversationService.class)
+                .startDirect("u-amina", "u-youssef")
+                .conversation()
+                .id();
+        var youssefLaptop = connect(node2, "u-youssef", "laptop");
+        var stranger = connect(node1, "u-stranger", "laptop");
+
+        stranger.send(typingFrame(chat));
+
+        youssefLaptop.assertNone(f -> f.contains(TYPING), QUIET);
+        for (var device : List.of(youssefLaptop, stranger)) {
+            device.close();
+        }
+    }
+
     /** The MessageStored the send published, rebuilt from the stored document. */
     private static MessageStored storedEvent(String conversationId, long seq) {
         var doc = node1.getBean(MongoTemplate.class)
@@ -292,6 +336,10 @@ class CrossNodeDeliveryIT {
 
     private static int port(ConfigurableApplicationContext node) {
         return Integer.parseInt(node.getEnvironment().getRequiredProperty("local.server.port"));
+    }
+
+    private static String typingFrame(String conversationId) {
+        return "{\"type\":\"typing\",\"conversationId\":\"" + conversationId + "\"}";
     }
 
     private static String receiptFrame(String conversationId, long upToSeq, String kind) {

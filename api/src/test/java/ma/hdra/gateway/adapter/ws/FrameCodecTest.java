@@ -93,6 +93,18 @@ class FrameCodecTest {
     }
 
     @Test
+    void decodesTypingFrame() {
+        assertThat(codec.decode("{\"type\":\"typing\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\"}"))
+                .isEqualTo(new ClientFrame.Typing("65f1a2b3c4d5e6f708192a3b"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"type\":\"typing\"}", "{\"type\":\"typing\",\"conversationId\":\" \"}"})
+    void rejectsTypingFramesThatFailValidation(String text) {
+        assertRejected(text, Reason.INVALID);
+    }
+
+    @Test
     void encodesAnAckWithEpochMillis() {
         assertThat(codec.encode(new ServerFrame.Ack("m-1", 7, 1_700_000_000_000L)))
                 .contains("\"type\":\"ack\"", "\"clientMsgId\":\"m-1\"", "\"seq\":7", "\"serverTs\":1700000000000");

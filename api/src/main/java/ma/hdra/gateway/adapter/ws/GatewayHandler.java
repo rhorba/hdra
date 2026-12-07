@@ -67,6 +67,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final JwtDecoder jwtDecoder;
     private final MessageSender messages;
     private final ReceiptRecorder receipts;
+    private final TypingRelay typing;
     private final SendRateLimiter rateLimiter;
     private final RouteTable routes;
     private final Duration authDeadline;
@@ -80,6 +81,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             JwtDecoder jwtDecoder,
             MessageSender messages,
             ReceiptRecorder receipts,
+            TypingRelay typing,
             SendRateLimiter rateLimiter,
             RouteTable routes,
             GatewayProperties properties) {
@@ -88,6 +90,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         this.jwtDecoder = jwtDecoder;
         this.messages = messages;
         this.receipts = receipts;
+        this.typing = typing;
         this.rateLimiter = rateLimiter;
         this.routes = routes;
         this.authDeadline = properties.authDeadline();
@@ -141,6 +144,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             }
             case ClientFrame.Send outgoing -> handleSend(conn, outgoing);
             case ClientFrame.Receipt receipt -> handleReceipt(conn, receipt);
+            case ClientFrame.Typing typed -> typing.typing(userIdOf(conn), typed.conversationId());
         }
     }
 

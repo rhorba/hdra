@@ -273,3 +273,8 @@
 - messaging: ConversationMembers.membersOf (default, all current members). presence.adapter.web.PresenceController GET /api/v1/conversations/{id}/presence → other members {userId, online, lastSeenAt}; 404 for non-member/unknown/malformed.
 - PresenceApiIT 5/5 test-first (online + never seen, offline after last device closes with lastSeen ≥ close, 404s incl. removed member, 401). LiveDeliveryIT 9, GatewayIT 19, GatewayRedisDownIT 2, ModularityTest green.
 - Mutation: close no longer stamps lastseen → PresenceApiIT fails (test tightened to need it); restored.
+
+### [2026-12-07] [EXECUTE] — Story 2.3 Batch 2: typing
+- gateway: ClientFrame.Typing (@NotBlank conversationId) → TypingRelay: TypingThrottle (3 s per user+conversation, per node, dropped frames don't restart it, sweep each minute) → virtual thread → membersOf; non-member dropped silently → RedisLiveDelivery.deliverTyping (other members only) → NodePayload.typing → LocalPush → S→C typing {conversationId, userId}.
+- Tests first: TypingThrottleTest 4, FrameCodecTest +3 (35), GatewayIT +1 (20), CrossNodeDeliveryIT +2 (7/7: both nodes, typist's other device excluded, throttled repeat, non-member reaches nobody). LiveDeliveryIT 9, ModularityTest green.
+- Mutation: membership check removed → aNonMembersTypingReachesNobody fails; restored.

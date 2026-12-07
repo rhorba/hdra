@@ -12,7 +12,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = ServerFrame.Ack.class, name = "ack"),
     @JsonSubTypes.Type(value = ServerFrame.Error.class, name = "error"),
     @JsonSubTypes.Type(value = ServerFrame.Msg.class, name = "msg"),
-    @JsonSubTypes.Type(value = ServerFrame.Receipt.class, name = "receipt")
+    @JsonSubTypes.Type(value = ServerFrame.Receipt.class, name = "receipt"),
+    @JsonSubTypes.Type(value = ServerFrame.Typing.class, name = "typing")
 })
 sealed interface ServerFrame {
 
@@ -44,6 +45,9 @@ sealed interface ServerFrame {
 
     /** Story 2.2: {@code userId} has delivered or read everything up to {@code upToSeq}. */
     record Receipt(String conversationId, String userId, long upToSeq, String kind) implements ServerFrame {}
+
+    /** Story 2.3: {@code userId} is typing in {@code conversationId}; clients hide it after 5 s without another. */
+    record Typing(String conversationId, String userId) implements ServerFrame {}
 
     /** {@code clientMsgId} ties an error to a {@code send} (story 1.4); absent for protocol errors. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
