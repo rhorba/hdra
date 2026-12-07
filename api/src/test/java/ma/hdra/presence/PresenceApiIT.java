@@ -92,6 +92,24 @@ class PresenceApiIT {
     }
 
     @Test
+    void aDeviceWhoseRouteExpiredIsOfflineEvenBeforeRedisReclaimsIt() throws Exception {
+        var chat =
+                conversations.startDirect("v-amina", "v-youssef").conversation().id();
+        var youssef = connect("v-youssef", "laptop");
+
+        // As if the node died: no ping refreshes the route, and it lapses.
+        redis.execute((org.springframework.data.redis.core.RedisCallback<Object>) c -> c.execute(
+                "HPEXPIRE", bytes("route:v-youssef"), bytes("1"), bytes("FIELDS"), bytes("1"), bytes("laptop")));
+        Thread.sleep(20);
+
+        assertThat(member(members(presence("v-amina", chat)), "v-youssef")
+                        .get("online")
+                        .asBoolean())
+                .isFalse();
+        youssef.close();
+    }
+
+    @Test
     void nonMembersAndUnknownOrMalformedIdsGet404() throws Exception {
         var chat =
                 conversations.startDirect("r-amina", "r-youssef").conversation().id();
@@ -139,6 +157,10 @@ class PresenceApiIT {
             }
         }
         throw new AssertionError(userId + " not listed in " + members);
+    }
+
+    private static byte[] bytes(String s) {
+        return s.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     /** Authenticated, and its route written: the gateway answers before the route write. */

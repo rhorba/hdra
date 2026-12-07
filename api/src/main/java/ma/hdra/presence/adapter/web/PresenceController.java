@@ -4,9 +4,12 @@ import java.time.Instant;
 import java.util.List;
 import ma.hdra.gateway.PresenceLookup;
 import ma.hdra.messaging.ConversationMembers;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +33,15 @@ class PresenceController {
     PresenceController(ConversationMembers members, PresenceLookup presence) {
         this.members = members;
         this.presence = presence;
+    }
+
+    /**
+     * Redis (or Mongo) unreachable: 503, and the client shows presence as unknown (system design §failures). The body
+     * names no cause.
+     */
+    @ExceptionHandler(DataAccessException.class)
+    ProblemDetail unavailable() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Presence is unavailable right now.");
     }
 
     @GetMapping("/api/v1/conversations/{id}/presence")

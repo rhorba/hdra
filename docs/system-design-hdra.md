@@ -167,7 +167,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 |---|---|
 | Gateway node dies | Clients reconnect with exponential backoff plus jitter to any node, then `sync` from their cursors. Routing entries expire with a 60 s TTL. |
 | Kafka publish fails after the ack | The message is in Mongo, so the recipient misses only the *live* push. **Gap repair** fixes it: the next message shows seq 44 after 42, so the client syncs, and periodic sync runs every 60 s while idle. |
-| Redis down | Presence shows "unknown". Fan-out cannot route, so clients fall back to 10 s polling sync (degraded but correct). |
+| Redis down | The presence endpoint answers 503 and clients show presence as "unknown"; typing is lost. Fan-out cannot route, so clients fall back to 10 s polling sync (degraded but correct). |
 | Mongo primary failover | Writes block for a few seconds, and the client's pending queue retries with the same `clientMsgId`, so there are no duplicates. |
 | Slow consumer / huge group | Fan-out partitions scale with the consumer group; a 256-member cap bounds per-message work |
 | AI provider down or slow | A circuit breaker returns "summary unavailable"; chat itself is unaffected |

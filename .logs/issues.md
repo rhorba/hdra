@@ -84,3 +84,9 @@
 - Review (cts:quality-reviewer): PASS, no critical/high. Fixed: M1 fan-out moved off the socket's inbound thread (virtual thread, failures logged); L2 protocol doc says clients apply receipts with max(); L5 GatewayIT asserts stored cursors and covers a real non-member conversation; L6 Javadoc wraps. Deferred: L3 (joinedSeq not checked on the cursor write, harmless), L4 (NodePayload cross-version unit test).
 - Mutation: origin-device skip removed → CrossNodeDeliveryIT fails.
 - Status: pass
+
+### [2026-12-07] [REVIEW] — Story 2.3 quality review round 1: FAIL (1 high)
+- H1 typing flood: fresh conversation ids bypassed the throttle and each spawned a virtual thread doing a Mongo read (unbounded concurrency; 16 KB ids bloat the throttle map). Fixed: only ObjectId-shaped ids reach the throttle; membership read on the socket thread (one in flight per socket, like receipts); only the Redis push goes to a virtual thread. TypingRelayTest.
+- M2 HLEN may count expired-but-unreclaimed route fields → HGETALL. PresenceApiIT expired-route case.
+- M3 Redis down → 500; now 503 ProblemDetail without the cause; doc updated. PresenceControllerTest.
+- L5 non-member typing test now also proves a member's typing arrives. L4 (2.2 nodes drop typing payloads mid-rollout, logged) accepted.

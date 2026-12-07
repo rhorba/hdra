@@ -257,12 +257,17 @@ class CrossNodeDeliveryIT {
                 .conversation()
                 .id();
         var youssefLaptop = connect(node2, "u-youssef", "laptop");
+        var aminaPhone = connect(node1, "u-amina", "phone");
         var stranger = connect(node1, "u-stranger", "laptop");
 
         stranger.send(typingFrame(chat));
+        aminaPhone.send(typingFrame(chat));
 
+        // Typing works, and the first (only) typing Youssef sees is Amina's.
+        var typing = json.readTree(youssefLaptop.nextMatching(f -> f.contains(TYPING), WsClient.WAIT));
+        assertThat(typing.get("userId").asString()).isEqualTo("u-amina");
         youssefLaptop.assertNone(f -> f.contains(TYPING), QUIET);
-        for (var device : List.of(youssefLaptop, stranger)) {
+        for (var device : List.of(youssefLaptop, aminaPhone, stranger)) {
             device.close();
         }
     }

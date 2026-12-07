@@ -27,14 +27,15 @@ class RedisPresenceLookup implements PresenceLookup {
         var users = List.copyOf(new LinkedHashSet<>(userIds));
         List<Object> replies = redis.executePipelined((RedisCallback<Object>) connection -> {
             for (var userId : users) {
-                connection.hashCommands().hLen(bytes(RouteTable.key(userId)));
+                // HGETALL, not HLEN: HLEN may still count a device whose route field expired but is not yet reclaimed.
+                connection.hashCommands().hGetAll(bytes(RouteTable.key(userId)));
                 connection.stringCommands().get(bytes(RouteTable.lastSeenKey(userId)));
             }
             return null;
         });
         var statuses = new LinkedHashMap<String, Status>();
         for (int i = 0; i < users.size(); i++) {
-            boolean online = replies.get(2 * i) instanceof Long devices && devices > 0;
+            boolean online = replies.get(2 * i) instanceof Map<?, ?> devices && !devices.isEmpty();
             statuses.put(users.get(i), new Status(online, instant(replies.get(2 * i + 1))));
         }
         return statuses;
