@@ -104,3 +104,11 @@
 - Quality review: PASS, no critical/high. Fixed: M1 await fan-out partition assignment before first push (support/FanoutReady), M2 race add-spin exits when all sends are done (no hang), L3 docs say "controller route", L4 non-blank body + Content-Type in the sameness check. Not fixed: L5 collection count (no upsert in src/main).
 - Security: test-only change, no new dependency; gate 6 now enforced.
 - Status: pass
+
+### [2026-12-08 16:45] [VERIFY] — Story 3.1 POST /sync + OfflineSyncIT (release gate 4)
+- Tests: 99 unit + 182 IT passed / 0 failed (full `./mvnw -B verify`); SyncServiceTest 11, OfflineSyncIT 7, MembershipAuthzIT 8
+- Mutants: join clamp ignoring cursor, no clamp, no hasMore look-ahead, any-member — all killed; quiet-conversation skip killed by SyncServiceTest
+- Review: PASS; fixed cursor-rule/limit/N+1/request-size docs, sync helper asserts 200 with a non-trivial stranger, exactly-200 boundary test; M1 response size → read-state-only conversations capped at 100 (user choice); M2 N+1 accepted and documented
+- Security: membership from the caller's own conversation list only; foreign/malformed/unknown cursors ignored (MembershipAuthzIT); body validated (≥0, ≤1000 keys, key ≤64)
+- Incident: Docker Desktop engine returned Internal Server Error twice (two runs lost, no tests executed); fixed by killing all Docker processes incl. stale com.docker.backend and restarting
+- Status: pass
