@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HdraDb, type StoredMessage } from './db'
-import { MessageStore } from './messageStore'
+import { HOLE_GRACE_MS, MessageStore } from './messageStore'
 import type { SyncResponse } from './protocol'
 import { deferred, syncOf } from '../test/fakes'
 
@@ -99,17 +99,68 @@ describe('GapRepairTest', () => {
     expect(await store.cursor(OTHER)).toBe(4)
   })
 
-  it('a seq the server does not have is a legal gap: the cursor moves past it and no sync repeats', async () => {
+  it('a seq the server still lacks after the grace period is a legal gap: the cursor moves past it', async () => {
+    let now = 0
     const sync = vi.fn().mockResolvedValue(syncOf([{ id: CHAT, seqs: [7] }]))
-    const store = new MessageStore(db, sync, 'youssef')
+    const store = new MessageStore(db, sync, 'youssef', { now: () => now })
     await upTo(store, 5)
 
     await store.receive(live(7))
-    await store.receive(live(8))
+    // 6 may still be on its way (reserved, not yet stored): the cursor waits below it.
+    expect(await store.cursor(CHAT)).toBe(5)
 
-    expect(sync).toHaveBeenCalledTimes(1)
+    now = HOLE_GRACE_MS - 1
+    await store.requestSync()
+    expect(await store.cursor(CHAT)).toBe(5)
+
+    now = HOLE_GRACE_MS
+    await store.requestSync()
+    expect(await store.cursor(CHAT)).toBe(7)
+    await store.receive(live(8))
+    expect(sync).toHaveBeenCalledTimes(3)
     expect(await store.cursor(CHAT)).toBe(8)
     expect((await store.messages(CHAT)).map((m) => m.seq)).toEqual([1, 2, 3, 4, 5, 7, 8])
+  })
+
+  it('a seq stored after the first sync looked for it still arrives by sync (3.2 review: concurrent senders)', async () => {
+    let now = 0
+    const sync = vi
+      .fn()
+      .mockResolvedValueOnce(syncOf([{ id: CHAT, seqs: [7] }]))
+      .mockResolvedValueOnce(syncOf([{ id: CHAT, seqs: [6, 7] }]))
+    const store = new MessageStore(db, sync, 'youssef', { now: () => now })
+    await upTo(store, 5)
+
+    // 7 came live before 6 was stored, and the live push of 6 was lost.
+    await store.receive(live(7))
+    now = 60_000
+    await store.requestSync()
+
+    expect(sync).toHaveBeenLastCalledWith({ [CHAT]: 5 })
+    expect((await store.messages(CHAT)).map((m) => m.seq)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(await store.cursor(CHAT)).toBe(7)
+  })
+
+  it('a gap in a conversation the caller has left is dropped once a complete sync leaves it out', async () => {
+    const later = deferred<SyncResponse>()
+    const sync = vi
+      .fn()
+      .mockResolvedValueOnce(syncOf([]))
+      .mockReturnValueOnce(later.promise)
+      .mockResolvedValue(syncOf([]))
+    const store = new MessageStore(db, sync, 'youssef')
+    await upTo(store, 2, OTHER)
+    await store.receive(live(5, OTHER)) // left OTHER: the complete answer does not list it
+    await upTo(store, 5)
+
+    const running = store.requestSync()
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(2))
+    const gap = store.receive(live(7)) // folded into the running sync, which fills it
+    later.resolve(syncOf([{ id: CHAT, seqs: [6, 7] }]))
+    await Promise.all([running, gap])
+
+    // With OTHER's dead gap still remembered, a follow-up would run here.
+    expect(sync).toHaveBeenCalledTimes(2)
   })
 
   it('a long gap is paged with hasMore until caught up', async () => {

@@ -6,11 +6,24 @@ import { MAX_CURSORS, type SyncFetch } from './sync'
 const MAX_PAGES = 20
 
 /**
+ * How long syncs must keep missing a seq before it counts as a legal gap. A seq can be reserved but not yet stored
+ * while a later one is (two members sending at once); skipping it at once would lose it for good if its live push
+ * were lost too (3.2 review). Measured on this device's clock only, so clock skew with the server does not matter.
+ */
+export const HOLE_GRACE_MS = 30_000
+
+export interface MessageStoreOptions {
+  now?: () => number
+}
+
+/**
  * ADR-5 MessageStore with gap repair (system design §sync, test strategy gate 5). Messages are kept by
  * (conversation, seq). Each conversation's cursor is the highest seq held with nothing missing below it. A message
  * above cursor + 1 means something was missed, so the store runs a sync from its cursors; at most one sync runs at a
  * time, and gaps seen meanwhile get one follow-up only if the first did not fill them. Everything the server returns
- * at or below its last message is all there is, so a seq still missing there is a legal gap and the cursor moves past.
+ * at or below its last message is all there is, so a seq still missing there once {@link HOLE_GRACE_MS} has passed since
+ * a sync first lacked it is a legal gap, and the cursor moves past it. Below the first message of a conversation the
+ * client sent no cursor for, the server started from the join point, so nothing there is missing.
  */
 export class MessageStore {
   private readonly db: HdraDb
@@ -18,14 +31,18 @@ export class MessageStore {
   private readonly me: string
   private readonly listeners = new Set<(conversationId: string) => void>()
   private readonly gaps = new Set<string>()
+  /** `${conversationId}:${seq}` → when a sync first came back without it. */
+  private readonly holes = new Map<string, number>()
+  private readonly now: () => number
   private chain: Promise<unknown> = Promise.resolve()
   private syncing: Promise<void> | null = null
   private followUp: 'none' | 'gaps' | 'full' = 'none'
 
-  constructor(db: HdraDb, fetchSync: SyncFetch, me: string) {
+  constructor(db: HdraDb, fetchSync: SyncFetch, me: string, options: MessageStoreOptions = {}) {
     this.db = db
     this.fetchSync = fetchSync
     this.me = me
+    this.now = options.now ?? Date.now
   }
 
   /** Called with a conversation id whenever its messages, cursor or read state change. */
@@ -113,17 +130,27 @@ export class MessageStore {
   private async syncPages(): Promise<void> {
     for (let page = 0; page < MAX_PAGES; page++) {
       const rows = await this.db.cursors.limit(MAX_CURSORS).toArray()
+      const sent = new Set(rows.map((r) => r.conversationId))
+      const gapsAsked = [...this.gaps]
       const response: SyncResponse = await this.fetchSync(
         Object.fromEntries(rows.map((r) => [r.conversationId, r.seq])),
       )
       await this.serial(async () => {
-        for (const conversation of response.conversations) await this.apply(conversation)
+        for (const conversation of response.conversations) {
+          await this.apply(conversation, sent.has(conversation.conversationId))
+        }
       })
-      if (!response.hasMore) return
+      if (!response.hasMore) {
+        // A complete answer without a conversation whose gap was known when asking: the caller is no longer in
+        // it, so that gap will never fill. Gaps seen after the request left are not judged by this answer.
+        const answered = new Set(response.conversations.map((c) => c.conversationId))
+        for (const id of gapsAsked) if (!answered.has(id)) this.gaps.delete(id)
+        return
+      }
     }
   }
 
-  private async apply(sync: ConversationSync): Promise<void> {
+  private async apply(sync: ConversationSync, hadCursor: boolean): Promise<void> {
     const id = sync.conversationId
     const incoming = sync.messages.map((view) => fromView(id, view))
     const held = await this.db.messages.bulkGet(
@@ -131,14 +158,47 @@ export class MessageStore {
     )
     await this.db.messages.bulkPut(incoming.filter((_, i) => !held[i]))
     const top = incoming.length > 0 ? incoming[incoming.length - 1].seq : 0
-    const cursor = await this.advance(id, top)
-    const last = await this.db.messages
+    const floor = !hadCursor && incoming.length > 0 ? incoming[0].seq - 1 : 0
+    let cursor = await this.advance(id, floor)
+    // Holes below the last message returned: legal once syncs have lacked them for the grace period.
+    while (cursor < top) {
+      const key = `${id}:${cursor + 1}`
+      const since = this.holes.get(key)
+      if (since === undefined) {
+        this.holes.set(key, this.now())
+        break
+      }
+      if (this.now() - since < HOLE_GRACE_MS) break
+      this.holes.delete(key)
+      cursor = await this.advance(id, cursor + 1)
+    }
+    const above = await this.db.messages
       .where('[conversationId+seq]')
       .between([id, cursor + 1], [id, Infinity])
       .first()
-    if (!last) this.gaps.delete(id)
-    await this.db.readState.put({ conversationId: id, ...sync.readState })
+    if (!above) this.gaps.delete(id)
+    await this.mergeReadState(id, sync.readState)
     this.emit(id)
+  }
+
+  /** Cursors only rise: a live receipt applied while this sync was in flight must not be undone by it. */
+  private async mergeReadState(conversationId: string, incoming: ConversationSync['readState']) {
+    const stored = await this.db.readState.get(conversationId)
+    const max = (a: number | null | undefined, b: number | null) =>
+      a == null ? b : b == null ? a : Math.max(a, b)
+    await this.db.readState.put({
+      conversationId,
+      myLastReadSeq: max(stored?.myLastReadSeq, incoming.myLastReadSeq),
+      // The server's list is the current membership: a member who left drops out.
+      members: incoming.members.map((m) => {
+        const old = stored?.members.find((o) => o.userId === m.userId)
+        return {
+          userId: m.userId,
+          lastDeliveredSeq: max(old?.lastDeliveredSeq, m.lastDeliveredSeq),
+          lastReadSeq: max(old?.lastReadSeq, m.lastReadSeq),
+        }
+      }),
+    })
   }
 
   /** Raises the cursor to at least `floor`, then over every seq held right after it; returns the new cursor. */

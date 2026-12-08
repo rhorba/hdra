@@ -38,6 +38,14 @@ describe('Auth', () => {
     expect(await auth.getAccessToken()).toBe('t1')
   })
 
+  it('a second init (StrictMode mounts twice) shares the first: the code is exchanged once', async () => {
+    const m = manager({ signinRedirectCallback: vi.fn().mockResolvedValue(user('u1', 't1', 300)) })
+    const auth = new Auth(m, { href: 'http://localhost:5173/?code=c&state=s' }, history())
+
+    expect(await Promise.all([auth.init(), auth.init()])).toEqual(['u1', 'u1'])
+    expect(m.signinRedirectCallback).toHaveBeenCalledTimes(1)
+  })
+
   it('strips the code even when the callback fails', async () => {
     const m = manager({ signinRedirectCallback: vi.fn().mockRejectedValue(new Error('state')) })
     const h = history()

@@ -67,6 +67,17 @@ describe('App shell', () => {
     expect(screen.getByRole('status')).toHaveTextContent('open in another tab')
   })
 
+  it('when the session cannot be renewed, goes back to the sign-in screen', async () => {
+    const { client, emit } = fakeClient('online')
+    renderApp(auth('u1'), vi.fn().mockResolvedValue(client as unknown as HdraClient))
+    await screen.findByRole('status')
+
+    act(() => emit('signedOut'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Your session ended')
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  })
+
   it('sign-out stops the client before leaving', async () => {
     const { client } = fakeClient('online')
     const a = auth('u1')

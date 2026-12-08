@@ -6,7 +6,7 @@ const STATUS_TEXT: Record<SocketStatus, string> = {
   online: 'Online',
   offline: 'Offline. Messages you send will go out when you reconnect.',
   replaced: 'Hdra is open in another tab or window. Use it there, or reload to use it here.',
-  signedOut: 'Your session ended. Sign in again.',
+  signedOut: 'Signed out',
 }
 
 /** Story 3.2 shell: sign-in and connection status; the conversation list, messages and composer arrive in 3.3. */

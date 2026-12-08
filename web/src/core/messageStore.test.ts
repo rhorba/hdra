@@ -93,6 +93,34 @@ describe('MessageStore', () => {
     expect(calls).toBe(2)
   })
 
+  it('a sync answer never lowers read cursors a live receipt raised while it was in flight', async () => {
+    const response = syncOf([{ id: CHAT, seqs: [] }])
+    response.conversations[0].readState = {
+      myLastReadSeq: 3,
+      members: [{ userId: 'amina', lastDeliveredSeq: 8, lastReadSeq: 8 }],
+    }
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const sync = vi.fn(async () => {
+      await gate
+      return response
+    })
+    const store = new MessageStore(db, sync, 'youssef')
+    await store.applyReceipt(CHAT, 'salma', 4, 'READ') // salma has since left
+
+    const running = store.requestSync()
+    await store.applyReceipt(CHAT, 'amina', 10, 'READ')
+    await store.applyReceipt(CHAT, 'youssef', 2, 'READ')
+    release()
+    await running
+
+    expect(await store.readState(CHAT)).toEqual({
+      conversationId: CHAT,
+      myLastReadSeq: 3,
+      members: [{ userId: 'amina', lastDeliveredSeq: 10, lastReadSeq: 10 }],
+    })
+  })
+
   describe('receipts', () => {
     it("raise another member's cursors, READ raising delivered too, and never lower them", async () => {
       const store = new MessageStore(db, vi.fn(), 'youssef')

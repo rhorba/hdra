@@ -24,6 +24,7 @@ export type OidcManager = Pick<
 export class Auth implements TokenSource {
   private user: User | null = null
   private renewal: Promise<User | null> | null = null
+  private initializing: Promise<string | null> | null = null
   private readonly manager: OidcManager
   private readonly location: Pick<Location, 'href'>
   private readonly history: Pick<History, 'replaceState'>
@@ -55,8 +56,16 @@ export class Auth implements TokenSource {
     )
   }
 
-  /** Finishes a redirect back from Keycloak if the URL carries one; returns the signed-in user id or null. */
-  async init(): Promise<string | null> {
+  /**
+   * Finishes a redirect back from Keycloak if the URL carries one; returns the signed-in user id or null. Repeat
+   * calls share the first: the code is single-use, and React StrictMode mounts effects twice in dev (3.2 review).
+   */
+  init(): Promise<string | null> {
+    this.initializing ??= this.finishSignIn()
+    return this.initializing
+  }
+
+  private async finishSignIn(): Promise<string | null> {
     const url = new URL(this.location.href)
     if (url.searchParams.has('code') && url.searchParams.has('state')) {
       try {

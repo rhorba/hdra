@@ -175,6 +175,58 @@ describe('ChatSocket', () => {
     expect(FakeSocket.all).toHaveLength(1)
   })
 
+  it('a token fetch that throws backs off and tries again', async () => {
+    const getAccessToken = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('keycloak down'))
+      .mockResolvedValue('t')
+    const socket = new ChatSocket({
+      url: 'ws://x/ws',
+      tokens: { getAccessToken },
+      deviceId: 'd',
+      createSocket: (url) => new FakeSocket(url),
+      random: () => 0,
+    })
+    socket.start()
+    await vi.waitFor(() => expect(socket.status).toBe('offline'))
+    expect(FakeSocket.all).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(500)
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+  })
+
+  it('a socket URL the browser rejects backs off instead of hanging in connecting', async () => {
+    let fail = true
+    const socket = new ChatSocket({
+      url: 'nonsense',
+      tokens: { getAccessToken: async () => 't' },
+      deviceId: 'd',
+      createSocket: (url) => {
+        if (fail) throw new SyntaxError('bad url')
+        return new FakeSocket(url)
+      },
+      random: () => 0,
+    })
+    socket.start()
+    await vi.waitFor(() => expect(socket.status).toBe('offline'))
+    fail = false
+    await vi.advanceTimersByTimeAsync(500)
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+  })
+
+  it('a connection that goes silent before authenticated is dropped too, and never pings unauthenticated', async () => {
+    const { socket } = setup()
+    socket.start()
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+    const ws = FakeSocket.latest()
+    ws.open()
+
+    await vi.advanceTimersByTimeAsync(75_000)
+    expect(ws.types()).toEqual(['auth'])
+    expect(ws.closedWith).toBe(4000)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(FakeSocket.all).toHaveLength(2)
+  })
+
   it('start() twice opens one socket', async () => {
     const { socket } = setup()
     socket.start()

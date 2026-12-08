@@ -96,17 +96,27 @@ export class ChatSocket {
 
   private async connect(): Promise<void> {
     this.setStatus('connecting')
-    const token = await this.options.tokens.getAccessToken()
-    if (!this.running) return
-    if (!token) {
-      this.running = false
-      this.setStatus('signedOut')
+    let token: string | null
+    let socket: WebSocketLike
+    try {
+      token = await this.options.tokens.getAccessToken()
+      if (!this.running) return
+      if (!token) {
+        this.running = false
+        this.setStatus('signedOut')
+        return
+      }
+      socket = this.options.createSocket(this.options.url)
+    } catch {
+      // Identity provider unreachable or a bad socket URL: back off and try again like a dropped socket.
+      if (this.running) this.closed(1006)
       return
     }
-    const socket = this.options.createSocket(this.options.url)
     this.socket = socket
     socket.onopen = () => {
       this.lastHeard = this.options.now()
+      // The silence check runs from open, so a connection that dies before `authenticated` is noticed too.
+      this.startHeartbeat(socket)
       socket.send(
         JSON.stringify({ type: 'auth', accessToken: token, deviceId: this.options.deviceId }),
       )
@@ -118,7 +128,6 @@ export class ChatSocket {
       if (!frame) return
       if (frame.type === 'authenticated') {
         this.attempts = 0
-        this.startPing(socket)
         this.setStatus('online')
       }
       for (const listener of this.frameListeners) listener(frame)
@@ -149,7 +158,7 @@ export class ChatSocket {
     }, delay)
   }
 
-  private startPing(socket: WebSocketLike): void {
+  private startHeartbeat(socket: WebSocketLike): void {
     if (this.pingTimer) clearInterval(this.pingTimer)
     this.pingTimer = setInterval(() => {
       if (this.options.now() - this.lastHeard >= this.options.silentMs) {
@@ -158,7 +167,8 @@ export class ChatSocket {
         if (socket === this.socket) this.closed(4000)
         return
       }
-      socket.send(JSON.stringify({ type: 'ping' }))
+      // A frame before auth would be refused (4401), so pings start once authenticated.
+      if (this.current === 'online') socket.send(JSON.stringify({ type: 'ping' }))
     }, this.options.pingMs)
   }
 

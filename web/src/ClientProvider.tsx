@@ -34,7 +34,12 @@ export function ClientProvider({ auth, open, children }: ClientProviderProps) {
         if (cancelled) return
         client = opened
         offStatus = opened.onStatus((status) =>
-          setSession({ state: 'signedIn', userId, client: opened, status }),
+          // The token could not be renewed: back to the sign-in screen, which can sign in again directly.
+          setSession(
+            status === 'signedOut'
+              ? { state: 'signedOut', error: 'Your session ended. Sign in again.' }
+              : { state: 'signedIn', userId, client: opened, status },
+          ),
         )
         setSession({ state: 'signedIn', userId, client: opened, status: opened.status })
         opened.start()
