@@ -23,7 +23,12 @@ const history = () => ({ replaceState: vi.fn() })
 
 describe('Auth', () => {
   it('finishes the redirect from Keycloak and strips the single-use code from the URL', async () => {
-    const m = manager({ signinRedirectCallback: vi.fn().mockResolvedValue(user('u1', 't1', 300)) })
+    const signedIn = user('u1', 't1', 300)
+    // Like the library: the callback stores the user, so getUser returns it afterwards.
+    const m = manager({
+      signinRedirectCallback: vi.fn().mockResolvedValue(signedIn),
+      getUser: vi.fn().mockResolvedValue(signedIn),
+    })
     const h = history()
     const auth = new Auth(m, { href: 'http://localhost:5173/?code=c&state=s#x' }, h)
 
@@ -49,17 +54,35 @@ describe('Auth', () => {
     expect(await auth.getAccessToken()).toBeNull()
   })
 
-  it('renews a token about to expire with the refresh token', async () => {
+  it('renews a token about to expire once, even for concurrent callers (refresh tokens rotate)', async () => {
+    let stored = user('u1', 'old', 10)
     const m = manager({
-      getUser: vi.fn().mockResolvedValue(user('u1', 'old', 10)),
-      signinSilent: vi.fn().mockResolvedValue(user('u1', 'new', 300)),
+      getUser: vi.fn(async () => stored),
+      signinSilent: vi.fn(async () => {
+        stored = user('u1', 'new', 300)
+        return stored
+      }),
     })
     const auth = new Auth(m, { href: 'http://localhost:5173/' }, history())
     await auth.init()
 
-    expect(await auth.getAccessToken()).toBe('new')
+    const tokens = await Promise.all([auth.getAccessToken(), auth.getAccessToken()])
+    expect(tokens).toEqual(['new', 'new'])
     expect(await auth.getAccessToken()).toBe('new')
     expect(m.signinSilent).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats a user gone from the store as expired and renews', async () => {
+    const m = manager({
+      getUser: vi
+        .fn()
+        .mockResolvedValueOnce(user('u1', 'a', 300))
+        .mockResolvedValue(null),
+      signinSilent: vi.fn().mockResolvedValue(user('u1', 'b', 300)),
+    })
+    const auth = new Auth(m, { href: 'http://localhost:5173/' }, history())
+    await auth.init()
+    expect(await auth.getAccessToken()).toBe('b')
   })
 
   it('is signed out when renewal fails', async () => {
@@ -93,6 +116,7 @@ describe('Auth', () => {
       .settings
     expect(settings.redirect_uri).toBe(`${window.location.origin}/`)
     expect(settings.client_id).toBe('hdra-web')
+    expect(settings.automaticSilentRenew).toBe(false)
     expect(String(settings.userStore?.constructor?.name)).toBe('WebStorageStateStore')
     expect(window.localStorage.length).toBe(0)
   })

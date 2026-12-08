@@ -23,6 +23,7 @@ export type OidcManager = Pick<
  */
 export class Auth implements TokenSource {
   private user: User | null = null
+  private renewal: Promise<User | null> | null = null
   private readonly manager: OidcManager
   private readonly location: Pick<Location, 'href'>
   private readonly history: Pick<History, 'replaceState'>
@@ -47,7 +48,9 @@ export class Auth implements TokenSource {
         post_logout_redirect_uri: `${origin}/`,
         scope: 'openid',
         userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
-        automaticSilentRenew: true,
+        // Renewal happens on demand in getAccessToken, one at a time: Keycloak rotates refresh tokens
+        // (realm: refreshTokenMaxReuse 0), so a second, concurrent renewal would spend a used token and sign out.
+        automaticSilentRenew: false,
       }),
     )
   }
@@ -82,16 +85,30 @@ export class Auth implements TokenSource {
     await this.manager.signoutRedirect()
   }
 
-  /** A token valid for at least 30 s more, renewing with the refresh token if needed; null once that fails. */
+  /**
+   * A token valid for at least 30 s more, renewing with the refresh token if needed; null once that fails. Callers
+   * that ask during a renewal share it.
+   */
   async getAccessToken(): Promise<string | null> {
     if (!this.user) return null
-    if ((this.user.expires_in ?? 0) > 30) return this.user.access_token
+    const current = await this.manager.getUser()
+    if (current && (current.expires_in ?? 0) > 30) {
+      this.user = current
+      return current.access_token
+    }
+    this.renewal ??= this.renew().finally(() => {
+      this.renewal = null
+    })
+    return (await this.renewal)?.access_token ?? null
+  }
+
+  private async renew(): Promise<User | null> {
     try {
       this.user = await this.manager.signinSilent()
     } catch {
       this.user = null
       await this.manager.removeUser()
     }
-    return this.user?.access_token ?? null
+    return this.user
   }
 }

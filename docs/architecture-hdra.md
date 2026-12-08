@@ -35,8 +35,20 @@ throttle → members → node channels).
 
 ### ADR-5: Client architecture (React)
 - `ChatSocket`: a reconnecting WebSocket (backoff + jitter) that runs auth on the first frame and the ping/pong heartbeat.
+  Story 3.2: equal jitter from 1 s up to 30 s; a socket silent for 60 s is dropped; close 4401 reconnects with a fresh
+  token; 4409 (another tab took this device's socket) stops it and the UI says so.
 - `OutboxQueue` in IndexedDB (Dexie) holds pending sends with `clientMsgId`, retried until acked. It survives tab reloads.
+  Story 3.2: resent oldest first on every authenticated connect; `UNAVAILABLE` and `RATE_LIMITED` retry with the same
+  id, any other error marks the message failed.
 - `MessageStore` in IndexedDB holds per-conversation messages by seq, cursors, and gap detection that triggers `sync`.
+  Story 3.2: one Dexie database per user. A conversation's cursor is the highest seq held with nothing missing below
+  it. A message above cursor + 1 starts a sync from all cursors; one sync runs at a time, and gaps seen meanwhile get at
+  most one follow-up, only if the first did not fill them. Everything sync returns up to its last message is all the
+  server has, so a seq still missing there is a legal gap and the cursor moves past it. Sync also runs on every connect
+  and every 60 s.
+- Auth (story 3.2): oidc-client-ts, code flow + PKCE, tokens in an in-memory store. Renewal is on demand and single-flight
+  (Keycloak rotates refresh tokens, so two renewals at once would spend a used one). In dev, Vite proxies `/api` and
+  `/ws`, so the API needs no CORS.
 - TanStack Query for REST; Zustand for UI state; Tailwind CSS. No Redux (YAGNI).
 
 ### ADR-6: Spring AI behind an `AiSummaryPort`
