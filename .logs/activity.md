@@ -296,3 +296,9 @@
 - Hand mutations, all killed: presence check, history member lookup, changeMembers member filter, send nextSeq members.userId filter, receipt filter widened to any member, typing membership check, completeness list.
 - Test fix during build: watchers connect before the setup message and take it first (late Kafka push of seq 1 looked like a leak).
 - Status: complete
+
+### [2026-12-08] [EXECUTE] — Story 2.4 Batch 2: join race IT + docs
+- MemberJoinRaceIT (messaging): 10 rounds, 3 senders × 10 sends racing an admin add after 5 acks. Join point bounded from outside (≥ highest ack before the add began, < first send begun after it returned); newcomer history = (joined, last] with no gap, recipientsOf(seq) includes newcomer iff seq > joined, live pushes = the same set, nothing else; ≥1 round has sends after the add.
+- Mutations: two-write add (member first, joinedSeq stamped 30 ms later) KILLED (pre-join msg pushed live). Stale-read stamp SURVIVED: equivalent from outside (join point stays inside the concurrent window, all views agree); recorded in risks.md.
+- Docs: test-strategy gate 6 (identical refusal, completeness check, race IT), security §authz pointer, risks.md race item closed.
+- Status: complete
