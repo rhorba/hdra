@@ -17,6 +17,7 @@ import java.util.stream.LongStream;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
+import ma.hdra.support.FanoutReady;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
 import org.bson.Document;
@@ -27,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -59,6 +61,9 @@ class MemberJoinRaceIT {
     @Autowired
     MongoTemplate mongo;
 
+    @Autowired
+    KafkaListenerEndpointRegistry kafkaListeners;
+
     @LocalServerPort
     int port;
 
@@ -78,6 +83,7 @@ class MemberJoinRaceIT {
 
     /** True when sends were still being numbered after the add. */
     private boolean oneRound(String run) throws Exception {
+        FanoutReady.await(kafkaListeners);
         var admin = run + "amina";
         var senders = List.of(admin, run + "youssef", run + "salma");
         var newcomer = run + "omar";
@@ -113,7 +119,8 @@ class MemberJoinRaceIT {
             }
             var add = pool.submit(() -> {
                 start.await();
-                while (acked.get() < ADD_AFTER_ACKS) {
+                // Stops waiting if every sender is done (a failed send), so a red run fails instead of hanging.
+                while (acked.get() < ADD_AFTER_ACKS && !sends.stream().allMatch(Future::isDone)) {
                     Thread.onSpinWait();
                 }
                 long highestBefore = highestAcked.get();

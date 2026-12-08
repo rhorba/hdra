@@ -20,7 +20,7 @@ Owner: Test Architect · Status: DRAFT
 3. `CrossNodeDeliveryIT`: A on node 1, B on node 2; B receives within 1 s; also B's second device on node 1.
 4. `OfflineSyncIT`: B offline, 30 messages sent; reconnect with cursors gives exactly 30, in order, with nothing duplicated.
 5. `GapRepairTest` (web): receiving seq 7 after 5 triggers `sync` for that conversation exactly once.
-6. `MembershipAuthzIT`: a non-member is refused on send, history, sync, presign and summary. An outsider, a removed member, an unknown id and a malformed id all get the same answer, and nothing changes. A completeness check fails on any REST route or frame type with no case that is not listed public, so sync (3.1), presign (4.1) and summary add their case when they land. `MemberJoinRaceIT` adds the join race: a member added during sends sees exactly what came after the join, in history and live.
+6. `MembershipAuthzIT`: a non-member is refused on send, history, sync, presign and summary. An outsider, a removed member, an unknown id and a malformed id all get the same answer, and nothing changes. A completeness check fails on any controller route or frame type with no case that is not listed public, so sync (3.1), presign (4.1) and summary add their case when they land. `MemberJoinRaceIT` adds the join race: a member added during sends sees exactly what came after the join, in history and live.
 
 ## Coverage
 JaCoCo ≥ 80 % (CTS rule 6) on `api`; Vitest coverage ≥ 70 % on `web/src/lib`; Sonar gate as in Nuzul.

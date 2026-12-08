@@ -16,6 +16,7 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.FanoutReady;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
 import org.bson.Document;
@@ -30,6 +31,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -41,7 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
  * outsider, a removed member, an unknown id and a malformed id the same way, and changes nothing. The same answer
  * for all four is the point: a refusal must not tell an outsider whether a conversation exists (security doc §1).
  *
- * <p>{@link #everyRouteAndFrameTypeIsCoveredOrDeclaredPublic} keeps the gate complete: a new route or frame type
+ * <p>{@link #everyRouteAndFrameTypeIsCoveredOrDeclaredPublic} keeps the gate complete: a new controller route or frame type
  * fails it until it gets a case here or is added to the public list on purpose.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -91,6 +93,9 @@ class MembershipAuthzIT {
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping routes;
+
+    @Autowired
+    KafkaListenerEndpointRegistry kafkaListeners;
 
     @LocalServerPort
     int port;
@@ -222,6 +227,7 @@ class MembershipAuthzIT {
     // ---- setup and checks ----
 
     private void givenAGroupWithAMessage() throws Exception {
+        FanoutReady.await(kafkaListeners);
         var run = "az" + RUN.incrementAndGet() + "-";
         admin = run + "amina";
         member = run + "youssef";
@@ -260,7 +266,10 @@ class MembershipAuthzIT {
                     .andReturn()
                     .getResponse();
             assertThat(response.getStatus()).as("%s", caller).isEqualTo(404);
-            answers.put(caller, withoutInstance(response.getContentAsString()));
+            assertThat(response.getContentAsString())
+                    .as("%s gets a problem body", caller)
+                    .isNotBlank();
+            answers.put(caller, response.getContentType() + " " + withoutInstance(response.getContentAsString()));
         }
         assertThat(answers.values())
                 .as("every caller gets the same body: %s", answers)

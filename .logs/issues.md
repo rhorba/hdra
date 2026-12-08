@@ -97,3 +97,10 @@
 - Review (cts:quality-reviewer): round 1 FAIL (H1 typing flood) → fixed; round 2 PASS. Accepted low: 2.2 nodes drop typing payloads mid-rollout (logged); throttle entries for valid-shaped unknown ids live ≤ 60 s (rate limits in 4.3).
 - Mutations: close no longer stamps lastseen → PresenceApiIT fails; typing membership check removed → CrossNodeDeliveryIT fails.
 - Status: pass
+
+### [2026-12-08 16:30] [VERIFY] — Story 2.4 MembershipAuthzIT + MemberJoinRaceIT
+- Tests: full `mvnw verify` 88 unit + 174 IT passed / 0 failed; after review fixes MembershipAuthzIT 7/7 + MemberJoinRaceIT 1/1 re-run green.
+- Hand mutations: 7/7 membership checks + completeness list killed; two-write join killed; stale-read join equivalent (risks.md).
+- Quality review: PASS, no critical/high. Fixed: M1 await fan-out partition assignment before first push (support/FanoutReady), M2 race add-spin exits when all sends are done (no hang), L3 docs say "controller route", L4 non-blank body + Content-Type in the sameness check. Not fixed: L5 collection count (no upsert in src/main).
+- Security: test-only change, no new dependency; gate 6 now enforced.
+- Status: pass
