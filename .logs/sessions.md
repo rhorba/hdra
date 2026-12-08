@@ -81,3 +81,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Branch feature/2.2-receipts pushed @ 504752c; this log commit is local only (cherry-pick onto the next branch, as with 2.1).
 - Next: owner merges PR #10 → story 2.3 presence, last seen, typing (consider frame rate limits for receipts/typing there).
 - Carry-over: receipts not rate-limited; NodePayload cross-version unit test (review L4); prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); send-vs-add race IT (2.4); full suite ~12 min locally → background.
+
+### [2026-12-07 18:15] SESSION_END — Stories 2.2 (PR #10, merged) and 2.3 (PR #11, CI green) shipped
+- 2.3 option 🟢 A: online from route:{userId}; lastseen stamped in the route Lua scripts; members-only GET /conversations/{id}/presence (404 / 503); typing frame → shape check → 3 s throttle → sync membership read → node channels.
+- Review round 1 FAIL (typing flood) fixed; round 2 PASS. This log commit is local only (cherry-pick onto the next branch).
+- Next: owner merges PR #11 → story 2.4 MembershipAuthzIT (send-vs-add race IT carried over), closing Sprint 2.
+- Carry-over: per-user frame limits for receipts/typing (4.3); NodePayload cross-version test; prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); full suite ~12 min locally → background.

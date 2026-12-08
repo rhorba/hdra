@@ -278,3 +278,27 @@
 - gateway: ClientFrame.Typing (@NotBlank conversationId) → TypingRelay: TypingThrottle (3 s per user+conversation, per node, dropped frames don't restart it, sweep each minute) → virtual thread → membersOf; non-member dropped silently → RedisLiveDelivery.deliverTyping (other members only) → NodePayload.typing → LocalPush → S→C typing {conversationId, userId}.
 - Tests first: TypingThrottleTest 4, FrameCodecTest +3 (35), GatewayIT +1 (20), CrossNodeDeliveryIT +2 (7/7: both nodes, typist's other device excluded, throttled repeat, non-member reaches nobody). LiveDeliveryIT 9, ModularityTest green.
 - Mutation: membership check removed → aNonMembersTypingReachesNobody fails; restored.
+
+### [2026-12-07 18:10] [CI] — PR #11 run 47935917920: GREEN
+- api verify (88 unit + 166 IT) + SonarCloud gate PASSED, images build + Trivy, deps/secrets Trivy, web — all pass.
+
+### [2026-12-07 18:10] [SHIP] — Story 2.3 presence, last seen, typing
+- Summary: feature/2.3-presence @ 5bf105b pushed; PR #11 open, CI green. Coverage 95.8 %.
+- Status: complete
+
+### [2026-12-08] [PLAN] — Story 2.4 MembershipAuthzIT (owner confirmed "start")
+- B1: MembershipAuthzIT (4 caller kinds × REST messages/presence/members + WS send/receipt/typing, identical refusal, no side effects) + completeness check over registered routes and ClientFrame types + hand mutations.
+- B2: send-vs-add race IT; docs (test-strategy gate 6, risks, security).
+- B3: verify, coverage, review, push, PR, CI, Sprint 2 retro. No env vars; no video (no frontend yet).
+
+### [2026-12-08] [EXECUTE] — Story 2.4 Batch 1: MembershipAuthzIT
+- 7 tests: history, presence, PATCH members (404 + same body for outsider / removed member / unknown id / malformed id, conversation doc unchanged); WS send (identical NOT_MEMBER, lastSeq unchanged, no msg push), receipt and typing (no reply, no cursor move, no push); completeness check (registered RequestMappingHandlerMapping routes + ClientFrame @JsonSubTypes names == MEMBER_ONLY ∪ PUBLIC).
+- Hand mutations, all killed: presence check, history member lookup, changeMembers member filter, send nextSeq members.userId filter, receipt filter widened to any member, typing membership check, completeness list.
+- Test fix during build: watchers connect before the setup message and take it first (late Kafka push of seq 1 looked like a leak).
+- Status: complete
+
+### [2026-12-08] [EXECUTE] — Story 2.4 Batch 2: join race IT + docs
+- MemberJoinRaceIT (messaging): 10 rounds, 3 senders × 10 sends racing an admin add after 5 acks. Join point bounded from outside (≥ highest ack before the add began, < first send begun after it returned); newcomer history = (joined, last] with no gap, recipientsOf(seq) includes newcomer iff seq > joined, live pushes = the same set, nothing else; ≥1 round has sends after the add.
+- Mutations: two-write add (member first, joinedSeq stamped 30 ms later) KILLED (pre-join msg pushed live). Stale-read stamp SURVIVED: equivalent from outside (join point stays inside the concurrent window, all views agree); recorded in risks.md.
+- Docs: test-strategy gate 6 (identical refusal, completeness check, race IT), security §authz pointer, risks.md race item closed.
+- Status: complete

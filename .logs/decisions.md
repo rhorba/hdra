@@ -67,3 +67,8 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - GET /api/v1/conversations/{id}/presence for members only (404 otherwise); clients poll on open + every 30 s.
 - typing {conversationId} → membership check → push to other members' online devices over node channels (no hdra:typing channel); 1 per 3 s per (user, conversation) per node; client hides after 5 s.
 - Rejected: 🟡 B subscribe + push (dynamic per-user channels, needs keyspace notifications), 🔴 C push to all contacts (YAGNI).
+
+### [2026-12-08] [BRAINSTORM] — Story 2.4 MembershipAuthzIT (release gate 6)
+- Options: 🟢 A table-driven gate over today's member-only surfaces + send-vs-add race IT · 🟡 B = A + completeness check (every registered REST route and ClientFrame type must have an authz case or be listed public) · 🔴 C = B + PIT mutation testing.
+- Chosen: 🟡 B (owner). Keeps "an authz test for each REST route and frame type" (security doc) enforced as 3.1 sync, 4.1 presign and the AI summary land.
+- Rejected: C (new plugin, slower CI, redundant with hand mutations).

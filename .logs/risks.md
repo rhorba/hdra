@@ -30,6 +30,7 @@
 ### [2026-12-06] [RISK] — Story 1.5 follow-ups (backlogged by owner)
 - changeMembers takes Member with an ignored joinedSeq (placeholder 0) → introduce NewMember(userId, role); natural fit 2.2. Impact low.
 - joinedSeq atomicity vs concurrent sends rests on single-document atomicity; no race IT → add with 2.4 MembershipAuthzIT. Impact medium if someone splits the update.
+  - [2026-12-08] CLOSED by `MemberJoinRaceIT` (2.4): 10 rounds of 3 senders racing an add; history, recipientsOf and live pushes match the join exactly. Hand mutant splitting the add into two writes is killed (a pre-join message pushed live). A stale-read stamp is not detectable from outside and is harmless: it only moves the join point inside the window of concurrent sends.
 - M006 requires joinedSeq: any future code adding members must set it (validator refuses otherwise — fails loud, not open).
 
 ### [2026-12-06] [RISK] — Story 2.1 follow-ups

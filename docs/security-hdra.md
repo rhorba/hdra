@@ -29,4 +29,4 @@ TLS (Traefik + Let's Encrypt); WSS only. AES-256-GCM per-conversation data keys,
 Opting a group into AI summaries sends message text to the configured provider. The UI states this when the feature is enabled.
 
 ## 6. Dev requirements
-Bean Validation on every frame record · Trivy + Dependabot · an authz test for each REST route and frame type · no `@CrossOrigin("*")`.
+Bean Validation on every frame record · Trivy + Dependabot · an authz test for each REST route and frame type (`MembershipAuthzIT`, which fails on an uncovered controller route or frame type; actuator and `/ws` sit outside it and take no conversation id) · no `@CrossOrigin("*")`.
