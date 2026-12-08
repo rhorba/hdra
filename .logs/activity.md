@@ -285,3 +285,14 @@
 ### [2026-12-07 18:10] [SHIP] — Story 2.3 presence, last seen, typing
 - Summary: feature/2.3-presence @ 5bf105b pushed; PR #11 open, CI green. Coverage 95.8 %.
 - Status: complete
+
+### [2026-12-08] [PLAN] — Story 2.4 MembershipAuthzIT (owner confirmed "start")
+- B1: MembershipAuthzIT (4 caller kinds × REST messages/presence/members + WS send/receipt/typing, identical refusal, no side effects) + completeness check over registered routes and ClientFrame types + hand mutations.
+- B2: send-vs-add race IT; docs (test-strategy gate 6, risks, security).
+- B3: verify, coverage, review, push, PR, CI, Sprint 2 retro. No env vars; no video (no frontend yet).
+
+### [2026-12-08] [EXECUTE] — Story 2.4 Batch 1: MembershipAuthzIT
+- 7 tests: history, presence, PATCH members (404 + same body for outsider / removed member / unknown id / malformed id, conversation doc unchanged); WS send (identical NOT_MEMBER, lastSeq unchanged, no msg push), receipt and typing (no reply, no cursor move, no push); completeness check (registered RequestMappingHandlerMapping routes + ClientFrame @JsonSubTypes names == MEMBER_ONLY ∪ PUBLIC).
+- Hand mutations, all killed: presence check, history member lookup, changeMembers member filter, send nextSeq members.userId filter, receipt filter widened to any member, typing membership check, completeness list.
+- Test fix during build: watchers connect before the setup message and take it first (late Kafka push of seq 1 looked like a leak).
+- Status: complete
