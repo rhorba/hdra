@@ -40,6 +40,18 @@ public interface ConversationRepository {
     /** The member's conversations, most recently updated first. */
     List<Conversation> findForMember(String userId, int limit);
 
+    /**
+     * Story 3.1: what sync needs of the member's conversations, most recently updated first: {@code lastSeq} and every
+     * member's join point and receipt cursors (database doc §3.3, §3.6).
+     */
+    List<SyncView> findSyncViews(String userId, int limit);
+
+    /** One conversation as sync sees it. */
+    record SyncView(String id, long lastSeq, List<MemberCursors> members) {}
+
+    /** A member's join point and cursors; a cursor no receipt has set yet is null. */
+    record MemberCursors(String userId, long joinedSeq, Long lastDeliveredSeq, Long lastReadSeq) {}
+
     /** Thrown by {@link #insert} when the unique {@code directKey} index refuses a second conversation per pair. */
     class DirectConversationExists extends RuntimeException {
         public DirectConversationExists(Throwable cause) {

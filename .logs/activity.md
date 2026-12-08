@@ -313,3 +313,16 @@
 - Went well: four stories shipped green, coverage 95.8–96.2%; hand mutations on every security-relevant check; independent review caught real issues each story (2.3 typing flood, 2.4 Kafka assignment flake + hang).
 - To improve: mutation script read a spotless failure as "survived" → always pass -Dspotless.check.skip=true for mutants; first Kafka push in a fresh context needs partition assignment (now support/FanoutReady — reuse it in new ITs); a self-consistent assertion (race IT vs stored joinedSeq) needs an outside bound.
 - Carry-over: per-user frame limits for receipt/typing (4.3); NodePayload cross-version test; prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); gate 6 cases for sync (3.1), presign (4.1), summary.
+
+### [2026-12-08] [PLAN] — Story 3.1 sync (owner confirmed)
+- B1: findAfter + member sync view (cursors), SyncService (clamp to joinedSeq, 200/conv, 1000/response, decrypt), POST /api/v1/sync controller + unit tests.
+- B2: OfflineSyncIT (gate 4 + caps, cutoff, read state, ignored cursors, unreadable, 401/400), MembershipAuthzIT sync case + mutations, docs.
+- B3: verify, coverage, review, push, PR, CI.
+
+### [2026-12-08] [EXECUTE] — Story 3.1 Batch 1: sync server side
+- Ports: MessageRepository.findAfter (ascending, same index); ConversationRepository.findSyncViews (projection: lastSeq + members' joinedSeq/cursors, updatedAt desc) with SyncView/MemberCursors records — Member left untouched.
+- SyncService: canonical ids (case, duplicates → max, malformed dropped), clamp to joinedSeq, skip quiet unasked conversations, 200/conversation via take+1 (gaps never read as more), 1000/response budget with top-level hasMore, read state (mine + others). History's entry reader shared (static read).
+- SyncController POST /api/v1/sync, Bean Validation on map size/keys/values.
+- SyncServiceTest 9/9 (one test-side fix: a conversation without a cursor counts from the join). ModularityTest green.
+- Note: controller behaviour (400/401/shape) is tested in OfflineSyncIT (B2), not a web-slice test. MembershipAuthzIT completeness red until B2 adds the sync case (expected).
+- Status: complete

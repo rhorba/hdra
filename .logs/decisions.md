@@ -72,3 +72,8 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Options: 🟢 A table-driven gate over today's member-only surfaces + send-vs-add race IT · 🟡 B = A + completeness check (every registered REST route and ClientFrame type must have an authz case or be listed public) · 🔴 C = B + PIT mutation testing.
 - Chosen: 🟡 B (owner). Keeps "an authz test for each REST route and frame type" (security doc) enforced as 3.1 sync, 4.1 presign and the AI summary land.
 - Rejected: C (new plugin, slower CI, redundant with hand mutations).
+
+### [2026-12-08] [BRAINSTORM] — Story 3.1 sync
+- Chosen: 🟡 B (owner) — per changed conversation: messages after cursor (≤200, hasMore), lastSeq, plus read state: my lastReadSeq and the other members' delivered/read cursors (ticks and multi-device unread repair on reconnect).
+- Standing decisions (owner did not object): cursors for non-member/unknown/malformed ids ignored (reply identical to omitting them, gate 6); a conversation with no cursor starts at joinedSeq; caps 200/conversation and 1000/response with top-level hasMore.
+- Rejected: 🟢 A messages only (ticks stale after reconnect); 🔴 C server-side DELIVERED + change tokens (hidden writes on a read path, YAGNI).

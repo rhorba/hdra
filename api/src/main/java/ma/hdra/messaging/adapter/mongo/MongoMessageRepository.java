@@ -90,6 +90,19 @@ class MongoMessageRepository implements MessageRepository {
     }
 
     @Override
+    public List<Message> findAfter(String conversationId, long afterSeq, int limit) {
+        // The same {conversationId: 1, seq: -1} index, walked forward.
+        var found = new ArrayList<Message>(limit);
+        mongo.getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId))
+                        .append("seq", new Document("$gt", afterSeq)))
+                .sort(Sorts.ascending("seq"))
+                .limit(limit)
+                .forEach(d -> found.add(toMessage(conversationId, d)));
+        return found;
+    }
+
+    @Override
     public List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit) {
         // Served by the unique {conversationId: 1, seq: -1} index (M003): an index range scan, no in-memory sort.
         // M002 does not require bodyEnc or keyVersion: a document missing them reads as an empty body under key
@@ -100,17 +113,21 @@ class MongoMessageRepository implements MessageRepository {
                         .append("seq", new Document("$gt", afterSeq).append("$lt", beforeSeq)))
                 .sort(Sorts.descending("seq"))
                 .limit(limit)
-                .forEach(d -> page.add(new Message(
-                        conversationId,
-                        d.get("seq", Number.class).longValue(),
-                        d.getString("senderId"),
-                        d.getString("senderDeviceId"),
-                        d.getString("clientMsgId"),
-                        MessageType.valueOf(d.getString("type")),
-                        bodyEnc(d),
-                        keyVersion(d),
-                        d.getDate("createdAt").toInstant())));
+                .forEach(d -> page.add(toMessage(conversationId, d)));
         return page;
+    }
+
+    private static Message toMessage(String conversationId, Document d) {
+        return new Message(
+                conversationId,
+                d.get("seq", Number.class).longValue(),
+                d.getString("senderId"),
+                d.getString("senderDeviceId"),
+                d.getString("clientMsgId"),
+                MessageType.valueOf(d.getString("type")),
+                bodyEnc(d),
+                keyVersion(d),
+                d.getDate("createdAt").toInstant());
     }
 
     /** Int32 as written by insert, but read as any number so a hand-written Int64 cannot fail the page. */

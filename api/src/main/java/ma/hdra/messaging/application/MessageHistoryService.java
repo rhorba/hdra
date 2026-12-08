@@ -69,7 +69,7 @@ public class MessageHistoryService {
             return new Page(List.of(), null);
         }
         var entries = messages.findPage(conversationId, afterSeq, before, limit).stream()
-                .map(this::read)
+                .map(m -> read(cipher, m))
                 .toList();
         // A full page may have older messages behind it, unless it already reaches the oldest visible seq.
         Long next = null;
@@ -80,7 +80,8 @@ public class MessageHistoryService {
         return new Page(entries, next);
     }
 
-    private Entry read(Message m) {
+    /** Story 3.1 shares this with sync: one unreadable body never hides the rest. */
+    static Entry read(BodyCipher cipher, Message m) {
         String body = null;
         try {
             body = cipher.open(m.conversationId(), m.bodyEnc(), m.keyVersion());

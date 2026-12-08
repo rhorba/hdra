@@ -3,6 +3,7 @@ package ma.hdra.messaging.adapter.mongo;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.ReturnDocument;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -145,5 +146,36 @@ class MongoConversationRepository implements ConversationRepository {
                 .with(Sort.by(Sort.Direction.DESC, "updatedAt"))
                 .limit(limit);
         return mongo.find(query, Conversation.class);
+    }
+
+    @Override
+    public List<SyncView> findSyncViews(String userId, int limit) {
+        // Same index as findForMember; the projection leaves titles and roles behind.
+        var views = new ArrayList<SyncView>();
+        mongo.getCollection(COLLECTION)
+                .find(new Document("members.userId", userId))
+                .projection(new Document("lastSeq", 1)
+                        .append("members.userId", 1)
+                        .append("members.joinedSeq", 1)
+                        .append("members.lastDeliveredSeq", 1)
+                        .append("members.lastReadSeq", 1))
+                .sort(new Document("updatedAt", -1))
+                .limit(limit)
+                .forEach(d -> views.add(new SyncView(
+                        d.getObjectId("_id").toHexString(),
+                        longOr(d, "lastSeq", 0L),
+                        d.getList("members", Document.class).stream()
+                                .map(m -> new MemberCursors(
+                                        m.getString("userId"),
+                                        longOr(m, "joinedSeq", 0L), // absent only before M005: means 0
+                                        longOr(m, "lastDeliveredSeq", null),
+                                        longOr(m, "lastReadSeq", null)))
+                                .toList())));
+        return views;
+    }
+
+    private static Long longOr(Document d, String field, Long absent) {
+        var n = d.get(field, Number.class);
+        return n == null ? absent : n.longValue();
     }
 }

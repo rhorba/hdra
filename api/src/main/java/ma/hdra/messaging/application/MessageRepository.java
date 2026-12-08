@@ -26,4 +26,7 @@ public interface MessageRepository {
      * (database doc §3.5): a page is whatever exists in the range, never "the next N numbers".
      */
     List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit);
+
+    /** Story 3.1: at most {@code limit} messages with {@code seq > afterSeq}, lowest seq first (sync reads forward). */
+    List<Message> findAfter(String conversationId, long afterSeq, int limit);
 }
