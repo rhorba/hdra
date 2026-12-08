@@ -14,3 +14,4 @@
 - [2026-12-07] Coverage: 96.2% (line, unit + IT, story 2.2 receipts; full run before the review fixes, receipts/fanout/LocalPush/RedisLiveDelivery 100%)
 - [2026-12-07] Coverage: 95.8% (line, unit + IT, story 2.3 presence + typing; presence/RouteTable/TypingThrottle/LocalPush 100%)
 - [2026-12-08] Coverage: 95.8% (line, unit + IT, story 2.4)
+- [2026-12-08] Coverage: 96.1% (story 3.1, line, unit + IT; SyncService 55/56, SyncController 6/6)

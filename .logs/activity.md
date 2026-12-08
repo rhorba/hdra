@@ -334,3 +334,8 @@
 - Mutations (spotless skipped): join clamp ignoring cursor, no clamp, no hasMore look-ahead, any-conversation-any-member → KILLED; quiet-conversation skip removed → KILLED by SyncServiceTest.
 - Docs: system design §sync (shape, caps, authz, 1000-conversation limit), database §3.6 read path, security entry points.
 - Status: complete
+
+### [2026-12-08 17:05] [SHIP] — Story 3.1 offline sync (POST /api/v1/sync, release gate 4)
+- Summary: feature/3.1-offline-sync @ 7842fad pushed; PR #13 opened
+- CI: PR #13 all green (api verify + SonarCloud, images build + Trivy, security Trivy, web)
+- Status: complete
