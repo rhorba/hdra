@@ -339,3 +339,23 @@
 - Summary: feature/3.1-offline-sync @ 7842fad pushed; PR #13 opened
 - CI: PR #13 all green (api verify + SonarCloud, images build + Trivy, security Trivy, web)
 - Status: complete
+
+### [2026-12-08 19:10] [PLAN] — Story 3.2 React client core (option A), awaiting confirmation
+- B1 foundation: deps, env + .env.example, Vite proxy, frame types, Dexie schema, auth module
+- B2 core: ChatSocket, OutboxQueue, MessageStore + sync + GapRepairTest, HdraClient wiring
+- B3: React provider + sign-in gate + status; docs; verify (lint, tests, coverage ≥80, build, review); ship
+
+### [2026-12-08 19:55] [EXECUTE] — Story 3.2 Batch 1 done
+- deps dexie, oidc-client-ts, fake-indexeddb; web/.env.example; Vite proxy /api + /ws (HDRA_API_TARGET)
+- core/config.ts, protocol.ts (frames + sync shapes), db.ts (per-user Dexie DB, deviceId), auth.ts (PKCE, InMemoryWebStorage, renew ≥30 s before expiry, code stripped from URL)
+- 21 Vitest tests green; tsc + lint clean
+
+### [2026-12-08 20:40] [EXECUTE] — Story 3.2 Batch 2 done
+- ChatSocket, OutboxQueue, httpSync, MessageStore (gap repair), HdraClient; GapRepairTest 7 cases (gate 5)
+- 70 Vitest tests green; coverage 97.07 stmts / 92.85 branches; tsc + oxlint clean
+- Correction: fake timers stall fake-indexeddb → outbox/client timer tests use short real delays (periodicSyncMs, retryMs injectable)
+
+### [2026-12-08 22:55] [SHIP] — Story 3.2 React client core (release gate 5)
+- Summary: feature/3.2-web-client @ b601575 pushed; PR #14 opened
+- CI: PR #14 all green (api verify + SonarCloud, images build + Trivy, security Trivy, web lint + test + build)
+- Status: complete
