@@ -112,6 +112,40 @@ class SyncServiceTest {
     }
 
     @Test
+    void readStateAloneComesForTheHundredMostRecentlyActiveQuietConversations() {
+        var cursors = new HashMap<String, Long>();
+        var behind = conversation(3, cursors(ME, 0, null, null), cursors("youssef", 0, null, null));
+        cursors.put(behind, 1L);
+        var quiet = new ArrayList<String>();
+        for (int i = 0; i < SyncService.MAX_READ_STATE_ONLY + 5; i++) {
+            var id = conversation(2, cursors(ME, 0, null, null), cursors("youssef", 0, 2L, 2L));
+            quiet.add(id);
+            cursors.put(id, 2L);
+        }
+
+        var result = sync.sync(ME, cursors);
+
+        var listed = result.conversations().stream()
+                .map(ConversationSync::conversationId)
+                .toList();
+        assertThat(listed).hasSize(SyncService.MAX_READ_STATE_ONLY + 1).contains(behind);
+        assertThat(listed).containsAll(quiet.subList(0, SyncService.MAX_READ_STATE_ONLY));
+        assertThat(listed).doesNotContainAnyElementsOf(quiet.subList(SyncService.MAX_READ_STATE_ONLY, quiet.size()));
+        assertThat(result.hasMore()).as("asking again would not bring the rest").isFalse();
+    }
+
+    @Test
+    void exactlyTwoHundredNewMessagesIsNotMore() {
+        conversation(200, cursors(ME, 0, null, null), cursors("youssef", 0, null, null));
+
+        var result = sync.sync(ME, Map.of());
+
+        assertThat(only(result.conversations()).messages()).hasSize(200);
+        assertThat(only(result.conversations()).hasMore()).isFalse();
+        assertThat(result.hasMore()).isFalse();
+    }
+
+    @Test
     void theResponseBudgetCutsAcrossConversationsAndTheRestComesNextCall() {
         var ids = new ArrayList<String>();
         for (int i = 0; i < 5; i++) {

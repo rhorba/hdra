@@ -30,6 +30,12 @@ public class SyncService {
     /** Conversations considered per call (most recently updated first) and cursors accepted. */
     public static final int MAX_CONVERSATIONS = 1_000;
 
+    /**
+     * Conversations returned only for their read state (asked about, nothing new), most recently updated first. Bounds
+     * the response for a member of many large groups (3.1 review); older quiet ones refresh when they see activity.
+     */
+    public static final int MAX_READ_STATE_ONLY = 100;
+
     /** {@code hasMore}: this conversation has messages after the last one returned. */
     public record ConversationSync(
             String conversationId, long lastSeq, List<Entry> messages, boolean hasMore, ReadState readState) {}
@@ -58,6 +64,7 @@ public class SyncService {
         var result = new ArrayList<ConversationSync>();
         boolean hasMore = false;
         int budget = MAX_PER_RESPONSE;
+        int readStateOnly = 0;
         for (var view : conversations.findSyncViews(me, MAX_CONVERSATIONS)) {
             var mine = view.members().stream()
                     .filter(m -> m.userId().equals(me))
@@ -71,6 +78,9 @@ public class SyncService {
             boolean behind = view.lastSeq() > after;
             if (!behind && cursor == null) {
                 continue; // nothing new, and the client did not ask about it
+            }
+            if (!behind && readStateOnly++ >= MAX_READ_STATE_ONLY) {
+                continue; // no hasMore: asking again would return the same quiet conversations first
             }
             List<Entry> sent = List.of();
             boolean more = false;

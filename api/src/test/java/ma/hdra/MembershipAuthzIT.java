@@ -93,6 +93,9 @@ class MembershipAuthzIT {
     MongoTemplate mongo;
 
     @Autowired
+    ma.hdra.messaging.MessageSender sender;
+
+    @Autowired
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping routes;
 
@@ -150,6 +153,13 @@ class MembershipAuthzIT {
     @Test
     void syncIgnoresACursorTheCallerHasNoRightToAlike() throws Exception {
         givenAGroupWithAMessage();
+        // The stranger has a conversation of their own with a message, so their answer is not trivially empty.
+        var own = conversations
+                .startDirect(stranger, admin + "-friend")
+                .conversation()
+                .id();
+        assertThat(sender.send(stranger, "phone", own, "own-1", "mine"))
+                .isInstanceOf(ma.hdra.messaging.MessageSender.Result.Ack.class);
         var before = conversation();
 
         // Sync answers 200 for the caller's own conversations; a foreign cursor must change nothing in that answer.
@@ -158,9 +168,13 @@ class MembershipAuthzIT {
             var withCursor = sync(attempt.userId(), "{\"cursors\":{\"" + attempt.conversationId() + "\":0}}");
             var without = sync(attempt.userId(), "{\"cursors\":{}}");
             assertThat(withCursor).as("%s", caller).isEqualTo(without).doesNotContain(conversationId);
-            assertThat(json.readTree(withCursor).get("conversations"))
-                    .as("%s", caller)
-                    .isEmpty();
+            var listed = new java.util.ArrayList<String>();
+            json.readTree(withCursor)
+                    .get("conversations")
+                    .forEach(c -> listed.add(c.get("conversationId").asString()));
+            assertThat(listed)
+                    .as("%s sees only their own", caller)
+                    .isEqualTo(attempt.userId().equals(stranger) ? List.of(own) : List.of());
         }
         assertThat(conversation()).isEqualTo(before);
     }
@@ -298,13 +312,14 @@ class MembershipAuthzIT {
     }
 
     private String sync(String userId, String body) throws Exception {
-        return mvc.perform(post("/api/v1/sync")
+        var response = mvc.perform(post("/api/v1/sync")
                         .with(jwt().jwt(j -> j.subject(userId)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andReturn()
-                .getResponse()
-                .getContentAsString();
+                .getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        return response.getContentAsString();
     }
 
     private String withoutInstance(String body) {

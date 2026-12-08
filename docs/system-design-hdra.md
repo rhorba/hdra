@@ -77,9 +77,11 @@ Story 3.1 fixes the details:
 - **Request:** `{"cursors": {conversationId: seq}}`, at most 1,000 entries, each seq ≥ 0. An empty or missing map means "anything new".
 - **Which conversations:** every one of the caller's conversations with messages after the cursor, plus every one the client sent a cursor for (so its read state refreshes). A conversation without a cursor counts from the caller's join point; a cursor below the join point is raised to it.
 - **Per conversation:** `conversationId`, `lastSeq`, `messages` (oldest first, ≤200), `hasMore`, and `readState {myLastReadSeq, members:[{userId, lastDeliveredSeq, lastReadSeq}]}` for the other members. The read state is what repairs ticks and unread counts after time offline.
-- **Budget:** at most 1,000 messages per response, most recently updated conversations first. A top-level `hasMore` means "call again with the new cursors".
+- **Budget:** at most 1,000 messages per response, most recently updated conversations first. A top-level `hasMore` means "call again with the new cursors". Conversations returned only for their read state (asked about, nothing new) are capped at the 100 most recently updated, which bounds the response for a member of many large groups; older quiet ones refresh their ticks once they see activity. This cap does not set `hasMore`, since asking again would return the same ones.
 - **Authorization:** membership comes from the caller's own conversations, never from the request. A cursor for an unknown, malformed or foreign conversation is ignored, so the answer is identical to one without it.
-- **Limit:** only the caller's 1,000 most recently updated conversations are considered per call.
+- **Cursor rule:** the client's cursor is the highest seq it has actually received, never the `lastSeq` in a response. `lastSeq` is informational: it can count a seq that is reserved but not yet stored, or one lost to a legal gap, so advancing to it could skip an in-flight message.
+- **Limit:** only the caller's 1,000 most recently updated conversations are considered per call; a device that needs older ones finds them through `GET /conversations`.
+- **Cost:** one indexed `findAfter` per conversation that is behind, run in sequence, so a reconnect after a busy day can make up to 1,000 small queries. Accepted for now; if metrics show it, batch with `$in` or cap the conversations read per call. Request bodies are bounded by `@Size` only after parsing; a server-wide request-size limit belongs to the hardening story (6.x).
 This is called on every (re)connect and whenever the client detects a seq gap. **The live socket is an optimisation; sync is the source of truth.**
 
 ### Real-time protocol (WebSocket, JSON frames, `/ws`)
