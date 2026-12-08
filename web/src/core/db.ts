@@ -1,0 +1,75 @@
+import Dexie, { type Table } from 'dexie'
+import type { MemberCursor } from './protocol'
+
+/** One message as the client keeps it, whether it came live, from an ack or from sync. */
+export interface StoredMessage {
+  conversationId: string
+  seq: number
+  senderId: string
+  clientMsgId: string | null
+  body: string | null
+  unreadable: boolean
+  /** epoch ms */
+  ts: number
+}
+
+/** A send waiting for its ack (ADR-5): retried with the same clientMsgId until acked or refused. */
+export interface OutboxEntry {
+  clientMsgId: string
+  conversationId: string
+  body: string
+  createdAt: number
+  state: 'pending' | 'failed'
+  error?: string
+}
+
+/**
+ * The sync cursor: the highest seq held with nothing missing below it, or below which sync has confirmed the gaps
+ * are legal (system design §sync, cursor rule).
+ */
+export interface CursorRow {
+  conversationId: string
+  seq: number
+}
+
+export interface ReadStateRow {
+  conversationId: string
+  myLastReadSeq: number | null
+  members: MemberCursor[]
+}
+
+export interface MetaRow {
+  key: string
+  value: string
+}
+
+/** One database per signed-in user, so a second account on the same browser never sees the first one's messages. */
+export class HdraDb extends Dexie {
+  messages!: Table<StoredMessage, [string, number]>
+  outbox!: Table<OutboxEntry, string>
+  cursors!: Table<CursorRow, string>
+  readState!: Table<ReadStateRow, string>
+  meta!: Table<MetaRow, string>
+
+  constructor(userId: string) {
+    super(`hdra-${userId}`)
+    this.version(1).stores({
+      messages: '[conversationId+seq], conversationId',
+      outbox: 'clientMsgId, createdAt',
+      cursors: 'conversationId',
+      readState: 'conversationId',
+      meta: 'key',
+    })
+  }
+}
+
+/** This browser's device id for the user (auth frame, `[A-Za-z0-9_-]{1,64}`), created once. */
+export async function deviceId(db: HdraDb, newId: () => string = () => crypto.randomUUID()) {
+  return db.transaction('rw', db.meta, async () => {
+    const row = await db.meta.get('deviceId')
+    if (row) return row.value
+    const id = newId()
+    await db.meta.put({ key: 'deviceId', value: id })
+    return id
+  })
+}
