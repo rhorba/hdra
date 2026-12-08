@@ -21,3 +21,6 @@
 
 ### [2026-12-07] [CORRECTION] — Story 2.2: receipts IT lives in CrossNodeDeliveryIT
 - Plan said a new ReceiptsIT on two nodes; the two receipt tests went into CrossNodeDeliveryIT instead, reusing its two nodes and containers (saves a third two-node startup, ~1 min of a ~12 min suite). Same coverage.
+
+### [2026-12-08] Story 3.1 — mutation runner launched WSL bash
+- Python subprocess `bash` resolved to WSL, so the first mutation run executed nothing ("OTHER FAILURE" ×5). Re-run through Git Bash (`C:\Program Files\Git\usr\bin\bash.exe`): real results. Always check a mutation runner kills one known mutant before trusting a "survived".

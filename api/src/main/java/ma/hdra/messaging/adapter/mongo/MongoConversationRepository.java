@@ -176,6 +176,7 @@ class MongoConversationRepository implements ConversationRepository {
 
     private static Long longOr(Document d, String field, Long absent) {
         var n = d.get(field, Number.class);
-        return n == null ? absent : n.longValue();
+        // Long.valueOf, not longValue(): a mixed ternary would unbox a null "absent".
+        return n == null ? absent : Long.valueOf(n.longValue());
     }
 }

@@ -72,6 +72,14 @@ If the client resends with the same `clientMsgId`, the unique index rejects the 
 ### Sync and offline delivery
 Each device keeps a cursor per conversation (`lastSeq` seen).
 `POST /api/v1/sync {cursors}` returns, for every conversation of the user with `lastSeq > cursor`, up to 200 messages after the cursor, plus a `hasMore` flag.
+
+Story 3.1 fixes the details:
+- **Request:** `{"cursors": {conversationId: seq}}`, at most 1,000 entries, each seq ≥ 0. An empty or missing map means "anything new".
+- **Which conversations:** every one of the caller's conversations with messages after the cursor, plus every one the client sent a cursor for (so its read state refreshes). A conversation without a cursor counts from the caller's join point; a cursor below the join point is raised to it.
+- **Per conversation:** `conversationId`, `lastSeq`, `messages` (oldest first, ≤200), `hasMore`, and `readState {myLastReadSeq, members:[{userId, lastDeliveredSeq, lastReadSeq}]}` for the other members. The read state is what repairs ticks and unread counts after time offline.
+- **Budget:** at most 1,000 messages per response, most recently updated conversations first. A top-level `hasMore` means "call again with the new cursors".
+- **Authorization:** membership comes from the caller's own conversations, never from the request. A cursor for an unknown, malformed or foreign conversation is ignored, so the answer is identical to one without it.
+- **Limit:** only the caller's 1,000 most recently updated conversations are considered per call.
 This is called on every (re)connect and whenever the client detects a seq gap. **The live socket is an optimisation; sync is the source of truth.**
 
 ### Real-time protocol (WebSocket, JSON frames, `/ws`)

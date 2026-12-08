@@ -326,3 +326,11 @@
 - SyncServiceTest 9/9 (one test-side fix: a conversation without a cursor counts from the join). ModularityTest green.
 - Note: controller behaviour (400/401/shape) is tested in OfflineSyncIT (B2), not a web-slice test. MembershipAuthzIT completeness red until B2 adds the sync case (expected).
 - Status: complete
+
+### [2026-12-08] [EXECUTE] — Story 3.1 Batch 2: OfflineSyncIT, gate 6 sync case, docs
+- OfflineSyncIT 7/7: gate 4 (5 seen, 30 missed offline → exactly seqs 6..35 with bodies in order, re-sync returns none), 230 → 200 + hasMore then 30, join cutoff with and without cursor, read state (ticks for the sender, myLastReadSeq for the reader's other device), unreadable body, empty answer and `{}` body, 401 and 400 (negative, null, long key, non-number, 1001 cursors).
+- Bug found by the IT: MongoConversationRepository.longOr unboxed a null default in a mixed ternary (NPE whenever a cursor was unset); fixed with Long.valueOf. Fake-repo unit tests could not see it.
+- MembershipAuthzIT: POST /api/v1/sync is MEMBER_ONLY; for all 4 callers a foreign cursor leaves the answer identical to no cursor and leaks nothing. 8/8 green.
+- Mutations (spotless skipped): join clamp ignoring cursor, no clamp, no hasMore look-ahead, any-conversation-any-member → KILLED; quiet-conversation skip removed → KILLED by SyncServiceTest.
+- Docs: system design §sync (shape, caps, authz, 1000-conversation limit), database §3.6 read path, security entry points.
+- Status: complete

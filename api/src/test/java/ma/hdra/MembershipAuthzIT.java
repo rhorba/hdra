@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import java.time.Duration;
@@ -56,6 +57,7 @@ class MembershipAuthzIT {
             "GET /api/v1/conversations/{id}/messages",
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
+            "POST /api/v1/sync",
             "frame send",
             "frame receipt",
             "frame typing");
@@ -143,6 +145,24 @@ class MembershipAuthzIT {
         refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"add\":[\"" + a.userId() + "\"],\"remove\":[\"" + admin + "\"]}"));
+    }
+
+    @Test
+    void syncIgnoresACursorTheCallerHasNoRightToAlike() throws Exception {
+        givenAGroupWithAMessage();
+        var before = conversation();
+
+        // Sync answers 200 for the caller's own conversations; a foreign cursor must change nothing in that answer.
+        for (var caller : Caller.values()) {
+            var attempt = attempts.get(caller);
+            var withCursor = sync(attempt.userId(), "{\"cursors\":{\"" + attempt.conversationId() + "\":0}}");
+            var without = sync(attempt.userId(), "{\"cursors\":{}}");
+            assertThat(withCursor).as("%s", caller).isEqualTo(without).doesNotContain(conversationId);
+            assertThat(json.readTree(withCursor).get("conversations"))
+                    .as("%s", caller)
+                    .isEmpty();
+        }
+        assertThat(conversation()).isEqualTo(before);
     }
 
     // ---- WebSocket ----
@@ -275,6 +295,16 @@ class MembershipAuthzIT {
                 .as("every caller gets the same body: %s", answers)
                 .containsOnly(answers.get(Caller.OUTSIDER));
         assertThat(conversation()).isEqualTo(before);
+    }
+
+    private String sync(String userId, String body) throws Exception {
+        return mvc.perform(post("/api/v1/sync")
+                        .with(jwt().jwt(j -> j.subject(userId)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
     }
 
     private String withoutInstance(String body) {
