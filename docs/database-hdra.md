@@ -31,7 +31,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 4. **Bodies are stored encrypted** (`bodyEnc`, `keyVersion`); plaintext is never written, including in logs.
    Interim (story 1.4): AES-256-GCM under `HDRA_MASTER_KEY` directly, `keyVersion: 1`, conversation id as AAD, layout IV(12) ‖ ciphertext ‖ tag. Story 4.2 introduces per-conversation data keys as `keyVersion ≥ 2`; version-1 bodies stay readable.
 5. Gaps in seq are legal. Code must never assume `seq` is contiguous.
-6. **History and sync return only `seq > joinedSeq`** of the caller's member entry, so a member never reads what was sent before they joined (story 1.5).
+6. **History and sync return only `seq > joinedSeq`** of the caller's member entry, so a member never reads what was sent before they joined (story 1.5). Sync (3.1) reads the caller's conversations through `members.userId_updatedAt`, projecting only `lastSeq` and each member's `joinedSeq` and cursors, then reads messages forward on `{conversationId, seq}`.
 
 ## 4. Integrity tests (Testcontainers)
 Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases · a member added at `lastSeq` N has `joinedSeq` N · the backfill gives pre-1.5 members `joinedSeq` 0.

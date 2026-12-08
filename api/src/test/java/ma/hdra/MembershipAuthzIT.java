@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import java.time.Duration;
@@ -56,6 +57,7 @@ class MembershipAuthzIT {
             "GET /api/v1/conversations/{id}/messages",
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
+            "POST /api/v1/sync",
             "frame send",
             "frame receipt",
             "frame typing");
@@ -89,6 +91,9 @@ class MembershipAuthzIT {
 
     @Autowired
     MongoTemplate mongo;
+
+    @Autowired
+    ma.hdra.messaging.MessageSender sender;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -143,6 +148,35 @@ class MembershipAuthzIT {
         refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"add\":[\"" + a.userId() + "\"],\"remove\":[\"" + admin + "\"]}"));
+    }
+
+    @Test
+    void syncIgnoresACursorTheCallerHasNoRightToAlike() throws Exception {
+        givenAGroupWithAMessage();
+        // The stranger has a conversation of their own with a message, so their answer is not trivially empty.
+        var own = conversations
+                .startDirect(stranger, admin + "-friend")
+                .conversation()
+                .id();
+        assertThat(sender.send(stranger, "phone", own, "own-1", "mine"))
+                .isInstanceOf(ma.hdra.messaging.MessageSender.Result.Ack.class);
+        var before = conversation();
+
+        // Sync answers 200 for the caller's own conversations; a foreign cursor must change nothing in that answer.
+        for (var caller : Caller.values()) {
+            var attempt = attempts.get(caller);
+            var withCursor = sync(attempt.userId(), "{\"cursors\":{\"" + attempt.conversationId() + "\":0}}");
+            var without = sync(attempt.userId(), "{\"cursors\":{}}");
+            assertThat(withCursor).as("%s", caller).isEqualTo(without).doesNotContain(conversationId);
+            var listed = new java.util.ArrayList<String>();
+            json.readTree(withCursor)
+                    .get("conversations")
+                    .forEach(c -> listed.add(c.get("conversationId").asString()));
+            assertThat(listed)
+                    .as("%s sees only their own", caller)
+                    .isEqualTo(attempt.userId().equals(stranger) ? List.of(own) : List.of());
+        }
+        assertThat(conversation()).isEqualTo(before);
     }
 
     // ---- WebSocket ----
@@ -275,6 +309,17 @@ class MembershipAuthzIT {
                 .as("every caller gets the same body: %s", answers)
                 .containsOnly(answers.get(Caller.OUTSIDER));
         assertThat(conversation()).isEqualTo(before);
+    }
+
+    private String sync(String userId, String body) throws Exception {
+        var response = mvc.perform(post("/api/v1/sync")
+                        .with(jwt().jwt(j -> j.subject(userId)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andReturn()
+                .getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        return response.getContentAsString();
     }
 
     private String withoutInstance(String body) {

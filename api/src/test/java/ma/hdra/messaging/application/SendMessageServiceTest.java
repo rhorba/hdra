@@ -118,5 +118,10 @@ class SendMessageServiceTest {
         public List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit) {
             return List.of();
         }
+
+        @Override
+        public List<Message> findAfter(String conversationId, long afterSeq, int limit) {
+            return List.of();
+        }
     }
 }

@@ -10,7 +10,7 @@ a member spamming, an insider with only a DB dump.
 | Threat | Control |
 |---|---|
 | Spoofing a sender | `senderId` is taken from the authenticated socket session, never from the frame |
-| Reading a group you are not in | Membership is checked inside the seq `findAndModify` (send), on every history/sync query, and on presign; tests per entry point |
+| Reading a group you are not in | Membership is checked inside the seq `findAndModify` (send), on every history/sync query (sync takes conversations from the caller's own membership and ignores foreign cursors), and on presign; tests per entry point (`MembershipAuthzIT`) |
 | Tampering with order | Seq assigned by the server only |
 | Info disclosure via DB dump | Envelope encryption of bodies; master key not stored in Mongo |
 | Info disclosure via logs | Frames logged by type and size only; tokens never in URLs |
