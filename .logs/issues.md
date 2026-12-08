@@ -112,3 +112,12 @@
 - Security: membership from the caller's own conversation list only; foreign/malformed/unknown cursors ignored (MembershipAuthzIT); body validated (≥0, ≤1000 keys, key ≤64)
 - Incident: Docker Desktop engine returned Internal Server Error twice (two runs lost, no tests executed); fixed by killing all Docker processes incl. stale com.docker.backend and restarting
 - Status: pass
+
+### [2026-12-08 22:30] [VERIFY] — Story 3.2 React client core (auth, ChatSocket, OutboxQueue, MessageStore, gap repair)
+- Tests: 85 Vitest passed / 0 failed (11 files); GapRepairTest 9 cases (release gate 5); tsc, oxlint, vite build clean. API unchanged (no Java diff)
+- Mutants: 17/17 killed (single-flight sync, cursor jump, legal-gap grace, join floor, read-state max merge, dead gaps, follow-up, paging, 4409, connect-error backoff, ping before auth, clientMsgId reuse, renewal and init single-flight, READ raises DELIVERED)
+- Review: PASS, 4 medium + 5 low. Fixed: M1 fresh hole skipped for good → 30 s grace on device clock; M2 sync read state overwrote live receipts → max merge; M3 StrictMode double init exchanged the code twice → single-flight init; M4 connect errors hung in connecting → backoff; L5 silence check from open; L7 dead gaps dropped; L9 ended session → sign-in screen. Accepted (risks.md): L6 >1000 cursors by key order, L8 retry can reorder concurrent sends
+- Self-found: refresh-token rotation vs automatic renew → on-demand single-flight renewal
+- Smoke (compose + API + Vite, Chrome): PKCE S256 redirect, seed user sign-in, code stripped from URL, one token exchange under StrictMode, socket Online through the proxy, POST /api/v1/sync 200; no Hdra tokens in localStorage
+- Security: tokens in memory only, never in URLs; access token in auth frame / Authorization header; public client + PKCE
+- Status: pass

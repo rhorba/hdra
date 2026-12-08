@@ -77,3 +77,6 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Chosen: 🟡 B (owner) — per changed conversation: messages after cursor (≤200, hasMore), lastSeq, plus read state: my lastReadSeq and the other members' delivered/read cursors (ticks and multi-device unread repair on reconnect).
 - Standing decisions (owner did not object): cursors for non-member/unknown/malformed ids ignored (reply identical to omitting them, gate 6); a conversation with no cursor starts at joinedSeq; caps 200/conversation and 1000/response with top-level hasMore.
 - Rejected: 🟢 A messages only (ticks stale after reconnect); 🔴 C server-side DELIVERED + change tokens (hidden writes on a read path, YAGNI).
+
+### [2026-12-08 19:00] [BRAINSTORM] — Story 3.2 client core: options presented (A oidc-client-ts + framework-free core, B A + one socket per browser via Web Locks, C keycloak-js + SharedWorker socket); awaiting pick
+- [2026-12-08] User picked A: oidc-client-ts (PKCE, InMemoryWebStorage) + framework-free core (ChatSocket, OutboxQueue, MessageStore, SyncClient) on Dexie; Vite dev proxy for /api and /ws; 4401 → reconnect with fresh token, 4409 → stop and show "open in another tab"
