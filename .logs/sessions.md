@@ -87,3 +87,7 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Review round 1 FAIL (typing flood) fixed; round 2 PASS. This log commit is local only (cherry-pick onto the next branch).
 - Next: owner merges PR #11 → story 2.4 MembershipAuthzIT (send-vs-add race IT carried over), closing Sprint 2.
 - Carry-over: per-user frame limits for receipts/typing (4.3); NodePayload cross-version test; prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); full suite ~12 min locally → background.
+
+### [2026-12-08] SESSION_END — Story 2.4 shipped, Sprint 2 complete
+- Done: MembershipAuthzIT (release gate 6, completeness check), MemberJoinRaceIT (closes joinedSeq race risk), docs; PR #12, CI green, coverage 95.8%.
+- Next: owner merges PR #12 → Sprint 3 (3.1 offline sync first; it must add its MembershipAuthzIT case).

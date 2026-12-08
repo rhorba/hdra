@@ -302,3 +302,14 @@
 - Mutations: two-write add (member first, joinedSeq stamped 30 ms later) KILLED (pre-join msg pushed live). Stale-read stamp SURVIVED: equivalent from outside (join point stays inside the concurrent window, all views agree); recorded in risks.md.
 - Docs: test-strategy gate 6 (identical refusal, completeness check, race IT), security §authz pointer, risks.md race item closed.
 - Status: complete
+
+### [2026-12-08] [SHIP] — Story 2.4 MembershipAuthzIT + join race IT (Sprint 2 end)
+- Summary: feature/2.4-membership-authz pushed (e9932c2), PR #12.
+- CI: GREEN — api verify + SonarCloud, images build + Trivy, security Trivy, web lint/test/build.
+- Video: n/a (no frontend yet; backend-only sprint).
+- Status: complete
+
+### [2026-12-08] [RETRO] — Sprint 2 (2.1 fan-out, 2.2 receipts, 2.3 presence/typing, 2.4 authz gate)
+- Went well: four stories shipped green, coverage 95.8–96.2%; hand mutations on every security-relevant check; independent review caught real issues each story (2.3 typing flood, 2.4 Kafka assignment flake + hang).
+- To improve: mutation script read a spotless failure as "survived" → always pass -Dspotless.check.skip=true for mutants; first Kafka push in a fresh context needs partition assignment (now support/FanoutReady — reuse it in new ITs); a self-consistent assertion (race IT vs stored joinedSeq) needs an outside bound.
+- Carry-over: per-user frame limits for receipt/typing (4.3); NodePayload cross-version test; prod Redis ≥ 7.4 (6.1); client re-sync after first pong (3.2); gate 6 cases for sync (3.1), presign (4.1), summary.
