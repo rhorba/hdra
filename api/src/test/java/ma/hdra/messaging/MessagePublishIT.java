@@ -52,23 +52,7 @@ class MessagePublishIT {
 
     @BeforeEach
     void subscribe() {
-        var overrides = new Properties();
-        overrides.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
-        consumer = consumers.createConsumer("publish-it-" + UUID.randomUUID(), "publish-it", null, overrides);
-        consumer.subscribe(List.of(MessageStored.TOPIC));
-    }
-
-    @AfterEach
-    void close() {
-        consumer.close();
-    }
-
-    @Autowired
-    MongoTemplate mongo;
-
-    /** Story 3.0: only users who have signed in can be put in a conversation. */
-    @BeforeEach
-    void knownUsers() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
         KnownUsers.register(
                 mongo,
                 "pub-a",
@@ -83,7 +67,19 @@ class MessagePublishIT {
                 "pub-late",
                 "pub-h",
                 "pub-i");
+        var overrides = new Properties();
+        overrides.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        consumer = consumers.createConsumer("publish-it-" + UUID.randomUUID(), "publish-it", null, overrides);
+        consumer.subscribe(List.of(MessageStored.TOPIC));
     }
+
+    @AfterEach
+    void close() {
+        consumer.close();
+    }
+
+    @Autowired
+    MongoTemplate mongo;
 
     @Test
     void aSendPublishesOneEventKeyedByConversationWithoutThePlaintext() {

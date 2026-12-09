@@ -61,17 +61,13 @@ class HistoryApiIT {
 
     @BeforeEach
     void familyGroup() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
+        KnownUsers.register(mongo, "amina", "youssef", "salma", "karim");
         mongo.getCollection("messages").deleteMany(new Document());
         mongo.getCollection("conversations").deleteMany(new Document());
         family = conversations
                 .createGroup("amina", "Family", List.of("youssef", "salma"))
                 .id();
-    }
-
-    /** Story 3.0: only users who have signed in can be put in a conversation. */
-    @BeforeEach
-    void knownUsers() {
-        KnownUsers.register(mongo, "amina", "youssef", "salma", "karim");
     }
 
     // --- pages ----------------------------------------------------------------------------------------------------

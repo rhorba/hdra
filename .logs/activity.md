@@ -379,3 +379,5 @@
 - support/KnownUsers helper; 15 IT files register their ids; new negative cases (ConversationsApiIT ×3, ConversationMembersApiIT ×3); MembershipAuthzIT PUBLIC += GET /api/v1/users.
 - Docs: system design (users collection, REST, rules), database (validator, index), security (scraping/open registration, impersonation accepted, PII), architecture (module).
 - Independent review: PASS, 0 critical/high; doc fixes applied for findings 1–3; 4 (email kept, approved scope) and 5 (sync write) accepted → risks.md.
+
+### [2026-12-09 15:40] [CI] — PR #15 red: SonarCloud quality gate (new reliability rating C: 4× java:S8745, two @BeforeEach in one class). Tests green in CI. Fix: registration folded into each class's single @BeforeEach.

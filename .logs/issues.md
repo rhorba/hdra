@@ -127,3 +127,8 @@
 - Mutation: 9/9 killed (peer/group/add checks, add-check-after-authz, caller exclusion, quoted regex, min query, refresh, failed-write-not-cached)
 - Security: independent review PASS (no critical/high); regex text-only + index-bounded (explain test), email never returned, ids validated before echo
 - Status: pass
+
+### [2026-12-09 15:45] [VERIFY] — Story 3.0 CI fix: SonarCloud S8745 (two @BeforeEach per class)
+- Tests: GatewayRedisDownIT, ConversationsApiIT, HistoryApiIT, MessagePublishIT 47 passed / 0 failed; test-only change, main code unchanged since the full verify (109 + 197 pass)
+- Security: pass (no production code changed)
+- Status: pass

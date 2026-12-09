@@ -37,6 +37,8 @@ class GatewayRedisDownIT {
 
     @BeforeEach
     void redisIsDown() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
+        KnownUsers.register(mongo, "rd-amina", "rd-youssef");
         var down = new RedisConnectionFailureException("redis down");
         doThrow(down).when(routes).assign(any(), any());
         doThrow(down).when(routes).release(any(), any());
@@ -44,12 +46,6 @@ class GatewayRedisDownIT {
 
     @Autowired
     MongoTemplate mongo;
-
-    /** Story 3.0: only users who have signed in can be put in a conversation. */
-    @BeforeEach
-    void knownUsers() {
-        KnownUsers.register(mongo, "rd-amina", "rd-youssef");
-    }
 
     @Test
     void authPingAndSendStillWorkAndCloseIsClean() throws Exception {

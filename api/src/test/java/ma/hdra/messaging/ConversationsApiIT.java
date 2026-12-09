@@ -54,14 +54,10 @@ class ConversationsApiIT {
 
     @BeforeEach
     void emptyConversations() {
-        mongo.getCollection("conversations").deleteMany(new Document());
-    }
-
-    /** Story 3.0: only users who have signed in can be put in a conversation. */
-    @BeforeEach
-    void knownUsers() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
         KnownUsers.register(mongo, "amina", "youssef", "salma", "peer-0", "peer-1", "peer-2");
         KnownUsers.register(mongo, users(256));
+        mongo.getCollection("conversations").deleteMany(new Document());
     }
 
     // --- POST DIRECT ----------------------------------------------------------------------------------------------
