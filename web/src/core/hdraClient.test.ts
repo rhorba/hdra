@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ChatSocket } from './chatSocket'
+import { HdraDb } from './db'
+import { HdraClient } from './hdraClient'
+import { MessageStore } from './messageStore'
+import { OutboxQueue } from './outbox'
+import { FakeSocket, syncOf } from '../test/fakes'
+import type { Auth } from './auth'
+import type { SyncFetch } from './sync'
+
+const CHAT = 'aaaaaaaaaaaaaaaaaaaaaaaa'
+
+let db: HdraDb
+let n = 0
+let sync: ReturnType<typeof vi.fn<SyncFetch>>
+
+function client(periodicSyncMs = 60_000) {
+  const socket = new ChatSocket({
+    url: 'ws://x/ws',
+    tokens: { getAccessToken: async () => 'tok' },
+    deviceId: 'dev',
+    createSocket: (url) => new FakeSocket(url),
+    random: () => 0,
+  })
+  let id = 0
+  const outbox = new OutboxQueue(db, (f) => socket.send(f), { newId: () => `c${++id}` })
+  const store = new MessageStore(db, sync, 'youssef')
+  return new HdraClient({ me: 'youssef', socket, outbox, store, periodicSyncMs })
+}
+
+async function online(c: HdraClient) {
+  c.start()
+  await vi.waitFor(() => expect(FakeSocket.all.length).toBeGreaterThan(0))
+  const ws = FakeSocket.latest()
+  ws.open()
+  ws.receive({ type: 'authenticated', userId: 'youssef' })
+  return ws
+}
+
+beforeEach(() => {
+  FakeSocket.all = []
+  db = new HdraDb(`client-${++n}`)
+  sync = vi.fn<SyncFetch>().mockResolvedValue(syncOf([]))
+})
+afterEach(async () => {
+  await db.delete()
+})
+
+describe('HdraClient', () => {
+  it('on connect resends what is pending, then syncs', async () => {
+    const c = client()
+    await c.send(CHAT, 'written offline')
+    const ws = await online(c)
+
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledWith({}))
+    expect(ws.sent[1]).toMatchObject({ type: 'send', clientMsgId: 'c1', body: 'written offline' })
+    expect(c.status).toBe('online')
+    c.stop()
+  })
+
+  it('an ack moves the message from the outbox into the store at its seq', async () => {
+    const c = client()
+    const ws = await online(c)
+    await c.send(CHAT, 'salam')
+    ws.receive({ type: 'ack', clientMsgId: 'c1', seq: 1, serverTs: 1234 })
+
+    await vi.waitFor(async () => expect(await c.store.messages(CHAT)).toHaveLength(1))
+    expect((await c.store.messages(CHAT))[0]).toEqual({
+      conversationId: CHAT,
+      seq: 1,
+      senderId: 'youssef',
+      clientMsgId: 'c1',
+      body: 'salam',
+      unreadable: false,
+      ts: 1234,
+    })
+    expect(await c.outbox.pending()).toEqual([])
+    // A repeat ack for the same message adds nothing.
+    ws.receive({ type: 'ack', clientMsgId: 'c1', seq: 1, serverTs: 1234 })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(await c.store.messages(CHAT)).toHaveLength(1)
+    c.stop()
+  })
+
+  it('live messages, receipts and send errors reach the store and the outbox', async () => {
+    const c = client()
+    const ws = await online(c)
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1))
+    await c.send(CHAT, 'to a chat I left')
+
+    ws.receive({
+      type: 'msg',
+      conversationId: CHAT,
+      seq: 1,
+      senderId: 'amina',
+      clientMsgId: 'x',
+      messageType: 'TEXT',
+      body: 'hi',
+      serverTs: 5,
+    })
+    ws.receive({ type: 'receipt', conversationId: CHAT, userId: 'amina', upToSeq: 1, kind: 'READ' })
+    ws.receive({ type: 'error', clientMsgId: 'c1', code: 'NOT_MEMBER' })
+    ws.receive({ type: 'error', code: 'MALFORMED' })
+    ws.receive({ type: 'typing', conversationId: CHAT, userId: 'amina' })
+
+    await vi.waitFor(async () => expect((await c.outbox.pending())[0]?.state).toBe('failed'))
+    await vi.waitFor(async () =>
+      expect((await c.store.readState(CHAT))?.members[0]?.lastReadSeq).toBe(1),
+    )
+    expect((await c.store.messages(CHAT))[0]).toMatchObject({ seq: 1, body: 'hi' })
+    expect(sync).toHaveBeenCalledTimes(1)
+    c.stop()
+  })
+
+  it('syncs periodically while online, and not after stop', async () => {
+    const c = client(30)
+    await online(c)
+    await vi.waitFor(() => expect(sync.mock.calls.length).toBeGreaterThanOrEqual(3))
+    c.stop()
+    const calls = sync.mock.calls.length
+    await new Promise((r) => setTimeout(r, 100))
+    expect(sync.mock.calls.length).toBeLessThanOrEqual(calls + 1)
+    expect(c.status).toBe('offline')
+  })
+
+  it('reports status changes', async () => {
+    const c = client()
+    const seen: string[] = []
+    c.onStatus((s) => seen.push(s))
+    const ws = await online(c)
+    ws.drop(4409)
+    expect(seen).toEqual(['connecting', 'online', 'replaced'])
+    c.stop()
+  })
+
+  it('open() builds a client for the user, with its own database and device id', async () => {
+    const auth = { getAccessToken: async () => null } as unknown as Auth
+    const c = await HdraClient.open(
+      auth,
+      { oidcAuthority: '', oidcClientId: '', apiUrl: '', wsUrl: 'ws://x/ws' },
+      'open-user',
+      sync,
+    )
+    expect(c.me).toBe('open-user')
+    expect(c.status).toBe('offline')
+    expect(await new HdraDb('open-user').meta.get('deviceId')).toBeDefined()
+    await new HdraDb('open-user').delete()
+  })
+})

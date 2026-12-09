@@ -78,6 +78,9 @@ cd api && ./mvnw spring-boot:run           # API on :8080, defaults match compos
 cd web && npm ci && npm run dev            # SPA on :5173
 ```
 
+The dev server proxies `/api` and `/ws` to `HDRA_API_TARGET` (default `http://localhost:8080`; set it in the shell to
+point at a compose replica). Client settings are in `web/.env.example`.
+
 Two API replicas, to exercise cross-node behaviour:
 
 ```bash

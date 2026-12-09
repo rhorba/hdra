@@ -91,3 +91,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-08] SESSION_END — Story 2.4 shipped, Sprint 2 complete
 - Done: MembershipAuthzIT (release gate 6, completeness check), MemberJoinRaceIT (closes joinedSeq race risk), docs; PR #12, CI green, coverage 95.8%.
 - Next: owner merges PR #12 → Sprint 3 (3.1 offline sync first; it must add its MembershipAuthzIT case).
+
+### [2026-12-08 17:05] SESSION_END
+- Done: story 3.1 offline sync shipped as PR #13 (CI green, awaiting merge); 99 unit + 182 IT, coverage 96.1%; read-state-only cap 100 per user choice
+- Incident: Docker Desktop backend hung twice; fix = kill all Docker processes incl. stale com.docker.backend, restart
+- Next: merge PR #13, then story 3.2 (client re-sync after first pong); cherry-pick this logs commit onto the next branch
+- Carry-over: per-user frame limits / REST rate limit (4.3), NodePayload cross-version test, prod Redis ≥7.4 (6.1), presign gate-6 cases (4.1), request-size limit (6.x)

@@ -5,6 +5,13 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Story 3.2: same-origin /api and /ws in dev, so the API needs no CORS (security doc: no @CrossOrigin("*")).
+  server: {
+    proxy: {
+      '/api': process.env.HDRA_API_TARGET ?? 'http://localhost:8080',
+      '/ws': { target: process.env.HDRA_API_TARGET ?? 'http://localhost:8080', ws: true },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

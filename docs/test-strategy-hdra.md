@@ -10,7 +10,7 @@ Owner: Test Architect · Status: DRAFT
 | Integration | Testcontainers (Mongo replica set, Redis, Kafka) | Seq, dedupe, sync, fan-out, receipts, integrity |
 | WebSocket | Java `StandardWebSocketClient` against a random-port app; Awaitility | Protocol, auth deadline, authz per frame |
 | Multi-node | **Two Spring contexts in one test JVM** sharing the containers, each with its own `nodeId` | Cross-node delivery |
-| Frontend | Vitest + fake-indexeddb | OutboxQueue, gap detection, reconnect backoff |
+| Frontend | Vitest + fake-indexeddb; a fake WebSocket and fake timers for `ChatSocket` (fake-indexeddb needs real timers, so IndexedDB tests use short real delays) | OutboxQueue, gap detection, reconnect backoff |
 | E2E | Playwright with **two browser contexts** (two users) + a third (second device) | Send/receive, ticks, offline → online, group read-by |
 | Load | k6 WebSocket | 2 k sockets, 1 k msg/s, delivery-latency p99 |
 

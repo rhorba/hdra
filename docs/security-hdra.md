@@ -19,7 +19,7 @@ a member spamming, an insider with only a DB dump.
 | AI prompt injection from message text | The summary is shown only to the requester, as plain text, never executed or used for actions; the system prompt states the messages are data |
 
 ## 3. Authentication
-Keycloak realm `hdra`, SPA code flow + PKCE, tokens in memory. The WebSocket uses the first `auth` frame; on token expiry the server sends `reauth` and the client sends a fresh token over the open socket.
+Keycloak realm `hdra`, SPA code flow + PKCE, tokens in memory. The WebSocket uses the first `auth` frame; on token expiry the server closes the socket with 4401 and the client reconnects with a fresh token (story 3.2; a `reauth` frame over the open socket is not built, and with 5-minute access tokens this means a reconnect and sync about every 5 minutes). The SPA renews tokens on demand, one renewal at a time, because refresh tokens rotate.
 
 ## 4. Authorisation
 Membership is the only permission model, plus group `ADMIN` for member management and the platform role for flags and moderation.
