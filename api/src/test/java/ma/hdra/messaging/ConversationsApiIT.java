@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,8 +57,14 @@ class ConversationsApiIT {
         mongo.getCollection("conversations").deleteMany(new Document());
     }
 
-    // --- POST DIRECT ----------------------------------------------------------------------------------------------
+    /** Story 3.0: only users who have signed in can be put in a conversation. */
+    @BeforeEach
+    void knownUsers() {
+        KnownUsers.register(mongo, "amina", "youssef", "salma", "peer-0", "peer-1", "peer-2");
+        KnownUsers.register(mongo, users(256));
+    }
 
+    // --- POST DIRECT ----------------------------------------------------------------------------------------------
     @Test
     void createsADirectConversationWithBothUsersAsMembers() throws Exception {
         createDirect("amina", "youssef")
@@ -121,6 +128,38 @@ class ConversationsApiIT {
         create("amina", "{\"type\":\"DIRECT\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(PROBLEM));
+    }
+
+    @Test
+    void rejectsADirectConversationWithSomeoneWhoNeverSignedIn() throws Exception {
+        createDirect("amina", "ghost")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(PROBLEM))
+                .andExpect(jsonPath("$.detail").value("Unknown users: ghost."));
+        assertThat(mongo.getCollection("conversations").countDocuments()).isZero();
+    }
+
+    @Test
+    void anExistingDirectConversationIsReturnedEvenIfThePeerIsNoLongerKnown() throws Exception {
+        String id = idOf(createDirect("amina", "youssef").andExpect(status().isCreated()));
+        mongo.getCollection("users").deleteOne(new Document("_id", "youssef"));
+
+        createDirect("amina", "youssef")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id));
+    }
+
+    @Test
+    void rejectsAGroupWithAnyoneWhoNeverSignedInAndCreatesNothing() throws Exception {
+        createGroup("amina", "Family", List.of("youssef", "ghost-1", "salma", "ghost-2"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown users: ghost-1, ghost-2."));
+
+        var ghosts = IntStream.range(0, 12).mapToObj(i -> "ghost-" + i).toList();
+        createGroup("amina", "Family", ghosts)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.endsWith("ghost-9 and 2 more.")));
+        assertThat(mongo.getCollection("conversations").countDocuments()).isZero();
     }
 
     @Test

@@ -57,6 +57,8 @@ messages      { _id, conversationId, seq, senderId, senderDeviceId, clientMsgId,
   shard key (designed): { conversationId: "hashed" }
 
 devices       { _id: deviceId, userId, name, lastSeenAt, cursors: { <conversationId>: seq } }
+users         { _id: token subject, name, nameLower, email, createdAt, updatedAt }   -- story 3.0 directory
+  idx: { nameLower: 1, _id: 1 }                          -- name prefix search
 userKeys / conversationKeys { conversationId, version, wrappedDataKey }   -- envelope encryption
 featureFlags  { _id: name, enabled, percent, allowUsers[] }
 ```
@@ -103,7 +105,7 @@ Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame b
 
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
-`GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `POST /media/presign` ·
+`GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `GET /users?q&limit` · `POST /media/presign` ·
 `POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /messages/{id}` (soft delete for everyone, within 1 h)
 
 Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
@@ -116,6 +118,15 @@ Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+jso
 | `PATCH /conversations/{id}/members` | `{add:[], remove:[]}` | 200 updated conversation. Only `ADMIN` changes others (403); any member may remove themselves; the last admin cannot leave, size stays 2–256, DIRECT never changes (409); non-member 404 |
 
 Response shape: `{id, type, title, members:[{userId, role}], lastSeq, updatedAt}`.
+
+Users (story 3.0): every authenticated REST call (a filter after Spring Security) and every WebSocket `auth` frame records the caller from
+the token in `users`: `name` is the `name` claim, else `preferred_username`, else the subject, at most 100 characters; `email` is stored, never
+returned. Each node skips a repeat write for an hour unless the name or email changed; a failed write is logged and never fails the request.
+`GET /users?q&limit` finds users whose name starts with `q` (trimmed, case-insensitive, 2–64 characters, matched as text), never the
+caller, sorted by name; `limit` 1–20, default 20; response `{users:[{id, name}]}`. Conversations only gain users who are in the directory:
+an unknown `peerId`, `memberIds` entry or added member is a 400 naming them (up to 10); removals are never checked, and an existing DIRECT
+conversation is returned even if the peer is no longer known. Users who were members before story 3.0 are not backfilled: they are recorded
+on their next request or socket auth (demo data only).
 
 History (story 1.5): `GET /conversations/{id}/messages?beforeSeq&limit` returns the caller's visible messages, newest first.
 `beforeSeq` (≥ 1, exclusive) is optional and absent means "from the newest"; `limit` 1–100, default 50. Only `seq > joinedSeq` of the caller's

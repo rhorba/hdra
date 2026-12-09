@@ -121,3 +121,9 @@
 - Smoke (compose + API + Vite, Chrome): PKCE S256 redirect, seed user sign-in, code stripped from URL, one token exchange under StrictMode, socket Online through the proxy, POST /api/v1/sync 200; no Hdra tokens in localStorage
 - Security: tokens in memory only, never in URLs; access token in auth frame / Authorization header; public client + PKCE
 - Status: pass
+
+### [2026-12-09 14:30] [VERIFY] — Story 3.0 user directory
+- Tests: 109 unit + 197 integration passed / 0 failed (full `./mvnw verify`); ConversationsApiIT re-run after review test added: 20/20; spotless check pass
+- Mutation: 9/9 killed (peer/group/add checks, add-check-after-authz, caller exclusion, quoted regex, min query, refresh, failed-write-not-cached)
+- Security: independent review PASS (no critical/high); regex text-only + index-bounded (explain test), email never returned, ids validated before echo
+- Status: pass

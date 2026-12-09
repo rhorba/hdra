@@ -10,9 +10,11 @@ import ma.hdra.messaging.MessageSender.Reason;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.BodyCipher;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.bson.types.ObjectId;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +37,13 @@ class MessageSenderIT {
 
     @Autowired
     BodyCipher cipher;
+
+    /** Story 3.0: only users who have signed in can be put in a conversation. */
+    @BeforeEach
+    void knownUsers() {
+        KnownUsers.register(
+                mongo, "uc-a", "uc-b", "ms-a", "ms-b", "nm-a", "nm-b", "iv-a", "iv-b", "sq-a", "sq-b", "sq-c");
+    }
 
     @Test
     void anUpperCaseIdIsTheSameConversationAndItsBodyStillOpensFromTheStoredId() {

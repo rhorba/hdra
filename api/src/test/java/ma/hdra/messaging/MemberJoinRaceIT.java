@@ -18,6 +18,7 @@ import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
 import ma.hdra.support.FanoutReady;
+import ma.hdra.support.KnownUsers;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
 import org.bson.Document;
@@ -87,6 +88,7 @@ class MemberJoinRaceIT {
         var admin = run + "amina";
         var senders = List.of(admin, run + "youssef", run + "salma");
         var newcomer = run + "omar";
+        KnownUsers.register(mongo, admin, run + "youssef", run + "salma", newcomer);
         var conversationId = conversations
                 .createGroup(admin, "Family", senders.subList(1, SENDERS))
                 .id();

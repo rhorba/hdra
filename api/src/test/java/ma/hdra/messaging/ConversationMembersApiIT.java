@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +52,10 @@ class ConversationMembersApiIT {
     @BeforeEach
     void familyGroupWithAminaAsAdmin() throws Exception {
         mongo.getCollection("conversations").deleteMany(new Document());
+        // Story 3.0: only users who have signed in can be put in a conversation ("one-too-many" stays unknown).
+        KnownUsers.register(mongo, "amina", "youssef", "salma", "karim", "stranger");
+        KnownUsers.register(
+                mongo, IntStream.range(0, 253).mapToObj(i -> "user-" + i).toList());
         family = group("amina", List.of("youssef", "salma"));
     }
 
@@ -260,6 +265,30 @@ class ConversationMembersApiIT {
     }
 
     @Test
+    void anAdminCannotAddSomeoneWhoNeverSignedIn() throws Exception {
+        members("amina", family, "{\"add\":[\"karim\",\"ghost\"]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown users: ghost."));
+
+        assertThat(memberIds(family)).containsExactlyInAnyOrder("amina", "youssef", "salma");
+    }
+
+    @Test
+    void onlyTheGroupsAdminLearnsWhichIdsAreUnknown() throws Exception {
+        members("youssef", family, "{\"add\":[\"ghost\"]}").andExpect(status().isForbidden());
+        members("stranger", family, "{\"add\":[\"ghost\"]}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aMemberWhoWasNeverRecordedCanStillBeRemoved() throws Exception {
+        mongo.getCollection("users").deleteOne(new Document("_id", "salma"));
+
+        members("amina", family, "{\"remove\":[\"salma\"]}").andExpect(status().isOk());
+
+        assertThat(memberIds(family)).containsExactlyInAnyOrder("amina", "youssef");
+    }
+
+    @Test
     void rejectsMalformedUserIds() throws Exception {
         members("amina", family, "{\"add\":[\"bad id\"]}").andExpect(status().isBadRequest());
     }
@@ -290,6 +319,15 @@ class ConversationMembersApiIT {
         mongo.getCollection("conversations")
                 .updateOne(
                         new Document("_id", new ObjectId(id)), new Document("$set", new Document("lastSeq", lastSeq)));
+    }
+
+    private List<String> memberIds(String id) {
+        Document c = mongo.getCollection("conversations")
+                .find(new Document("_id", new ObjectId(id)))
+                .first();
+        return c.getList("members", Document.class).stream()
+                .map(m -> m.getString("userId"))
+                .toList();
     }
 
     private Document memberDoc(String id, String userId) {

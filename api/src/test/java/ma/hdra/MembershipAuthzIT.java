@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.FanoutReady;
+import ma.hdra.support.KnownUsers;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
 import org.bson.Document;
@@ -66,6 +67,7 @@ class MembershipAuthzIT {
     static final Set<String> PUBLIC = Set.of(
             "GET /api/v1/conversations", // the caller's own list
             "POST /api/v1/conversations", // creating one
+            "GET /api/v1/users", // story 3.0: directory search, ids and names only
             "ANY /error",
             "ANY /error HTML",
             "frame auth",
@@ -267,6 +269,7 @@ class MembershipAuthzIT {
         member = run + "youssef";
         removed = run + "salma";
         stranger = run + "stranger";
+        KnownUsers.register(mongo, admin, member, removed, stranger, admin + "-friend");
         conversationId = conversations
                 .createGroup(admin, "Family", List.of(member, removed))
                 .id();

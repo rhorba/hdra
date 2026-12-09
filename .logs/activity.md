@@ -371,3 +371,11 @@
 - New module `ma.hdra.users`: public `UserDirectory` (record(Jwt), unknown(ids)); `UserDirectoryService` (name → preferred_username → id, 100 code points; per-node recently-recorded map, 1 h refresh, 10k cap; search q 2–64 / limit 1–20); `MongoUserRepository` (upsert with $setOnInsert createdAt; anchored Pattern.quote prefix on nameLower); M007 `007-users-collection` (validator + nameLower_id index); `GET /api/v1/users`; `RecordCallerFilter` (REST); GatewayHandler records on auth.
 - Tests: UserDirectoryServiceTest 10/10; UsersApiIT 10/10 (REST + WS recording, prefix/case/order, regex text-only, limit, 400s, 401, validator, explain shows bounded index range ≤2 keys); ModularityTest pass.
 - Note: MembershipAuthzIT will flag the new route until Batch 2 task 2.3.
+
+### [2026-12-09] [EXECUTE] — Story 3.0 Batch 2 approved ("go ahead")
+
+### [2026-12-09] [EXECUTE] — Story 3.0 Batch 2 + 3: messaging rejects unknown ids, tests migrated, docs
+- ConversationService(…, UserDirectory): unknown DIRECT peer (only when creating), GROUP members, added members (after authz) → 400 "Unknown users: …" (10 shown + "and N more"); removals and caller unchecked.
+- support/KnownUsers helper; 15 IT files register their ids; new negative cases (ConversationsApiIT ×3, ConversationMembersApiIT ×3); MembershipAuthzIT PUBLIC += GET /api/v1/users.
+- Docs: system design (users collection, REST, rules), database (validator, index), security (scraping/open registration, impersonation accepted, PII), architecture (module).
+- Independent review: PASS, 0 critical/high; doc fixes applied for findings 1–3; 4 (email kept, approved scope) and 5 (sync write) accepted → risks.md.

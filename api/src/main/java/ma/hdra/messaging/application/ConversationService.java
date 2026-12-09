@@ -3,14 +3,17 @@ package ma.hdra.messaging.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import ma.hdra.messaging.domain.Conversation;
 import ma.hdra.messaging.domain.ConversationType;
 import ma.hdra.messaging.domain.Member;
 import ma.hdra.messaging.domain.MemberRole;
+import ma.hdra.users.UserDirectory;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 
@@ -24,11 +27,16 @@ public class ConversationService {
     /** Enough for many admins editing one group at once; each retry re-reads and re-checks every rule. */
     static final int MAX_MEMBER_CHANGE_ATTEMPTS = 10;
 
+    /** How many unknown ids a 400 names; the rest are counted. */
+    static final int UNKNOWN_SHOWN = 10;
+
     private final ConversationRepository conversations;
+    private final UserDirectory users;
     private final Clock clock = Clock.systemUTC();
 
-    ConversationService(ConversationRepository conversations) {
+    ConversationService(ConversationRepository conversations, UserDirectory users) {
         this.conversations = conversations;
+        this.users = users;
     }
 
     /** Idempotent: one DIRECT conversation per pair, even when both users start it at the same moment. */
@@ -44,6 +52,7 @@ public class ConversationService {
         if (existing.isPresent()) {
             return new Created(existing.get(), false);
         }
+        requireKnown(List.of(peerId));
         Instant now = clock.instant();
         var conversation = new Conversation(
                 newId(),
@@ -80,6 +89,7 @@ public class ConversationService {
         if (others.size() + 1 > Conversation.MAX_MEMBERS) {
             throw ConversationRuleException.invalid("A group has at most " + Conversation.MAX_MEMBERS + " members.");
         }
+        requireKnown(others);
         Instant now = clock.instant();
         var members = new ArrayList<Member>(others.size() + 1);
         members.add(Member.founding(me, MemberRole.ADMIN, now));
@@ -123,6 +133,8 @@ public class ConversationService {
                 return conversation;
             }
             checkResultingGroup(conversation, toRemove, toAdd.size());
+            // After the membership and admin checks, so only a group's admin learns which ids are unknown.
+            requireKnown(toAdd);
             Instant now = clock.instant();
             // joinedSeq is stamped by the store from lastSeq in the same write; 0 here is a placeholder.
             var newMembers = toAdd.stream()
@@ -134,6 +146,23 @@ public class ConversationService {
             }
         }
         throw ConversationRuleException.conflict("The group changed while saving; try again.");
+    }
+
+    /**
+     * Story 3.0: a conversation only ever gains users who have signed in. The caller is not checked: every REST call
+     * records its caller first. Removals are never checked, so a member who was never recorded can still be removed.
+     */
+    private void requireKnown(Collection<String> ids) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        var unknown = users.unknown(ids);
+        if (unknown.isEmpty()) {
+            return;
+        }
+        var shown = unknown.stream().limit(UNKNOWN_SHOWN).collect(Collectors.joining(", "));
+        var more = unknown.size() > UNKNOWN_SHOWN ? " and " + (unknown.size() - UNKNOWN_SHOWN) + " more" : "";
+        throw ConversationRuleException.invalid("Unknown users: " + shown + more + ".");
     }
 
     private static void checkResultingGroup(Conversation conversation, Set<String> toRemove, int added) {
