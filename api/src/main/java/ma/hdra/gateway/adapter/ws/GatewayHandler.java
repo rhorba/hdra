@@ -15,9 +15,11 @@ import ma.hdra.gateway.adapter.ws.FrameCodec.Reason;
 import ma.hdra.messaging.MessageSender;
 import ma.hdra.messaging.ReadCursors;
 import ma.hdra.receipts.ReceiptRecorder;
+import ma.hdra.users.UserDirectory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
@@ -70,6 +72,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final TypingRelay typing;
     private final SendRateLimiter rateLimiter;
     private final RouteTable routes;
+    private final UserDirectory users;
     private final Duration authDeadline;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     private final ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(
@@ -84,6 +87,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             TypingRelay typing,
             SendRateLimiter rateLimiter,
             RouteTable routes,
+            UserDirectory users,
             GatewayProperties properties) {
         this.codec = codec;
         this.registry = registry;
@@ -93,6 +97,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         this.typing = typing;
         this.rateLimiter = rateLimiter;
         this.routes = routes;
+        this.users = users;
         this.authDeadline = properties.authDeadline();
         // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
         timers.setRemoveOnCancelPolicy(true);
@@ -246,8 +251,9 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private void authenticate(Connection conn, ClientFrame.Auth auth) {
         String userId;
         Instant expiresAt;
+        Jwt jwt;
         try {
-            var jwt = jwtDecoder.decode(auth.accessToken());
+            jwt = jwtDecoder.decode(auth.accessToken());
             userId = jwt.getSubject();
             expiresAt = jwt.getExpiresAt();
         } catch (JwtException e) {
@@ -264,6 +270,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             close(conn.socket, UNAUTHENTICATED);
             return;
         }
+        // Story 3.0: a user who only ever connects is still findable; best effort, never fails the auth.
+        users.record(jwt);
 
         Optional<WebSocketSession> replaced;
         conn.lock.lock();

@@ -359,3 +359,15 @@
 - Summary: feature/3.2-web-client @ b601575 pushed; PR #14 opened
 - CI: PR #14 all green (api verify + SonarCloud, images build + Trivy, security Trivy, web lint + test + build)
 - Status: complete
+
+### [2026-12-09 09:20] [PLAN] — Story 3.0 user directory (option A), awaiting confirmation
+- B1 users module: API, Mongo adapter + M007 (validator, nameLower index), service (record with cache, search, unknown), GET /users, REST filter, WS auth hook; tests
+- B2 messaging validation (direct peer, group members, added members) + test migration (register users) + MembershipAuthzIT/ModularityTest
+- B3 docs, full verify (≥80%), review, ship
+
+### [2026-12-09] [PLAN] — Story 3.0 plan confirmed by user ("start"); EXECUTE Batch 1 begins
+
+### [2026-12-09] [EXECUTE] — Story 3.0 Batch 1: users module
+- New module `ma.hdra.users`: public `UserDirectory` (record(Jwt), unknown(ids)); `UserDirectoryService` (name → preferred_username → id, 100 code points; per-node recently-recorded map, 1 h refresh, 10k cap; search q 2–64 / limit 1–20); `MongoUserRepository` (upsert with $setOnInsert createdAt; anchored Pattern.quote prefix on nameLower); M007 `007-users-collection` (validator + nameLower_id index); `GET /api/v1/users`; `RecordCallerFilter` (REST); GatewayHandler records on auth.
+- Tests: UserDirectoryServiceTest 10/10; UsersApiIT 10/10 (REST + WS recording, prefix/case/order, regex text-only, limit, 400s, 401, validator, explain shows bounded index range ≤2 keys); ModularityTest pass.
+- Note: MembershipAuthzIT will flag the new route until Batch 2 task 2.3.

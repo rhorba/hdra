@@ -62,3 +62,9 @@
 - Track: Standard (auth touched; ADR-5 already fixes the shape). Lead: frontend-dev; security-engineer for auth; tester for gate 5
 - Findings: server has no `reauth` frame (expiry = close 4401 → reconnect with fresh token); REST has no CORS (only /ws origins); 3.0 user directory not built (needed by 3.3, not 3.2); Dexie/fake-indexeddb not installed
 - Env (web, local defaults known, no secrets): VITE_OIDC_AUTHORITY, VITE_OIDC_CLIENT_ID, VITE_API_URL, VITE_WS_URL
+
+### [2026-12-09 09:00] [UNDERSTAND] — Story 3.0 user directory
+- Scope (stories doc): store id/name/email from the token on sign-in; GET /users?q= prefix search returning id + name; reject unknown member ids in conversation create/PATCH (deferred from 1.2; UX flow 1 "Start a chat")
+- Track: Standard (new Modulith module + collection/migration + validation change on an authz-sensitive path). Lead: backend-dev; DBA (collection, index), security-engineer (enumeration, PII), test impact: 17 test files create conversations with ad-hoc user ids
+- Env: none new (claims come from the existing Keycloak token: sub, name/preferred_username, email)
+- Note: seed users exist in Keycloak but only enter the directory on first sign-in

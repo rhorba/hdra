@@ -80,3 +80,6 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-12-08 19:00] [BRAINSTORM] — Story 3.2 client core: options presented (A oidc-client-ts + framework-free core, B A + one socket per browser via Web Locks, C keycloak-js + SharedWorker socket); awaiting pick
 - [2026-12-08] User picked A: oidc-client-ts (PKCE, InMemoryWebStorage) + framework-free core (ChatSocket, OutboxQueue, MessageStore, SyncClient) on Dexie; Vite dev proxy for /api and /ws; 4401 → reconnect with fresh token, 4409 → stop and show "open in another tab"
+
+### [2026-12-09 09:05] [BRAINSTORM] — Story 3.0 user directory: options presented (A upsert from token on every authenticated REST/WS entry + service-level member validation; B explicit PUT /users/me from the client; C Keycloak admin/event sync); awaiting pick
+- [2026-12-09] User picked A (recommended): users module records {sub, name, email} from the token on REST entry (servlet filter after Spring Security) and on the WS auth frame, with an in-memory recently-recorded check; GET /api/v1/users?q= name-prefix search (2–64 chars, ≤20, id + name, never self, never email); ConversationService rejects unknown member ids via the users module API
