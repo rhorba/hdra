@@ -103,3 +103,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Next: merge PR #14; story 3.0 (user directory, needed by 3.3's start-a-chat), then 3.3 (conversation list, messages, composer, ticks, offline banner), 3.4 Playwright
 - Carry-over: server `reauth` frame (5-min reconnect today), per-user frame limits / REST rate limit (4.3), NodePayload cross-version test, prod Redis ≥7.4 (6.1), presign gate-6 cases (4.1), request-size limit (6.x)
 - Housekeeping: stale .git/worktrees/mut32 metadata could not be deleted (OneDrive lock); `git worktree prune` later
+
+### [2026-12-09] SESSION_END — Story 3.0 shipped (PR #15, CI green, awaiting merge)
+- Done: users module (record on REST filter + WS auth, GET /api/v1/users prefix search, M007), messaging rejects unknown ids, 15 ITs register users via support/KnownUsers, docs; coverage 96.44%, 9/9 mutants killed, review PASS; Sonar S8745 fixed.
+- Next: after merge, story 3.3 (conversation list, messages, composer, ticks, offline banner; new-chat picker can use GET /users). Cherry-pick this log commit onto the next branch.
+- Carry-over: reauth frame; REST/frame rate limits (4.3, now also directory scraping); NodePayload cross-version test; prod Redis ≥7.4; presign gate-6 cases; request-size limit; 3.0 accepted risks in risks.md.
