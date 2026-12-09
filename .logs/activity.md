@@ -381,3 +381,9 @@
 - Independent review: PASS, 0 critical/high; doc fixes applied for findings 1–3; 4 (email kept, approved scope) and 5 (sync write) accepted → risks.md.
 
 ### [2026-12-09 15:40] [CI] — PR #15 red: SonarCloud quality gate (new reliability rating C: 4× java:S8745, two @BeforeEach in one class). Tests green in CI. Fix: registration folded into each class's single @BeforeEach.
+
+### [2026-12-09 16:00] [CI] — PR #15 green: api verify + SonarCloud, images + Trivy, security Trivy, web all pass
+
+### [2026-12-09 16:00] [SHIP] — Story 3.0 user directory
+- Summary: feature/3.0-user-directory pushed (a28f00a, 0d65dbd, 0c9c1be); PR #15 open, CI green; awaiting user merge
+- Status: complete
