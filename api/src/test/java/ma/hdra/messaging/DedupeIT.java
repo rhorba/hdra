@@ -10,8 +10,10 @@ import java.util.concurrent.Future;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.ObjectId;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +33,12 @@ class DedupeIT {
 
     @Autowired
     MongoTemplate mongo;
+
+    /** Story 3.0: only users who have signed in can be put in a conversation. */
+    @BeforeEach
+    void knownUsers() {
+        KnownUsers.register(mongo, "dd-a", "dd-b", "dp-a", "dp-b", "dx-a", "dx-b");
+    }
 
     @Test
     void sequentialRetriesReturnTheOriginalAck() {

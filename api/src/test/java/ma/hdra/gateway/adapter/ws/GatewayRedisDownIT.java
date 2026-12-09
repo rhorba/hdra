@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doThrow;
 import java.time.Duration;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -35,10 +37,15 @@ class GatewayRedisDownIT {
 
     @BeforeEach
     void redisIsDown() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
+        KnownUsers.register(mongo, "rd-amina", "rd-youssef");
         var down = new RedisConnectionFailureException("redis down");
         doThrow(down).when(routes).assign(any(), any());
         doThrow(down).when(routes).release(any(), any());
     }
+
+    @Autowired
+    MongoTemplate mongo;
 
     @Test
     void authPingAndSendStillWorkAndCloseIsClean() throws Exception {

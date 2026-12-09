@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.LongStream;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.bson.types.ObjectId;
@@ -208,6 +209,7 @@ class OfflineSyncIT {
         if (run == null) {
             run = "os" + RUN.incrementAndGet() + "-";
         }
+        KnownUsers.register(mongo, run + name); // story 3.0: signed in before joining a conversation
         return run + name;
     }
 

@@ -14,8 +14,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.ObjectId;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,6 +94,12 @@ class GatewayIT {
     MongoTemplate mongo;
 
     final JsonMapper json = JsonMapper.builder().build();
+
+    /** Story 3.0: only users who have signed in can be put in a conversation. */
+    @BeforeEach
+    void knownUsers() {
+        KnownUsers.register(mongo, "send-a", "send-b", "nm-x", "nm-y", "rl-a", "rl-b", "rc-a", "rc-b", "rc-x", "rc-y");
+    }
 
     @Test
     void authenticatesThenAnswersPings() throws Exception {

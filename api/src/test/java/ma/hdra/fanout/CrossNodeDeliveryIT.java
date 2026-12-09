@@ -9,6 +9,7 @@ import java.util.List;
 import ma.hdra.HdraApiApplication;
 import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
 import org.bson.Document;
@@ -64,6 +65,26 @@ class CrossNodeDeliveryIT {
         // One after the other: the second waits for nothing but its own startup (migrations already applied).
         node1 = start("node-1", masterKey);
         node2 = start("node-2", masterKey);
+        // Story 3.0: only users who have signed in can be put in a conversation.
+        KnownUsers.register(
+                node1.getBean(MongoTemplate.class),
+                "x-amina",
+                "x-youssef",
+                "y-amina",
+                "y-youssef",
+                "z-amina",
+                "z-youssef",
+                "z-karim",
+                "r-amina",
+                "r-youssef",
+                "s-amina",
+                "s-youssef",
+                "s-karim",
+                "t-amina",
+                "t-youssef",
+                "t-salma",
+                "u-amina",
+                "u-youssef");
         awaitAllPartitionsAssigned();
     }
 

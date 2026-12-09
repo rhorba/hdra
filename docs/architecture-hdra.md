@@ -8,7 +8,7 @@ The runtime picture is in `system-design-hdra.md`, Step 3.
 
 ## 2. Architecture decision records
 ### ADR-1: Modular monolith (Spring Modulith), horizontally scaled
-Modules: `gateway`, `messaging`, `fanout`, `receipts`, `presence`, `media`, `ai`, `jobs`, `shared`. Every pod runs all of them.
+Modules: `gateway`, `messaging`, `fanout`, `receipts`, `presence`, `users`, `media`, `ai`, `jobs`, `shared`. `users` (story 3.0) owns the directory; `messaging` asks it which ids are unknown, `gateway` records callers on auth. Every pod runs all of them.
 Cross-node behaviour is real from day one (≥ 2 replicas locally via compose `scale`), so the design cannot quietly depend on a single node.
 
 ### ADR-2: Raw Spring WebSocket (`TextWebSocketHandler`) with a typed JSON frame protocol, not STOMP
@@ -69,7 +69,7 @@ AWS S3 + CloudFront (story 6.2); the app only talks the S3 API, so the store is 
 
 ## 3. Package layout
 ```
-ma.hdra.{gateway,messaging,fanout,receipts,presence,media,ai,jobs,shared}.{domain,application,adapter}
+ma.hdra.{gateway,messaging,fanout,receipts,presence,users,media,ai,jobs,shared}.{domain,application,adapter}
 ```
 
 ## 4. Infrastructure

@@ -48,3 +48,16 @@
 - Typing and receipts have no per-user frame limit (story 4.3); typing is bounded to one synchronous Mongo read per frame per socket and 3 s per conversation per node.
 - Rolling deploy 2.2 → 2.3: older nodes drop typing payloads (logged "node payload dropped"); no data impact.
 - Presence is polled (30 s): online/offline can lag that long by design (option A).
+
+### [2026-12-08] Story 3.2 accepted risks
+- Token expiry closes the socket (4401) every 5 min (accessTokenLifespan 300) → reconnect + full sync; a server `reauth` frame would avoid it (security doc updated). Revisit with 4.3 or hardening.
+- More than 1000 cursor rows: the first 1000 by id are sent, the rest resync from join every time (bounded by 20 pages). Unrealistic for now.
+- An UNAVAILABLE/RATE_LIMITED retry flushes all pending sends, so concurrent sends can be stored out of writing order. Strict per-conversation ordering would need one-in-flight sends.
+- A legal gap delays the cursor by up to 30 s (HOLE_GRACE_MS) plus the next sync; messages are still shown meanwhile.
+
+### [2026-12-09] Story 3.0 accepted risks
+- Display-name impersonation: open Keycloak registration + name-only picker; accepted for v1, revisit with a disambiguator or closed registration.
+- Directory scraping without REST rate limits until 4.3 (2-char min, 20 max, no email).
+- Email stored ahead of a consumer (approved option A scope); not returned by any API.
+- Caller-record upsert is synchronous on first request per user/node/hour; acceptable on virtual threads, make async if auth latency matters.
+- Pre-3.0 members not backfilled into users (demo data only); recorded on next sign-in.

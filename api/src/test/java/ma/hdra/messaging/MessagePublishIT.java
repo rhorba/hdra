@@ -11,6 +11,7 @@ import java.util.UUID;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.kafka.core.ConsumerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -50,6 +52,21 @@ class MessagePublishIT {
 
     @BeforeEach
     void subscribe() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
+        KnownUsers.register(
+                mongo,
+                "pub-a",
+                "pub-b",
+                "pub-c",
+                "pub-d",
+                "pub-e",
+                "pub-f",
+                "pub-g",
+                "pub-j",
+                "pub-k",
+                "pub-late",
+                "pub-h",
+                "pub-i");
         var overrides = new Properties();
         overrides.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         consumer = consumers.createConsumer("publish-it-" + UUID.randomUUID(), "publish-it", null, overrides);
@@ -60,6 +77,9 @@ class MessagePublishIT {
     void close() {
         consumer.close();
     }
+
+    @Autowired
+    MongoTemplate mongo;
 
     @Test
     void aSendPublishesOneEventKeyedByConversationWithoutThePlaintext() {

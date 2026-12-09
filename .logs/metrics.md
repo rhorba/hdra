@@ -15,3 +15,6 @@
 - [2026-12-07] Coverage: 95.8% (line, unit + IT, story 2.3 presence + typing; presence/RouteTable/TypingThrottle/LocalPush 100%)
 - [2026-12-08] Coverage: 95.8% (line, unit + IT, story 2.4)
 - [2026-12-08] Coverage: 96.1% (story 3.1, line, unit + IT; SyncService 55/56, SyncController 6/6)
+- [2026-12-08] Coverage: 97% (story 3.2 web, Vitest v8: statements 97.41, branches 92.55, functions 95.32, lines 99.72; API unchanged at 96.1%)
+- [2026-12-09] Coverage: 96% — story 3.0, JaCoCo lines 96.44% / instructions 97.70% (unit + IT); users module 100% lines
+- [2026-12-09] Coverage: 96% — story 3.0 CI fix, test-only change; last measured JaCoCo lines 96.44%

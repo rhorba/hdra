@@ -11,6 +11,7 @@ import java.util.stream.IntStream;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class SeqOrderingIT {
     @Test
     void concurrentSendersGetUniqueSeqsInSendOrder() throws Exception {
         var users = IntStream.range(0, SENDERS).mapToObj(i -> "seq-user-" + i).toList();
+        KnownUsers.register(mongo, users);
         var conversationId = conversations
                 .createGroup(users.get(0), "load", users.subList(1, SENDERS))
                 .id();

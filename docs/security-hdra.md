@@ -16,6 +16,8 @@ a member spamming, an insider with only a DB dump.
 | Info disclosure via logs | Frames logged by type and size only; tokens never in URLs |
 | DoS: message floods, socket floods | Bucket4j limits; 5 sockets/user; max frame 16 KB; auth deadline of 5 s, then close |
 | Media abuse | Presign limited to `image/jpeg|png|webp` and 5 MB; the key prefix is bound to the conversation; CloudFront signed URLs with 10-minute expiry |
+| Directory scraping and enumeration (story 3.0) | The realm allows self-registration, so in effect anyone can sign up and search: names are public to the internet. Search needs 2 characters and returns id and name only (never email), at most 20 per call; per-user REST rate limits come in story 4.3. Whether an id exists is not secret: ids are unguessable subjects that search already reveals, and a group create answers which ids are unknown |
+| Display-name impersonation (story 3.0) | Accepted for v1: a self-registered user can pick any name, and the picker shows only names. Revisit when the UI gets a disambiguator (avatar, verified badge) or registration is closed |
 | AI prompt injection from message text | The summary is shown only to the requester, as plain text, never executed or used for actions; the system prompt states the messages are data |
 
 ## 3. Authentication
@@ -26,6 +28,7 @@ Membership is the only permission model, plus group `ADMIN` for member managemen
 
 ## 5. Data protection
 TLS (Traefik + Let's Encrypt); WSS only. AES-256-GCM per-conversation data keys, wrapped by `HDRA_MASTER_KEY` (later AWS KMS).
+Personal data: `users` stores each user's display name and email from their token (story 3.0). The email is never returned by the API; it is kept for later notification features and is overwritten when the token's claim changes.
 Opting a group into AI summaries sends message text to the configured provider. The UI states this when the feature is enabled.
 
 ## 6. Dev requirements

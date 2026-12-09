@@ -21,6 +21,7 @@ import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
+import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.bson.types.ObjectId;
@@ -60,6 +61,8 @@ class HistoryApiIT {
 
     @BeforeEach
     void familyGroup() {
+        // Story 3.0: only users who have signed in can be put in a conversation.
+        KnownUsers.register(mongo, "amina", "youssef", "salma", "karim");
         mongo.getCollection("messages").deleteMany(new Document());
         mongo.getCollection("conversations").deleteMany(new Document());
         family = conversations
@@ -68,7 +71,6 @@ class HistoryApiIT {
     }
 
     // --- pages ----------------------------------------------------------------------------------------------------
-
     @Test
     void returnsTheNewestMessagesFirstWithTheirDecryptedBodies() throws Exception {
         send("amina", "m-1", "salam");

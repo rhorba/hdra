@@ -339,3 +339,45 @@
 - Summary: feature/3.1-offline-sync @ 7842fad pushed; PR #13 opened
 - CI: PR #13 all green (api verify + SonarCloud, images build + Trivy, security Trivy, web)
 - Status: complete
+
+### [2026-12-08 19:10] [PLAN] — Story 3.2 React client core (option A), awaiting confirmation
+- B1 foundation: deps, env + .env.example, Vite proxy, frame types, Dexie schema, auth module
+- B2 core: ChatSocket, OutboxQueue, MessageStore + sync + GapRepairTest, HdraClient wiring
+- B3: React provider + sign-in gate + status; docs; verify (lint, tests, coverage ≥80, build, review); ship
+
+### [2026-12-08 19:55] [EXECUTE] — Story 3.2 Batch 1 done
+- deps dexie, oidc-client-ts, fake-indexeddb; web/.env.example; Vite proxy /api + /ws (HDRA_API_TARGET)
+- core/config.ts, protocol.ts (frames + sync shapes), db.ts (per-user Dexie DB, deviceId), auth.ts (PKCE, InMemoryWebStorage, renew ≥30 s before expiry, code stripped from URL)
+- 21 Vitest tests green; tsc + lint clean
+
+### [2026-12-08 20:40] [EXECUTE] — Story 3.2 Batch 2 done
+- ChatSocket, OutboxQueue, httpSync, MessageStore (gap repair), HdraClient; GapRepairTest 7 cases (gate 5)
+- 70 Vitest tests green; coverage 97.07 stmts / 92.85 branches; tsc + oxlint clean
+- Correction: fake timers stall fake-indexeddb → outbox/client timer tests use short real delays (periodicSyncMs, retryMs injectable)
+
+### [2026-12-08 22:55] [SHIP] — Story 3.2 React client core (release gate 5)
+- Summary: feature/3.2-web-client @ b601575 pushed; PR #14 opened
+- CI: PR #14 all green (api verify + SonarCloud, images build + Trivy, security Trivy, web lint + test + build)
+- Status: complete
+
+### [2026-12-09 09:20] [PLAN] — Story 3.0 user directory (option A), awaiting confirmation
+- B1 users module: API, Mongo adapter + M007 (validator, nameLower index), service (record with cache, search, unknown), GET /users, REST filter, WS auth hook; tests
+- B2 messaging validation (direct peer, group members, added members) + test migration (register users) + MembershipAuthzIT/ModularityTest
+- B3 docs, full verify (≥80%), review, ship
+
+### [2026-12-09] [PLAN] — Story 3.0 plan confirmed by user ("start"); EXECUTE Batch 1 begins
+
+### [2026-12-09] [EXECUTE] — Story 3.0 Batch 1: users module
+- New module `ma.hdra.users`: public `UserDirectory` (record(Jwt), unknown(ids)); `UserDirectoryService` (name → preferred_username → id, 100 code points; per-node recently-recorded map, 1 h refresh, 10k cap; search q 2–64 / limit 1–20); `MongoUserRepository` (upsert with $setOnInsert createdAt; anchored Pattern.quote prefix on nameLower); M007 `007-users-collection` (validator + nameLower_id index); `GET /api/v1/users`; `RecordCallerFilter` (REST); GatewayHandler records on auth.
+- Tests: UserDirectoryServiceTest 10/10; UsersApiIT 10/10 (REST + WS recording, prefix/case/order, regex text-only, limit, 400s, 401, validator, explain shows bounded index range ≤2 keys); ModularityTest pass.
+- Note: MembershipAuthzIT will flag the new route until Batch 2 task 2.3.
+
+### [2026-12-09] [EXECUTE] — Story 3.0 Batch 2 approved ("go ahead")
+
+### [2026-12-09] [EXECUTE] — Story 3.0 Batch 2 + 3: messaging rejects unknown ids, tests migrated, docs
+- ConversationService(…, UserDirectory): unknown DIRECT peer (only when creating), GROUP members, added members (after authz) → 400 "Unknown users: …" (10 shown + "and N more"); removals and caller unchecked.
+- support/KnownUsers helper; 15 IT files register their ids; new negative cases (ConversationsApiIT ×3, ConversationMembersApiIT ×3); MembershipAuthzIT PUBLIC += GET /api/v1/users.
+- Docs: system design (users collection, REST, rules), database (validator, index), security (scraping/open registration, impersonation accepted, PII), architecture (module).
+- Independent review: PASS, 0 critical/high; doc fixes applied for findings 1–3; 4 (email kept, approved scope) and 5 (sync write) accepted → risks.md.
+
+### [2026-12-09 15:40] [CI] — PR #15 red: SonarCloud quality gate (new reliability rating C: 4× java:S8745, two @BeforeEach in one class). Tests green in CI. Fix: registration folded into each class's single @BeforeEach.

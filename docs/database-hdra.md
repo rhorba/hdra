@@ -7,9 +7,11 @@ MongoDB 7 runs as a replica set (one node locally and in the demo, three in the 
 
 ## 2. Collections, indexes and validation
 The collections are listed in `system-design-hdra.md`, Step 2. Every collection gets a `$jsonSchema` validator (created by a migration, ADR-7):
+- `users` (story 3.0, M007): `_id` (the Keycloak subject), `name` 1–100, `nameLower` (≤ 300: lower-casing can lengthen), `createdAt`, `updatedAt` required; `email` ≤ 320 optional.
 - `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
 - `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
   Member changes are a compare-and-set on `membersVersion` (absent = 0) with a pipeline update, so fields other modules keep on a member (receipt cursors) survive.
+  Conversations only gain user ids present in `users` (story 3.0); the check is in the service, not the validator.
   Each member carries `joinedSeq` (long ≥ 0, required by the validator after the M005 backfill): the conversation's `lastSeq` when the member was added, read from `$lastSeq` inside the same pipeline update, so no send can slip between the read and the add. Creation sets 0. A member removed and added again gets a fresh `joinedSeq` (story 1.5).
 
 | Index | Purpose |
@@ -20,6 +22,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 | `conversations {"members.userId":1, updatedAt:-1}` | Conversation list, sync |
 | `conversations {directKey:1}` UNIQUE sparse | One DIRECT conversation per pair (`directKey` = sorted userIds) |
 | `devices {userId:1}` | Fan-out lookup fallback |
+| `users {nameLower:1, _id:1}` | Directory name prefix search: an anchored, quoted regex becomes an index range (story 3.0, M007) |
 
 ## 3. Rules that must not be undone
 1. **Seq comes only from `$inc` on `conversations.lastSeq`**, never from the client and never from `count()`.

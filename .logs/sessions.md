@@ -97,3 +97,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Incident: Docker Desktop backend hung twice; fix = kill all Docker processes incl. stale com.docker.backend, restart
 - Next: merge PR #13, then story 3.2 (client re-sync after first pong); cherry-pick this logs commit onto the next branch
 - Carry-over: per-user frame limits / REST rate limit (4.3), NodePayload cross-version test, prod Redis ≥7.4 (6.1), presign gate-6 cases (4.1), request-size limit (6.x)
+
+### [2026-12-08 22:55] SESSION_END
+- Done: 3.1 merged (PR #13). 3.2 shipped as PR #14 (CI green, awaiting merge): PKCE auth in memory, ChatSocket, OutboxQueue, MessageStore + gap repair, sign-in shell; 85 Vitest, 97% coverage, 17/17 mutants, review PASS with M1–M4 fixed, browser smoke against compose
+- Next: merge PR #14; story 3.0 (user directory, needed by 3.3's start-a-chat), then 3.3 (conversation list, messages, composer, ticks, offline banner), 3.4 Playwright
+- Carry-over: server `reauth` frame (5-min reconnect today), per-user frame limits / REST rate limit (4.3), NodePayload cross-version test, prod Redis ≥7.4 (6.1), presign gate-6 cases (4.1), request-size limit (6.x)
+- Housekeeping: stale .git/worktrees/mut32 metadata could not be deleted (OneDrive lock); `git worktree prune` later
