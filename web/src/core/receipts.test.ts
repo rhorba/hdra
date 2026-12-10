@@ -71,9 +71,9 @@ describe('ReceiptSender', () => {
     const receipts = sender()
     await store.receive(msg(1))
     await store.receive(msg(2))
-    receipts.markRead(CHAT)
+    await receipts.markRead(CHAT)
     await receipts.flush()
-    receipts.markRead(CHAT)
+    await receipts.markRead(CHAT)
     await receipts.flush()
 
     expect(sent).toEqual([{ type: 'receipt', conversationId: CHAT, upToSeq: 2, kind: 'READ' }])
@@ -85,12 +85,50 @@ describe('ReceiptSender', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('a READ held while offline covers only what was held when the user looked (3.3 review)', async () => {
+    const receipts = sender()
+    await store.receive(msg(1))
+    online = false
+    await receipts.markRead(CHAT)
+    await receipts.flush()
+
+    // Reconnect: sync brings messages the user never saw, then the held READ goes out.
+    await store.receive(msg(2))
+    await store.receive(msg(3))
+    online = true
+    await receipts.flush()
+
+    expect(sent.filter((f) => f.type === 'receipt' && f.kind === 'READ')).toEqual([
+      { type: 'receipt', conversationId: CHAT, upToSeq: 1, kind: 'READ' },
+    ])
+    expect((await store.readState(CHAT))?.myLastReadSeq).toBe(1)
+  })
+
+  it('after a reconnect, what this session reported is sent again', async () => {
+    const receipts = sender()
+    await store.receive(msg(1))
+    await store.receive(msg(2))
+    receipts.noteChange(CHAT)
+    await receipts.flush()
+    await store.receive(msg(3))
+    await receipts.markRead(CHAT)
+    await receipts.flush()
+    sent = []
+
+    receipts.resendAfterReconnect()
+
+    expect(sent).toEqual([
+      { type: 'receipt', conversationId: CHAT, upToSeq: 2, kind: 'DELIVERED' },
+      { type: 'receipt', conversationId: CHAT, upToSeq: 3, kind: 'READ' },
+    ])
+  })
+
   it('READ is not sent below what another of my devices already read', async () => {
     const receipts = sender()
     await store.receive(msg(1))
     await store.applyReceipt(CHAT, 'youssef', 5, 'READ')
 
-    receipts.markRead(CHAT)
+    await receipts.markRead(CHAT)
     await receipts.flush()
 
     expect(sent).toEqual([])
@@ -99,7 +137,7 @@ describe('ReceiptSender', () => {
   it('nothing to report for an empty conversation', async () => {
     const receipts = sender()
     receipts.noteChange(CHAT)
-    receipts.markRead(CHAT)
+    await receipts.markRead(CHAT)
     await receipts.flush()
     expect(sent).toEqual([])
   })
@@ -109,7 +147,7 @@ describe('ReceiptSender', () => {
     await store.receive(msg(1))
     online = false
     receipts.noteChange(CHAT)
-    receipts.markRead(CHAT)
+    await receipts.markRead(CHAT)
     await receipts.flush()
     expect(sent).toEqual([])
     expect((await store.readState(CHAT))?.myLastReadSeq ?? null).toBeNull()

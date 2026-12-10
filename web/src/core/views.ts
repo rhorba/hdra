@@ -26,24 +26,26 @@ export function tickOf(
   readState: ReadStateRow | undefined,
   me: string,
 ): StoredTick {
-  const others = (conversation?.members ?? []).filter((m) => m.userId !== me)
-  if (others.length === 0) return 'sent'
+  // The conversation's members plus anyone the read state knows: after a sync it follows the server's membership,
+  // so a member added elsewhere counts before the conversation table catches up (3.3 review).
   const cursors = new Map((readState?.members ?? []).map((m) => [m.userId, m]))
+  const others = new Set([...(conversation?.members ?? []).map((m) => m.userId), ...cursors.keys()])
+  others.delete(me)
+  if (others.size === 0) return 'sent'
   const reached = (field: 'lastDeliveredSeq' | 'lastReadSeq') =>
-    others.every((m) => (cursors.get(m.userId)?.[field] ?? 0) >= seq)
+    [...others].every((userId) => (cursors.get(userId)?.[field] ?? 0) >= seq)
   if (reached('lastReadSeq')) return 'read'
   if (reached('lastDeliveredSeq')) return 'delivered'
   return 'sent'
 }
 
 /** Messages from others above my read cursor (UX principle: unread comes from cursors, the same on every device). */
-export function unreadCount(
-  messages: StoredMessage[],
-  readState: ReadStateRow | undefined,
+export function isUnread(
+  message: StoredMessage,
+  myLastReadSeq: number | null | undefined,
   me: string,
-): number {
-  const read = readState?.myLastReadSeq ?? 0
-  return messages.filter((m) => m.senderId !== me && m.seq > read).length
+): boolean {
+  return message.senderId !== me && message.seq > (myLastReadSeq ?? 0)
 }
 
 /** The other member's name for a DIRECT conversation, the title for a group. */

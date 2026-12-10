@@ -7,7 +7,7 @@ import {
   nameOf,
   previewOf,
   tickOf,
-  unreadCount,
+  isUnread,
 } from './views'
 import { conversation } from '../test/fakes'
 
@@ -96,10 +96,22 @@ describe('tickOf', () => {
     ).toBe('sent')
   })
 
+  it('a member the read state knows but the conversation table does not yet must also have read it', () => {
+    // Added by someone else: the table is stale until the next refresh, the synced read state is not.
+    const s = state([
+      ['amina', 3, 3],
+      ['salma', 3, 3],
+      ['karim', 3, null],
+    ])
+    expect(tickOf(3, group, s, ME)).toBe('delivered')
+  })
+
   it('my own cursors do not count, and with nobody else it stays sent', () => {
     const alone = conversation('a', { members: [{ userId: ME, role: 'ADMIN', name: 'Y' }] })
     expect(tickOf(1, alone, state([[ME, 5, 5]]), ME)).toBe('sent')
-    expect(tickOf(1, undefined, state([['amina', 5, 5]]), ME)).toBe('sent')
+    // No conversation row yet: the read state alone names the others.
+    expect(tickOf(1, undefined, state([['amina', 5, 5]]), ME)).toBe('read')
+    expect(tickOf(1, undefined, undefined, ME)).toBe('sent')
   })
 
   it('every tick has a text alternative', () => {
@@ -113,12 +125,12 @@ describe('tickOf', () => {
   })
 })
 
-describe('unreadCount', () => {
-  it('counts messages from others above my read cursor', () => {
-    const messages = [msg(1, 'amina'), msg(2, ME), msg(3, 'salma'), msg(4, 'amina')]
-    expect(unreadCount(messages, undefined, ME)).toBe(3)
-    expect(unreadCount(messages, state([], 3), ME)).toBe(1)
-    expect(unreadCount(messages, state([], 4), ME)).toBe(0)
+describe('isUnread', () => {
+  it('is a message from someone else above my read cursor', () => {
+    expect(isUnread(msg(3, 'amina'), 2, ME)).toBe(true)
+    expect(isUnread(msg(3, 'amina'), 3, ME)).toBe(false)
+    expect(isUnread(msg(3, ME), null, ME)).toBe(false)
+    expect(isUnread(msg(1, 'salma'), undefined, ME)).toBe(true)
   })
 })
 

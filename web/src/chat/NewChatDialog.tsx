@@ -28,6 +28,7 @@ export function NewChatDialog({
   const [error, setError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
   const query = q.trim()
   const tooShort = [...query].length < MIN_QUERY
   const current = answer?.query === query ? answer : null
@@ -36,6 +37,7 @@ export function NewChatDialog({
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     input.current?.focus()
+    // On close focus goes back to the opener; when a chat starts, the chat's heading takes it right after.
     return () => opener?.focus?.()
   }, [])
 
@@ -69,8 +71,25 @@ export function NewChatDialog({
     }
   }
 
+  /** Escape closes; Tab stays inside the dialog (aria-modal). */
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') onClose()
+    if (event.key === 'Escape') {
+      onClose()
+      return
+    }
+    if (event.key !== 'Tab' || !dialog.current) return
+    const focusable = [
+      ...dialog.current.querySelectorAll<HTMLElement>('button:not([disabled]), input'),
+    ]
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
   }
 
   return (
@@ -79,6 +98,7 @@ export function NewChatDialog({
       onKeyDown={onKeyDown}
     >
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-chat-title"

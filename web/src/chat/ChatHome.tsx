@@ -15,6 +15,8 @@ export interface ChatHomeProps {
 export function ChatHome({ client, status }: ChatHomeProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [newChat, setNewChat] = useState(false)
+  /** A chat opened from the dialog takes focus: the dialog's opener may be hidden on narrow screens. */
+  const [focusChat, setFocusChat] = useState(false)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -26,7 +28,10 @@ export function ChatHome({ client, status }: ChatHomeProps) {
           <ConversationList
             client={client}
             selectedId={openId}
-            onSelect={setOpenId}
+            onSelect={(id) => {
+              setFocusChat(false)
+              setOpenId(id)
+            }}
             onNewChat={() => setNewChat(true)}
           />
         </div>
@@ -37,6 +42,7 @@ export function ChatHome({ client, status }: ChatHomeProps) {
               client={client}
               conversationId={openId}
               onBack={() => setOpenId(null)}
+              focusOnOpen={focusChat}
             />
           ) : (
             <p className="m-auto text-muted">Pick a conversation, or start a chat.</p>
@@ -49,6 +55,7 @@ export function ChatHome({ client, status }: ChatHomeProps) {
           onClose={() => setNewChat(false)}
           onStarted={(id) => {
             setNewChat(false)
+            setFocusChat(true)
             setOpenId(id)
           }}
         />

@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type UIEvent } from 'react'
 import { chatItems, nameOf, tickOf, type ChatItem } from '../core/views'
 import type { ChatData } from './queries'
 import { Ticks } from './Ticks'
+
+/** Within this distance of the end, the reader counts as at the bottom. */
+const NEAR_BOTTOM_PX = 80
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
@@ -15,11 +18,20 @@ export interface MessageListProps {
 export function MessageList({ data, me, onRetry }: MessageListProps) {
   const items = chatItems(data.messages, data.queued, me)
   const end = useRef<HTMLLIElement>(null)
+  /** Whether the reader is at the bottom: new messages scroll into view only then, or when the newest is mine. */
+  const atBottom = useRef(true)
   const group = data.conversation?.type === 'GROUP'
+  const newest = items.at(-1)
+  const newestMine = newest !== undefined && (newest.kind === 'queued' || newest.mine)
 
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' })
-  }, [items.length])
+    if (atBottom.current || newestMine) end.current?.scrollIntoView?.({ block: 'end' })
+  }, [items.length, newestMine])
+
+  function onScroll(event: UIEvent<HTMLOListElement>) {
+    const list = event.currentTarget
+    atBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM_PX
+  }
 
   function bubble(item: ChatItem) {
     if (item.kind === 'queued') {
@@ -80,6 +92,7 @@ export function MessageList({ data, me, onRetry }: MessageListProps) {
       role="log"
       aria-live="polite"
       aria-label="Messages"
+      onScroll={onScroll}
       className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
     >
       {items.length === 0 && <li className="m-auto text-muted">No messages yet. Say salam.</li>}

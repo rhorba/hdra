@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ConversationsRepo } from './conversations'
+import { ConversationsRepo, REFRESH_BACKOFF_MS } from './conversations'
 import { HdraDb } from './db'
 import { MAX_CONVERSATIONS } from './api'
 import { FakeApi, conversation, deferred } from '../test/fakes'
@@ -69,6 +69,40 @@ describe('ConversationsRepo', () => {
 
     await repo.ensure('gone')
     await repo.ensure('gone')
+    expect(api.listCalls).toBe(2)
+  })
+
+  it('a conversation started while a refresh is in flight survives that refresh (3.3 review)', async () => {
+    const repo = new ConversationsRepo(db, api)
+    const gate = deferred<void>()
+    const listed = [conversation('a')]
+    api.conversations = async () => {
+      const answer = listed.map((c) => structuredClone(c)) // the list as the server read it
+      await gate.promise
+      api.listCalls++
+      return answer
+    }
+
+    const refreshing = repo.refresh()
+    const started = await repo.startDirect('salma')
+    gate.resolve()
+    await refreshing
+
+    expect(await db.conversations.get(started.id)).toBeDefined()
+  })
+
+  it('after a failed refresh, ensure waits before asking again', async () => {
+    let now = 1_000
+    const repo = new ConversationsRepo(db, api, () => now)
+    api.failNext = new Error('down')
+    await repo.ensure('x').catch(() => undefined)
+    expect(api.listCalls).toBe(1)
+
+    await repo.ensure('y')
+    expect(api.listCalls).toBe(1)
+
+    now += REFRESH_BACKOFF_MS
+    await repo.ensure('y')
     expect(api.listCalls).toBe(2)
   })
 

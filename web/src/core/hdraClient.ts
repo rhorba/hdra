@@ -99,8 +99,8 @@ export class HdraClient {
   }
 
   /** The user is looking at this conversation: report READ up to what is held (story 3.3). */
-  markRead(conversationId: string): void {
-    this.receipts.markRead(conversationId)
+  markRead(conversationId: string): Promise<void> {
+    return this.receipts.markRead(conversationId)
   }
 
   /** Queued at once (survives a reload) and sent when the socket is up. */
@@ -112,10 +112,9 @@ export class HdraClient {
     switch (frame.type) {
       case 'authenticated':
         await this.outbox.flush()
-        await Promise.all([
-          this.store.requestSync('full'),
-          this.conversations.refresh().catch(() => undefined),
-        ])
+        this.receipts.resendAfterReconnect()
+        // A failed sync or refresh must not hold back the receipts (3.3 review).
+        await Promise.allSettled([this.store.requestSync('full'), this.conversations.refresh()])
         await this.receipts.flush()
         return
       case 'ack': {

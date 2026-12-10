@@ -2,6 +2,8 @@
 
 Owner: UI Designer · Status: DRAFT
 
+Built so far (story 3.3): ConversationList and MessageList (neither virtualised yet; no "New messages" divider or day separators), Bubble (text only), Composer (no image paste), OfflineBanner, and a Start-a-chat dialog. Dark mode follows the OS preference.
+
 ## Direction
 "Medina night market": deep indigo chrome, saffron accent for your own bubbles, soft sand for others'.
 The interface is dense and fast, with no decoration inside the message list.

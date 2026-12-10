@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import type { ConversationView } from '../core/api'
 import type { HdraDb, OutboxEntry, ReadStateRow, StoredMessage } from '../core/db'
-import { conversationTitle, previewOf, unreadCount } from '../core/views'
+import { conversationTitle, isUnread, previewOf } from '../core/views'
 
 export interface ConversationSummary {
   conversation: ConversationView
@@ -28,12 +28,15 @@ export async function conversationSummaries(
     conversations.map(async (conversation) => {
       const state = await db.readState.get(conversation.id)
       const last = await range(db, conversation.id, 0).last()
-      const unread = await range(db, conversation.id, state?.myLastReadSeq ?? 0).toArray()
+      // Counted, not loaded: a never-read conversation can hold its whole history (3.3 review).
+      const unread = await range(db, conversation.id, state?.myLastReadSeq ?? 0)
+        .filter((m) => isUnread(m, state?.myLastReadSeq, me))
+        .count()
       return {
         conversation,
         title: conversationTitle(conversation, me),
         preview: previewOf(last, me),
-        unread: unreadCount(unread, state, me),
+        unread,
         activity: last?.ts ?? Date.parse(conversation.updatedAt),
       }
     }),
@@ -43,6 +46,8 @@ export async function conversationSummaries(
 
 export interface ChatData {
   conversation: ConversationView | undefined
+  /** The store's gap-free cursor: how far READ can go. */
+  cursor: number
   messages: StoredMessage[]
   queued: OutboxEntry[]
   readState: ReadStateRow | undefined
@@ -50,11 +55,12 @@ export interface ChatData {
 
 /** Everything one open conversation shows. */
 export async function chatData(db: HdraDb, conversationId: string): Promise<ChatData> {
-  const [conversation, messages, queued, readState] = await Promise.all([
+  const [conversation, cursor, messages, queued, readState] = await Promise.all([
     db.conversations.get(conversationId),
+    db.cursors.get(conversationId).then((row) => row?.seq ?? 0),
     range(db, conversationId, 0).toArray(),
     db.outbox.filter((e) => e.conversationId === conversationId).toArray(),
     db.readState.get(conversationId),
   ])
-  return { conversation, messages, queued, readState }
+  return { conversation, cursor, messages, queued, readState }
 }

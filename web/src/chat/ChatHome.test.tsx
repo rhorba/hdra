@@ -152,6 +152,85 @@ describe('ChatView', () => {
     visibility.mockRestore()
   })
 
+  it('when a gap below the newest message fills, READ follows the cursor (3.3 review)', async () => {
+    await serve(conversation(DM, { peer: 'amina' }))
+    const ws = await online()
+    await t.db.messages.bulkPut([msg(DM, 1, 'amina', 'one'), msg(DM, 3, 'amina', 'three')])
+    await t.db.cursors.put({ conversationId: DM, seq: 1 })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /Amina/ }))
+    await waitFor(() =>
+      expect(ws.sent).toContainEqual({
+        type: 'receipt',
+        conversationId: DM,
+        upToSeq: 1,
+        kind: 'READ',
+      }),
+    )
+
+    // Seq 2 arrives live: the cursor jumps to 3 while the newest seq stays 3.
+    act(() =>
+      ws.receive({
+        type: 'msg',
+        conversationId: DM,
+        seq: 2,
+        senderId: 'amina',
+        clientMsgId: 'm2',
+        messageType: 'TEXT',
+        body: 'two',
+        serverTs: 2,
+      }),
+    )
+    await waitFor(() =>
+      expect(ws.sent).toContainEqual({
+        type: 'receipt',
+        conversationId: DM,
+        upToSeq: 3,
+        kind: 'READ',
+      }),
+    )
+  })
+
+  it('new messages scroll into view only when the reader is at the bottom or sent them', async () => {
+    await serve(conversation(DM, { peer: 'amina' }))
+    const ws = await online()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /Amina/ }))
+    const log = await screen.findByRole('log')
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
+
+    // Scrolled up to read history.
+    Object.defineProperties(log, {
+      scrollHeight: { configurable: true, value: 2_000 },
+      clientHeight: { configurable: true, value: 500 },
+      scrollTop: { configurable: true, value: 100 },
+    })
+    fireEvent.scroll(log)
+    scroll.mockClear()
+    act(() =>
+      ws.receive({
+        type: 'msg',
+        conversationId: DM,
+        seq: 1,
+        senderId: 'amina',
+        clientMsgId: 'm1',
+        messageType: 'TEXT',
+        body: 'while you scroll',
+        serverTs: 1,
+      }),
+    )
+    await within(log).findByText('while you scroll')
+    expect(scroll).not.toHaveBeenCalled()
+
+    const box = screen.getByRole('textbox', { name: 'Message' })
+    fireEvent.change(box, { target: { value: 'mine' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await within(log).findByText('mine')
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
+  })
+
   it('in a group, others carry their name and an unreadable message says so', async () => {
     await seed()
     await t.db.messages.put(msg(FAMILY, 3, 'amina', null))
@@ -266,7 +345,8 @@ describe('NewChatDialog', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(t.api.started).toEqual(['amina'])
-    expect(await screen.findByRole('heading', { level: 2, name: 'Amina' })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Amina' })
+    expect(heading).toHaveFocus() // the opener may be hidden on narrow screens
     expect(t.api.searches).toEqual(['am'])
   })
 
@@ -305,6 +385,22 @@ describe('NewChatDialog', () => {
     fireEvent.keyDown(search, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(opener).toHaveFocus()
+  })
+
+  it('Tab stays inside the dialog', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Start a chat' }))
+    const dialog = screen.getByRole('dialog')
+    const close = within(dialog).getByRole('button', { name: 'Close' })
+    const search = within(dialog).getByLabelText('Search people by name')
+
+    search.focus()
+    fireEvent.keyDown(search, { key: 'Tab' })
+    expect(close).toHaveFocus()
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(search).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'a' })
+    expect(search).toHaveFocus()
   })
 
   it('the close button closes it', async () => {

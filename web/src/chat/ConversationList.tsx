@@ -16,7 +16,11 @@ export function ConversationList({
   onSelect,
   onNewChat,
 }: ConversationListProps) {
-  const rows = useLiveQuery(() => conversationSummaries(client.db, client.me), client.me)
+  const live = useLiveQuery(
+    () => conversationSummaries(client.db, client.me),
+    `${client.db.name}:summaries`,
+  )
+  const rows = live.state === 'ready' ? live.value : undefined
 
   return (
     <nav aria-label="Conversations" className="flex min-h-0 flex-1 flex-col bg-panel">
@@ -31,6 +35,11 @@ export function ConversationList({
         </button>
       </div>
       {rows?.length === 0 && <p className="p-4 text-muted">No conversations yet.</p>}
+      {live.state === 'failed' && (
+        <p role="alert" className="p-4 text-muted">
+          Conversations could not be loaded. Reload the page.
+        </p>
+      )}
       <ul className="flex-1 overflow-y-auto">
         {rows?.map((row) => (
           <li key={row.conversation.id}>

@@ -202,6 +202,31 @@ describe('HdraClient', () => {
     c.stop()
   })
 
+  it('a failed sync on connect still sends the held receipts (3.3 review)', async () => {
+    sync.mockRejectedValue(new Error('503'))
+    const c = client(60_000, 60_000)
+    await c.store.receive({
+      conversationId: CHAT,
+      seq: 1,
+      senderId: 'amina',
+      clientMsgId: 'x',
+      body: 'hi',
+      unreadable: false,
+      ts: 1,
+    })
+    const ws = await online(c)
+
+    await vi.waitFor(() =>
+      expect(ws.sent).toContainEqual({
+        type: 'receipt',
+        conversationId: CHAT,
+        upToSeq: 1,
+        kind: 'DELIVERED',
+      }),
+    )
+    c.stop()
+  })
+
   it('open() builds a client for the user, with its own database and device id', async () => {
     const auth = { getAccessToken: async () => null } as unknown as Auth
     const c = await HdraClient.open(

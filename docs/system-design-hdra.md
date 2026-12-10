@@ -117,7 +117,8 @@ Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+jso
 | `GET /conversations?limit=50` | — | The caller's conversations by `updatedAt` desc; `limit` 1–100 |
 | `PATCH /conversations/{id}/members` | `{add:[], remove:[]}` | 200 updated conversation. Only `ADMIN` changes others (403); any member may remove themselves; the last admin cannot leave, size stays 2–256, DIRECT never changes (409); non-member 404 |
 
-Response shape: `{id, type, title, members:[{userId, role}], lastSeq, updatedAt}`.
+Response shape: `{id, type, title, members:[{userId, role, name}], lastSeq, updatedAt}`. `name` (story 3.3) is the member's directory
+display name, or the user id for someone the directory does not know; one directory query per response.
 
 Users (story 3.0): every authenticated REST call (a filter after Spring Security) and every WebSocket `auth` frame records the caller from
 the token in `users`: `name` is the `name` claim, else `preferred_username`, else the subject, at most 100 characters; `email` is stored, never

@@ -400,3 +400,5 @@
 ### [2026-12-10] [EXECUTE] — Story 3.3 Batch 2: chat screens
 - web/src/chat: useLiveQuery (Dexie liveQuery), queries (conversationSummaries, chatData), ConversationList (title/preview/unread, newest first, empty state), ChatView (header + back, marks READ while open and the tab visible), MessageList (role=log polite, own/other bubbles, group sender names, unreadable text, ticks with sr-only labels, "Not sent, tap to retry"), Composer (Enter/Shift+Enter/IME, blank disabled, 4000 max, restore on failure), OfflineBanner (journey 3 copy), NewChatDialog (debounced search from 2 chars, aborts stale searches, server detail on failure, Escape/close, focus returns), ChatHome (two screens narrow, split md+). App renders ChatHome; header status shortened.
 - Tests: 130/130 stable over 5 runs (ChatHome 12 incl. pending→sent→delivered→read, retry, hidden-tab READ; Composer 3; App updated to a real test client); tsc + oxlint clean (fixed set-state-in-effect by deriving dialog state).
+
+### [2026-12-10] [VERIFY] — Story 3.3 Batch 3 approved ("go ahead"); full verify started

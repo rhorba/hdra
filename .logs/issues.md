@@ -132,3 +132,8 @@
 - Tests: GatewayRedisDownIT, ConversationsApiIT, HistoryApiIT, MessagePublishIT 47 passed / 0 failed; test-only change, main code unchanged since the full verify (109 + 197 pass)
 - Security: pass (no production code changed)
 - Status: pass
+
+### [2026-12-10] [REVIEW] — Story 3.3 independent review: FAIL (1 high, 6 medium, 4 low)
+- High: a held READ (offline) was valued at flush time, so it could cover messages synced after the user looked. Fixing all 11 findings before the browser smoke test.
+- Fixed (2026-12-10): 1 READ pinned at markRead time; 2 READ re-marked when the store cursor moves; 3 session receipts resent after every reconnect ($max-idempotent); 4 tick others = table members ∪ read-state members; 5 refresh deletes only rows present before its GET; 6 unread counted via cursor filter().count(); 7 Promise.allSettled before the receipt flush; 8 10 s backoff after a failed refresh; 9 focus trap in the dialog, chat heading takes focus after start; 10 useLiveQuery reports failures, keys include the db name; 11 auto-scroll only at the bottom or for my own message. Accepted: a removed member's ticks stay ✓ until the table refreshes on the next connect (≤ 5 min with token reconnects).
+- Web tests 139/139 (stable ×4), coverage 99.38% lines; mutation 24/24 killed after dropping a redundant focus guard the 25th mutant exposed.
