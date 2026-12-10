@@ -1,20 +1,21 @@
+import { ChatHome } from './chat/ChatHome'
 import { useClient } from './clientContext'
 import type { SocketStatus } from './core/chatSocket'
 
 const STATUS_TEXT: Record<SocketStatus, string> = {
   connecting: 'Connecting…',
   online: 'Online',
-  offline: 'Offline. Messages you send will go out when you reconnect.',
-  replaced: 'Hdra is open in another tab or window. Use it there, or reload to use it here.',
+  offline: 'Offline',
+  replaced: 'Open in another tab',
   signedOut: 'Signed out',
 }
 
-/** Story 3.2 shell: sign-in and connection status; the conversation list, messages and composer arrive in 3.3. */
+/** Sign-in and connection status (3.2); signed in, the chat screens (3.3). */
 export default function App() {
   const { session, signIn, signOut } = useClient()
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="flex h-svh flex-col">
       <header className="flex items-center gap-3 bg-accent px-4 py-3 text-white">
         <h1 className="text-lg font-semibold">
           Hdra <span lang="ar">· هضرة</span>
@@ -30,10 +31,10 @@ export default function App() {
           </>
         )}
       </header>
-      <main className="grid flex-1 place-items-center p-6">
-        {session.state === 'loading' && <p className="text-muted">Loading…</p>}
+      <main className="flex min-h-0 flex-1 flex-col">
+        {session.state === 'loading' && <p className="m-auto text-muted">Loading…</p>}
         {session.state === 'signedOut' && (
-          <div className="flex flex-col items-center gap-3">
+          <div className="m-auto flex flex-col items-center gap-3">
             {session.error && <p role="alert">{session.error}</p>}
             <button
               type="button"
@@ -44,7 +45,9 @@ export default function App() {
             </button>
           </div>
         )}
-        {session.state === 'signedIn' && <p className="text-muted">No conversations yet.</p>}
+        {session.state === 'signedIn' && (
+          <ChatHome client={session.client} status={session.status} />
+        )}
       </main>
     </div>
   )

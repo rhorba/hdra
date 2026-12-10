@@ -4,6 +4,9 @@ import type { OutboxEntry, ReadStateRow, StoredMessage } from './db'
 /** UX journey 2: clock, ✓, ✓✓, blue ✓✓; a send the server refused is `failed`. */
 export type Tick = 'pending' | 'failed' | 'sent' | 'delivered' | 'read'
 
+/** A stored message has been acked, so it is past pending and cannot have failed. */
+export type StoredTick = Exclude<Tick, 'pending' | 'failed'>
+
 /** What the screen reader says for each tick (UI doc §accessibility). */
 export const TICK_LABEL: Record<Tick, string> = {
   pending: 'Sending',
@@ -22,7 +25,7 @@ export function tickOf(
   conversation: ConversationView | undefined,
   readState: ReadStateRow | undefined,
   me: string,
-): Tick {
+): StoredTick {
   const others = (conversation?.members ?? []).filter((m) => m.userId !== me)
   if (others.length === 0) return 'sent'
   const cursors = new Map((readState?.members ?? []).map((m) => [m.userId, m]))

@@ -1,0 +1,90 @@
+import { useEffect, useRef } from 'react'
+import { chatItems, nameOf, tickOf, type ChatItem } from '../core/views'
+import type { ChatData } from './queries'
+import { Ticks } from './Ticks'
+
+const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+
+export interface MessageListProps {
+  data: ChatData
+  me: string
+  onRetry: (clientMsgId: string) => void
+}
+
+/** UI doc: `role="log"` with polite announcements; own bubbles saffron on the right, others sand on the left. */
+export function MessageList({ data, me, onRetry }: MessageListProps) {
+  const items = chatItems(data.messages, data.queued, me)
+  const end = useRef<HTMLLIElement>(null)
+  const group = data.conversation?.type === 'GROUP'
+
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end' })
+  }, [items.length])
+
+  function bubble(item: ChatItem) {
+    if (item.kind === 'queued') {
+      const { entry } = item
+      return (
+        <li key={item.key} className="flex justify-end">
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-bubble-own px-3 py-2 text-[15px]">
+            <p className="whitespace-pre-wrap break-words">{entry.body}</p>
+            {entry.state === 'failed' ? (
+              <button
+                type="button"
+                onClick={() => onRetry(entry.clientMsgId)}
+                className="mt-1 text-[13px] font-medium text-red-800 underline"
+              >
+                Not sent, tap to retry
+              </button>
+            ) : (
+              <p className="mt-0.5 text-right text-[13px]">
+                <Ticks tick="pending" />
+              </p>
+            )}
+          </div>
+        </li>
+      )
+    }
+    const { message, mine } = item
+    const text = message.unreadable ? 'This message could not be decrypted.' : (message.body ?? '')
+    return (
+      <li key={item.key} className={mine ? 'flex justify-end' : 'flex justify-start'}>
+        <div
+          className={
+            mine
+              ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-bubble-own px-3 py-2 text-[15px]'
+              : 'max-w-[80%] rounded-2xl rounded-bl-sm bg-bubble-other px-3 py-2 text-[15px]'
+          }
+        >
+          {group && !mine && (
+            <p className="text-[13px] font-semibold text-accent">
+              {nameOf(data.conversation, message.senderId)}
+            </p>
+          )}
+          <p
+            className={message.unreadable ? 'italic text-muted' : 'whitespace-pre-wrap break-words'}
+          >
+            {text}
+          </p>
+          <p className="mt-0.5 flex justify-end gap-1 text-[13px] text-muted tabular-nums">
+            <time dateTime={new Date(message.ts).toISOString()}>{TIME.format(message.ts)}</time>
+            {mine && <Ticks tick={tickOf(message.seq, data.conversation, data.readState, me)} />}
+          </p>
+        </div>
+      </li>
+    )
+  }
+
+  return (
+    <ol
+      role="log"
+      aria-live="polite"
+      aria-label="Messages"
+      className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
+    >
+      {items.length === 0 && <li className="m-auto text-muted">No messages yet. Say salam.</li>}
+      {items.map(bubble)}
+      <li ref={end} aria-hidden="true" />
+    </ol>
+  )
+}

@@ -1,15 +1,25 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ClientProvider } from './ClientProvider'
 import type { SocketStatus } from './core/chatSocket'
 import type { HdraClient } from './core/hdraClient'
+import { testClient } from './test/client'
 
+const cleanups: Array<() => Promise<void>> = []
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup()
+})
+
+/** A real client (database, fake API) whose status the test drives. */
 function fakeClient(initial: SocketStatus = 'connecting') {
+  const { client, cleanup } = testClient()
+  cleanups.push(cleanup)
   let listener: ((s: SocketStatus) => void) | null = null
-  const client = {
-    status: initial,
+  let status = initial
+  Object.defineProperty(client, 'status', { get: () => status })
+  const fake = Object.assign(client, {
     start: vi.fn(),
     stop: vi.fn(),
     onStatus: vi.fn((l: (s: SocketStatus) => void) => {
@@ -18,8 +28,14 @@ function fakeClient(initial: SocketStatus = 'connecting') {
         listener = null
       }
     }),
+  })
+  return {
+    client: fake,
+    emit: (s: SocketStatus) => {
+      status = s
+      listener?.(s)
+    },
   }
-  return { client, emit: (s: SocketStatus) => listener?.(s) }
 }
 
 function auth(userId: string | null | Error) {
@@ -57,14 +73,17 @@ describe('App shell', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Connecting…')
     expect(open).toHaveBeenCalledWith('u1')
     expect(client.start).toHaveBeenCalled()
-    expect(screen.getByText('No conversations yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No conversations yet.')).toBeInTheDocument()
 
     act(() => emit('online'))
     expect(screen.getByRole('status')).toHaveTextContent('Online')
     act(() => emit('offline'))
     expect(screen.getByRole('status')).toHaveTextContent('Offline')
+    expect(screen.getByText("Offline, messages will send when you're back")).toBeInTheDocument()
     act(() => emit('replaced'))
-    expect(screen.getByRole('status')).toHaveTextContent('open in another tab')
+    expect(screen.getByRole('status')).toHaveTextContent('Open in another tab')
+    expect(screen.getByText(/Use it there, or reload/)).toBeInTheDocument()
+    expect(screen.queryByText(/messages will send/)).not.toBeInTheDocument()
   })
 
   it('when the session cannot be renewed, goes back to the sign-in screen', async () => {
