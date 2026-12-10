@@ -189,7 +189,7 @@ describe('HdraClient', () => {
       ]),
     )
 
-    c.markRead(CHAT)
+    await c.markRead(CHAT)
     await vi.waitFor(() =>
       expect(ws.sent.at(-1)).toEqual({
         type: 'receipt',
@@ -198,7 +198,8 @@ describe('HdraClient', () => {
         kind: 'READ',
       }),
     )
-    expect((await c.store.readState(CHAT))?.myLastReadSeq).toBe(2)
+    // Applied locally just after the send succeeds: wait for it rather than racing it.
+    await vi.waitFor(async () => expect((await c.store.readState(CHAT))?.myLastReadSeq).toBe(2))
     c.stop()
   })
 
