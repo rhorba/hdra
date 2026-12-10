@@ -38,18 +38,18 @@ export function MessageList({ data, me, onRetry }: MessageListProps) {
       const { entry } = item
       return (
         <li key={item.key} className="flex justify-end">
-          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-bubble-own px-3 py-2 text-[15px]">
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-bubble-own px-3 py-2 text-[15px] text-on-own">
             <p className="whitespace-pre-wrap break-words">{entry.body}</p>
             {entry.state === 'failed' ? (
               <button
                 type="button"
                 onClick={() => onRetry(entry.clientMsgId)}
-                className="mt-1 text-[13px] font-medium text-red-800 underline"
+                className="mt-1 text-[13px] font-medium text-on-own-danger underline"
               >
                 Not sent, tap to retry
               </button>
             ) : (
-              <p className="mt-0.5 text-right text-[13px]">
+              <p className="mt-0.5 text-right text-[13px] text-on-own-muted">
                 <Ticks tick="pending" />
               </p>
             )}
@@ -64,7 +64,7 @@ export function MessageList({ data, me, onRetry }: MessageListProps) {
         <div
           className={
             mine
-              ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-bubble-own px-3 py-2 text-[15px]'
+              ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-bubble-own px-3 py-2 text-[15px] text-on-own'
               : 'max-w-[80%] rounded-2xl rounded-bl-sm bg-bubble-other px-3 py-2 text-[15px]'
           }
         >
@@ -74,11 +74,17 @@ export function MessageList({ data, me, onRetry }: MessageListProps) {
             </p>
           )}
           <p
-            className={message.unreadable ? 'italic text-muted' : 'whitespace-pre-wrap break-words'}
+            className={
+              message.unreadable
+                ? `italic ${mine ? 'text-on-own-muted' : 'text-muted'}`
+                : 'whitespace-pre-wrap break-words'
+            }
           >
             {text}
           </p>
-          <p className="mt-0.5 flex justify-end gap-1 text-[13px] text-muted tabular-nums">
+          <p
+            className={`mt-0.5 flex justify-end gap-1 text-[13px] tabular-nums ${mine ? 'text-on-own-muted' : 'text-muted'}`}
+          >
             <time dateTime={new Date(message.ts).toISOString()}>{TIME.format(message.ts)}</time>
             {mine && <Ticks tick={tickOf(message.seq, data.conversation, data.readState, me)} />}
           </p>
