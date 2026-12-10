@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest'
+import type { OutboxEntry, ReadStateRow, StoredMessage } from './db'
+import {
+  TICK_LABEL,
+  chatItems,
+  conversationTitle,
+  nameOf,
+  previewOf,
+  tickOf,
+  unreadCount,
+} from './views'
+import { conversation } from '../test/fakes'
+
+const ME = 'youssef'
+const group = conversation('g', {
+  type: 'GROUP',
+  title: 'Family',
+  members: [
+    { userId: ME, role: 'ADMIN', name: 'Youssef' },
+    { userId: 'amina', role: 'MEMBER', name: 'Amina' },
+    { userId: 'salma', role: 'MEMBER', name: 'Salma' },
+  ],
+})
+
+function state(
+  members: Array<[string, number | null, number | null]>,
+  mine: number | null = null,
+): ReadStateRow {
+  return {
+    conversationId: 'g',
+    myLastReadSeq: mine,
+    members: members.map(([userId, lastDeliveredSeq, lastReadSeq]) => ({
+      userId,
+      lastDeliveredSeq,
+      lastReadSeq,
+    })),
+  }
+}
+
+function msg(
+  seq: number,
+  senderId: string,
+  body: string | null = `m${seq}`,
+  unreadable = false,
+): StoredMessage {
+  return { conversationId: 'g', seq, senderId, clientMsgId: null, body, unreadable, ts: seq }
+}
+
+describe('tickOf', () => {
+  it('sent until every other member has it, then delivered, then read', () => {
+    expect(tickOf(3, group, undefined, ME)).toBe('sent')
+    expect(tickOf(3, group, state([['amina', 3, 3]]), ME)).toBe('sent')
+    expect(
+      tickOf(
+        3,
+        group,
+        state([
+          ['amina', 3, null],
+          ['salma', 3, null],
+        ]),
+        ME,
+      ),
+    ).toBe('delivered')
+    expect(
+      tickOf(
+        3,
+        group,
+        state([
+          ['amina', 9, 3],
+          ['salma', 3, 2],
+        ]),
+        ME,
+      ),
+    ).toBe('delivered')
+    expect(
+      tickOf(
+        3,
+        group,
+        state([
+          ['amina', 3, 3],
+          ['salma', 4, 4],
+        ]),
+        ME,
+      ),
+    ).toBe('read')
+    expect(
+      tickOf(
+        4,
+        group,
+        state([
+          ['amina', 3, 3],
+          ['salma', 4, 4],
+        ]),
+        ME,
+      ),
+    ).toBe('sent')
+  })
+
+  it('my own cursors do not count, and with nobody else it stays sent', () => {
+    const alone = conversation('a', { members: [{ userId: ME, role: 'ADMIN', name: 'Y' }] })
+    expect(tickOf(1, alone, state([[ME, 5, 5]]), ME)).toBe('sent')
+    expect(tickOf(1, undefined, state([['amina', 5, 5]]), ME)).toBe('sent')
+  })
+
+  it('every tick has a text alternative', () => {
+    expect(Object.keys(TICK_LABEL).sort()).toEqual([
+      'delivered',
+      'failed',
+      'pending',
+      'read',
+      'sent',
+    ])
+  })
+})
+
+describe('unreadCount', () => {
+  it('counts messages from others above my read cursor', () => {
+    const messages = [msg(1, 'amina'), msg(2, ME), msg(3, 'salma'), msg(4, 'amina')]
+    expect(unreadCount(messages, undefined, ME)).toBe(3)
+    expect(unreadCount(messages, state([], 3), ME)).toBe(1)
+    expect(unreadCount(messages, state([], 4), ME)).toBe(0)
+  })
+})
+
+describe('titles, names and previews', () => {
+  it('a direct conversation is named after the other member, a group after its title', () => {
+    expect(conversationTitle(conversation('d', { peer: 'amina' }), ME)).toBe('Amina')
+    expect(conversationTitle(group, ME)).toBe('Family')
+    expect(conversationTitle({ ...group, title: null }, ME)).toBe('Group')
+    expect(
+      conversationTitle(
+        conversation('a', { members: [{ userId: ME, role: 'ADMIN', name: 'Y' }] }),
+        ME,
+      ),
+    ).toBe('Just you')
+  })
+
+  it('a sender name comes from the members, else the id', () => {
+    expect(nameOf(group, 'salma')).toBe('Salma')
+    expect(nameOf(group, 'left-long-ago')).toBe('left-long-ago')
+    expect(nameOf(undefined, 'amina')).toBe('amina')
+  })
+
+  it('the preview is the newest message, mine prefixed, an unreadable one labelled', () => {
+    expect(previewOf(undefined, ME)).toBe('')
+    expect(previewOf(msg(1, 'amina', 'salam'), ME)).toBe('salam')
+    expect(previewOf(msg(1, ME, 'salam'), ME)).toBe('You: salam')
+    expect(previewOf(msg(1, 'amina', null, true), ME)).toBe('Message unavailable')
+    expect(previewOf(msg(1, 'amina', null), ME)).toBe('')
+  })
+})
+
+describe('chatItems', () => {
+  it('stored messages by seq, then queued sends by when they were written', () => {
+    const queued: OutboxEntry[] = [
+      { clientMsgId: 'q2', conversationId: 'g', body: 'b', createdAt: 20, state: 'failed' },
+      { clientMsgId: 'q1', conversationId: 'g', body: 'a', createdAt: 10, state: 'pending' },
+    ]
+    const items = chatItems([msg(2, 'amina'), msg(1, ME)], queued, ME)
+
+    expect(items.map((i) => i.key)).toEqual(['s1', 's2', 'qq1', 'qq2'])
+    expect(items[0]).toMatchObject({ kind: 'stored', mine: true })
+    expect(items[1]).toMatchObject({ kind: 'stored', mine: false })
+  })
+})

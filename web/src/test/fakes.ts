@@ -1,3 +1,4 @@
+import type { ConversationView, HdraApi, UserSummary } from '../core/api'
 import type { WebSocketLike } from '../core/chatSocket'
 import type { MessageView, SyncResponse } from '../core/protocol'
 
@@ -83,4 +84,65 @@ export function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
+}
+
+/** A conversation as GET /conversations returns it; DIRECT between `me` and `peer` unless members are given. */
+export function conversation(
+  id: string,
+  options: Partial<ConversationView> & { peer?: string; me?: string } = {},
+): ConversationView {
+  const me = options.me ?? 'youssef'
+  const peer = options.peer ?? 'amina'
+  return {
+    id,
+    type: options.type ?? 'DIRECT',
+    title: options.title ?? null,
+    members: options.members ?? [
+      { userId: me, role: 'MEMBER', name: me[0].toUpperCase() + me.slice(1) },
+      { userId: peer, role: 'MEMBER', name: peer[0].toUpperCase() + peer.slice(1) },
+    ],
+    lastSeq: options.lastSeq ?? 0,
+    updatedAt: options.updatedAt ?? '2026-12-10T10:00:00Z',
+  }
+}
+
+/** The REST API as a test plays it: what it answers and what it was asked. */
+export class FakeApi implements HdraApi {
+  list: ConversationView[] = []
+  users: UserSummary[] = []
+  listCalls = 0
+  searches: string[] = []
+  started: string[] = []
+  failNext: Error | null = null
+
+  async conversations(): Promise<ConversationView[]> {
+    this.listCalls++
+    if (this.failNext) {
+      const error = this.failNext
+      this.failNext = null
+      throw error
+    }
+    return this.list.map((c) => structuredClone(c))
+  }
+
+  async startDirect(peerId: string): Promise<ConversationView> {
+    this.started.push(peerId)
+    if (this.failNext) {
+      const error = this.failNext
+      this.failNext = null
+      throw error
+    }
+    const found = this.list.find(
+      (c) => c.type === 'DIRECT' && c.members.some((m) => m.userId === peerId),
+    )
+    if (found) return structuredClone(found)
+    const created = conversation(`d-${peerId}`.padEnd(24, '0'), { peer: peerId })
+    this.list.push(created)
+    return structuredClone(created)
+  }
+
+  async searchUsers(q: string): Promise<UserSummary[]> {
+    this.searches.push(q)
+    return this.users.filter((u) => u.name.toLowerCase().startsWith(q.trim().toLowerCase()))
+  }
 }

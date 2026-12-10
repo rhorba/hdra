@@ -7,13 +7,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
 import ma.hdra.messaging.domain.Conversation;
 import ma.hdra.messaging.domain.ConversationType;
+import ma.hdra.messaging.domain.Member;
 import ma.hdra.messaging.domain.MemberRole;
 import ma.hdra.messaging.domain.MessageType;
+import ma.hdra.users.UserDirectory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -48,18 +52,19 @@ class ConversationController {
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> add,
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> remove) {}
 
-    record MemberView(String userId, MemberRole role) {}
+    /** {@code name} is the directory's display name (story 3.3), or the id for a user it does not know. */
+    record MemberView(String userId, MemberRole role, String name) {}
 
     record ConversationView(
             String id, ConversationType type, String title, List<MemberView> members, long lastSeq, Instant updatedAt) {
 
-        static ConversationView of(Conversation c) {
+        static ConversationView of(Conversation c, Map<String, String> names) {
             return new ConversationView(
                     c.id(),
                     c.type(),
                     c.title(),
                     c.members().stream()
-                            .map(m -> new MemberView(m.userId(), m.role()))
+                            .map(m -> new MemberView(m.userId(), m.role(), names.getOrDefault(m.userId(), m.userId())))
                             .toList(),
                     c.lastSeq(),
                     c.updatedAt());
@@ -98,10 +103,26 @@ class ConversationController {
 
     private final ConversationService service;
     private final MessageHistoryService history;
+    private final UserDirectory users;
 
-    ConversationController(ConversationService service, MessageHistoryService history) {
+    ConversationController(ConversationService service, MessageHistoryService history, UserDirectory users) {
         this.service = service;
         this.history = history;
+        this.users = users;
+    }
+
+    /** One directory query for every member of every conversation in the response. */
+    private List<ConversationView> views(Collection<Conversation> conversations) {
+        var ids = conversations.stream()
+                .flatMap(c -> c.members().stream())
+                .map(Member::userId)
+                .toList();
+        var names = users.namesOf(ids);
+        return conversations.stream().map(c -> ConversationView.of(c, names)).toList();
+    }
+
+    private ConversationView view(Conversation conversation) {
+        return views(List.of(conversation)).getFirst();
     }
 
     /** 201 for a new conversation; 200 when the DIRECT conversation already existed. */
@@ -112,10 +133,10 @@ class ConversationController {
         if (request.type() == ConversationType.DIRECT) {
             var result = service.startDirect(me, request.peerId());
             return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
-                    .body(ConversationView.of(result.conversation()));
+                    .body(view(result.conversation()));
         }
         var group = service.createGroup(me, request.title(), request.memberIds());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ConversationView.of(group));
+        return ResponseEntity.status(HttpStatus.CREATED).body(view(group));
     }
 
     /** ADMINs add/remove members; any member may remove themselves to leave. Returns the updated conversation. */
@@ -124,7 +145,7 @@ class ConversationController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String id,
             @Valid @RequestBody ChangeMembersRequest request) {
-        return ConversationView.of(service.changeMembers(jwt.getSubject(), id, request.add(), request.remove()));
+        return view(service.changeMembers(jwt.getSubject(), id, request.add(), request.remove()));
     }
 
     /** Story 1.5: newest first, only what was sent after the caller joined; non-member 404. */
@@ -140,8 +161,6 @@ class ConversationController {
     @GetMapping
     List<ConversationView> list(
             @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit) {
-        return service.listFor(jwt.getSubject(), limit).stream()
-                .map(ConversationView::of)
-                .toList();
+        return views(service.listFor(jwt.getSubject(), limit));
     }
 }

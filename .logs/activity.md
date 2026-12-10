@@ -387,3 +387,10 @@
 ### [2026-12-09 16:00] [SHIP] — Story 3.0 user directory
 - Summary: feature/3.0-user-directory pushed (a28f00a, 0d65dbd, 0c9c1be); PR #15 open, CI green; awaiting user merge
 - Status: complete
+
+### [2026-12-10] [PLAN] — Story 3.3 plan (option A) confirmed ("start"); EXECUTE Batch 1 begins
+
+### [2026-12-10] [EXECUTE] — Story 3.3 Batch 1: data layer + API names
+- API: UserDirectory.namesOf; every conversation response carries members[].name (directory name, else id), one directory query per response. Tests: ConversationsApiIT 21/21 (+names case), UserDirectoryServiceTest 11/11, ModularityTest pass.
+- Web: api.ts (restApi: conversations, startDirect, searchUsers, ApiError with problem detail); db v2 `conversations` table; ConversationsRepo (refresh single-flight + follow-up, drops stale rows on a non-full page, ensure() for unknown ids, startDirect); ReceiptSender (DELIVERED/READ up to the store cursor, rising only, coalesced 300 ms, kept while offline, READ applied locally); views.ts (tickOf all-others rule, unreadCount, titles, previews, chatItems); OutboxQueue.retry; HdraClient wires them (refresh on connect, ensure on change, receipts flushed after connect sync, markRead).
+- Web tests: 115/115 (api 6, conversations 6, receipts 7, views 8, outbox retry, client +2); tsc + oxlint clean.

@@ -1,6 +1,7 @@
 package ma.hdra.users;
 
 import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.security.oauth2.jwt.Jwt;
 
@@ -15,4 +16,7 @@ public interface UserDirectory {
 
     /** The ids in {@code ids} that no user has signed in as. Empty when all are known. */
     Set<String> unknown(Collection<String> ids);
+
+    /** Story 3.3: display names of the known ids among {@code ids}; unknown ids are absent from the map. */
+    Map<String, String> namesOf(Collection<String> ids);
 }

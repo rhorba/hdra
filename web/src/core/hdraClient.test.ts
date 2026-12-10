@@ -4,7 +4,7 @@ import { HdraDb } from './db'
 import { HdraClient } from './hdraClient'
 import { MessageStore } from './messageStore'
 import { OutboxQueue } from './outbox'
-import { FakeSocket, syncOf } from '../test/fakes'
+import { FakeApi, FakeSocket, conversation, syncOf } from '../test/fakes'
 import type { Auth } from './auth'
 import type { SyncFetch } from './sync'
 
@@ -13,8 +13,9 @@ const CHAT = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 let db: HdraDb
 let n = 0
 let sync: ReturnType<typeof vi.fn<SyncFetch>>
+let api: FakeApi
 
-function client(periodicSyncMs = 60_000) {
+function client(periodicSyncMs = 60_000, receiptDelayMs = 5) {
   const socket = new ChatSocket({
     url: 'ws://x/ws',
     tokens: { getAccessToken: async () => 'tok' },
@@ -25,7 +26,16 @@ function client(periodicSyncMs = 60_000) {
   let id = 0
   const outbox = new OutboxQueue(db, (f) => socket.send(f), { newId: () => `c${++id}` })
   const store = new MessageStore(db, sync, 'youssef')
-  return new HdraClient({ me: 'youssef', socket, outbox, store, periodicSyncMs })
+  return new HdraClient({
+    me: 'youssef',
+    db,
+    api,
+    socket,
+    outbox,
+    store,
+    periodicSyncMs,
+    receiptDelayMs,
+  })
 }
 
 async function online(c: HdraClient) {
@@ -41,6 +51,7 @@ beforeEach(() => {
   FakeSocket.all = []
   db = new HdraDb(`client-${++n}`)
   sync = vi.fn<SyncFetch>().mockResolvedValue(syncOf([]))
+  api = new FakeApi()
 })
 afterEach(async () => {
   await db.delete()
@@ -130,6 +141,64 @@ describe('HdraClient', () => {
     const ws = await online(c)
     ws.drop(4409)
     expect(seen).toEqual(['connecting', 'online', 'replaced'])
+    c.stop()
+  })
+
+  it('on connect refreshes the conversations; a message for an unknown one refreshes again', async () => {
+    api.list = [conversation(CHAT)]
+    const c = client()
+    const ws = await online(c)
+    await vi.waitFor(async () => expect(await db.conversations.get(CHAT)).toBeDefined())
+    expect(api.listCalls).toBe(1)
+
+    const other = 'bbbbbbbbbbbbbbbbbbbbbbbb'
+    api.list.push(conversation(other, { peer: 'salma' }))
+    ws.receive({
+      type: 'msg',
+      conversationId: other,
+      seq: 1,
+      senderId: 'salma',
+      clientMsgId: 'x',
+      messageType: 'TEXT',
+      body: 'hi',
+      serverTs: 5,
+    })
+    await vi.waitFor(async () => expect(await db.conversations.get(other)).toBeDefined())
+    expect(api.listCalls).toBe(2)
+    c.stop()
+  })
+
+  it('reports DELIVERED for what arrives and READ for what the user looks at', async () => {
+    const c = client(60_000, 250)
+    const ws = await online(c)
+    for (const seq of [1, 2]) {
+      ws.receive({
+        type: 'msg',
+        conversationId: CHAT,
+        seq,
+        senderId: 'amina',
+        clientMsgId: `x${seq}`,
+        messageType: 'TEXT',
+        body: 'hi',
+        serverTs: 5,
+      })
+    }
+    await vi.waitFor(() =>
+      expect(ws.sent.filter((f) => f.type === 'receipt')).toEqual([
+        { type: 'receipt', conversationId: CHAT, upToSeq: 2, kind: 'DELIVERED' },
+      ]),
+    )
+
+    c.markRead(CHAT)
+    await vi.waitFor(() =>
+      expect(ws.sent.at(-1)).toEqual({
+        type: 'receipt',
+        conversationId: CHAT,
+        upToSeq: 2,
+        kind: 'READ',
+      }),
+    )
+    expect((await c.store.readState(CHAT))?.myLastReadSeq).toBe(2)
     c.stop()
   })
 

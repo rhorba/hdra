@@ -136,6 +136,22 @@ class ConversationsApiIT {
     }
 
     @Test
+    void membersCarryTheirDirectoryNameOrTheirIdWhenUnknown() throws Exception {
+        mongo.getCollection("users")
+                .updateOne(new Document("_id", "youssef"), new Document("$set", new Document("name", "Youssef T")));
+        String id = idOf(createDirect("amina", "youssef")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.members[?(@.userId=='youssef')].name").value("Youssef T")));
+
+        mongo.getCollection("users").deleteOne(new Document("_id", "youssef"));
+        mvc.perform(get(URL).with(as("amina")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].members[?(@.userId=='youssef')].name").value("youssef"))
+                .andExpect(jsonPath("$[0].members[?(@.userId=='amina')].name").value("amina"));
+    }
+
+    @Test
     void anExistingDirectConversationIsReturnedEvenIfThePeerIsNoLongerKnown() throws Exception {
         String id = idOf(createDirect("amina", "youssef").andExpect(status().isCreated()));
         mongo.getCollection("users").deleteOne(new Document("_id", "youssef"));

@@ -83,3 +83,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-12-09 09:05] [BRAINSTORM] — Story 3.0 user directory: options presented (A upsert from token on every authenticated REST/WS entry + service-level member validation; B explicit PUT /users/me from the client; C Keycloak admin/event sync); awaiting pick
 - [2026-12-09] User picked A (recommended): users module records {sub, name, email} from the token on REST entry (servlet filter after Spring Security) and on the WS auth frame, with an in-memory recently-recorded check; GET /api/v1/users?q= name-prefix search (2–64 chars, ≤20, id + name, never self, never email); ConversationService rejects unknown member ids via the users module API
+
+### [2026-12-09] [BRAINSTORM] — Story 3.3 options presented
+- A core chat (names in GET /conversations, conversations cache, list + unread + preview, messages + ticks, composer, offline banner, retry, DM picker, receipts) · B = A + group create, New-messages divider, day separators, presence dot + typing · C = B + virtualisation, Read-by panel, dark theme. Recommended A. Awaiting pick.
+- [2026-12-10] User picked A ("a"): core chat UI.

@@ -141,4 +141,30 @@ describe('OutboxQueue', () => {
     expect(entry.clientMsgId).toMatch(/^[0-9a-f-]{36}$/)
     expect(entry.createdAt).toBeGreaterThan(0)
   })
+
+  it('retry sends a failed message again with the same id, and ignores anything else', async () => {
+    const outbox = queue()
+    const entry = await outbox.enqueue('conv', 'salam')
+    await outbox.error(entry.clientMsgId, 'NOT_MEMBER')
+    sent = []
+
+    await outbox.retry(entry.clientMsgId)
+
+    expect(sent).toEqual([
+      {
+        type: 'send',
+        clientMsgId: entry.clientMsgId,
+        conversationId: 'conv',
+        messageType: 'TEXT',
+        body: 'salam',
+      },
+    ])
+    const [again] = await outbox.pending()
+    expect(again.state).toBe('pending')
+    expect(again.error).toBeUndefined()
+
+    await outbox.retry(entry.clientMsgId) // pending, not failed
+    await outbox.retry('unknown')
+    expect(sent).toHaveLength(1)
+  })
 })

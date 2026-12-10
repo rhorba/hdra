@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ConversationsRepo } from './conversations'
+import { HdraDb } from './db'
+import { MAX_CONVERSATIONS } from './api'
+import { FakeApi, conversation, deferred } from '../test/fakes'
+
+let db: HdraDb
+let api: FakeApi
+let n = 0
+
+beforeEach(() => {
+  db = new HdraDb(`conversations-${++n}`)
+  api = new FakeApi()
+})
+afterEach(async () => {
+  await db.delete()
+})
+
+const ids = async () => (await db.conversations.toArray()).map((c) => c.id).sort()
+
+describe('ConversationsRepo', () => {
+  it('a refresh stores what the server lists and drops what it no longer lists', async () => {
+    const repo = new ConversationsRepo(db, api)
+    api.list = [conversation('a'), conversation('b')]
+    await repo.refresh()
+    expect(await ids()).toEqual(['a', 'b'])
+
+    api.list = [conversation('b', { lastSeq: 3 })]
+    await repo.refresh()
+    expect(await ids()).toEqual(['b'])
+    expect((await db.conversations.get('b'))?.lastSeq).toBe(3)
+  })
+
+  it('a full page keeps rows the page did not reach', async () => {
+    const repo = new ConversationsRepo(db, api)
+    await db.conversations.put(conversation('old'))
+    api.list = Array.from({ length: MAX_CONVERSATIONS }, (_, i) => conversation(`c${i}`))
+
+    await repo.refresh()
+
+    expect(await db.conversations.get('old')).toBeDefined()
+  })
+
+  it('asks made during a refresh share one follow-up', async () => {
+    const repo = new ConversationsRepo(db, api)
+    const gate = deferred<void>()
+    const real = api.conversations.bind(api)
+    api.conversations = async () => {
+      await gate.promise
+      return real()
+    }
+
+    const first = repo.refresh()
+    const second = repo.refresh()
+    const third = repo.refresh()
+    gate.resolve()
+    await Promise.all([first, second, third])
+
+    expect(api.listCalls).toBe(2)
+  })
+
+  it('ensure refreshes only for a conversation it lacks, and asks once about one the server does not list', async () => {
+    const repo = new ConversationsRepo(db, api)
+    api.list = [conversation('a')]
+
+    await repo.ensure('a')
+    await repo.ensure('a')
+    expect(api.listCalls).toBe(1)
+
+    await repo.ensure('gone')
+    await repo.ensure('gone')
+    expect(api.listCalls).toBe(2)
+  })
+
+  it('startDirect stores the conversation it returns', async () => {
+    const repo = new ConversationsRepo(db, api)
+
+    const started = await repo.startDirect('salma')
+
+    expect(api.started).toEqual(['salma'])
+    expect(await db.conversations.get(started.id)).toEqual(started)
+  })
+
+  it('a failed refresh rejects and the next one runs', async () => {
+    const repo = new ConversationsRepo(db, api)
+    api.failNext = new Error('down')
+    await expect(repo.refresh()).rejects.toThrow('down')
+
+    api.list = [conversation('a')]
+    await repo.refresh()
+    expect(await ids()).toEqual(['a'])
+  })
+})

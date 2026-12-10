@@ -80,6 +80,16 @@ export class OutboxQueue {
     await this.db.outbox.update(clientMsgId, { state: 'failed', error: code })
   }
 
+  /** UX "Not sent, tap to retry": a failed message goes back to pending and out again with the same id. */
+  async retry(clientMsgId: string): Promise<void> {
+    const entry = await this.db.outbox.get(clientMsgId)
+    if (!entry || entry.state !== 'failed') return
+    const again: OutboxEntry = { ...entry, state: 'pending' }
+    delete again.error
+    await this.db.outbox.put(again)
+    this.transmit(again)
+  }
+
   pending(): Promise<OutboxEntry[]> {
     return this.db.outbox.orderBy('createdAt').toArray()
   }
