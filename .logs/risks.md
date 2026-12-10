@@ -61,3 +61,9 @@
 - Email stored ahead of a consumer (approved option A scope); not returned by any API.
 - Caller-record upsert is synchronous on first request per user/node/hour; acceptable on virtual threads, make async if auth latency matters.
 - Pre-3.0 members not backfilled into users (demo data only); recorded on next sign-in.
+
+### [2026-12-10] [RISK] — story 3.3 accepted residuals
+- A member removed from a group still counts toward ticks until the conversation table refreshes on the next connect (≤ ~5 min with token reconnects). Low: errs toward showing fewer blue ticks.
+- Every reconnect resends this session's highest receipts per conversation: cheap ($max no-ops), grows with conversations touched this session.
+- Conversation list preview ignores queued messages until acked.
+- Prettier flags 8–9 config files locally only, due to CRLF checkout; CI (LF) is clean.

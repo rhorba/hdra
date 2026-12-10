@@ -402,3 +402,9 @@
 - Tests: 130/130 stable over 5 runs (ChatHome 12 incl. pending→sent→delivered→read, retry, hidden-tab READ; Composer 3; App updated to a real test client); tsc + oxlint clean (fixed set-state-in-effect by deriving dialog state).
 
 ### [2026-12-10] [VERIFY] — Story 3.3 Batch 3 approved ("go ahead"); full verify started
+
+### [2026-12-10 10:30] [SHIP] — story 3.3 chat UI
+- Summary: feature/3.3-chat-ui @ 2e4bc1d pushed; PR #16 open
+- CI: run 48520721537 RED (web, racy hdraClient test) → fixed in 2e4bc1d → run 48522159950 GREEN (api + Sonar, web, images, Trivy)
+- Browser smoke on the compose stack passed; contrast fixed in bbd6d34
+- Status: complete (awaiting merge)

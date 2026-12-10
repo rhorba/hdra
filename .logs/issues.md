@@ -143,3 +143,17 @@
 - Pass: directory search finds "Youssef Test"; DM started; send → ✓ → ✓✓ → read in about 4 s; reply arrives live with name and preview; API stopped → "Offline" banner, 🕓 pending; API back → queued message flushed, then READ up to a later seq turned it read ($max cumulative); reload restores the list from Dexie, no unread badge.
 - Found and fixed: read tick #2F80ED on saffron 2.18:1 (below 3:1); dark-mode text on own bubble 2.37:1; light `--muted` on sand 4.39:1. New `--on-own*` tokens, `--read` retuned, read ticks bold (delivered vs read were indistinguishable once both inks were dark). All 18 token pairs ≥ AA.
 - Noted, not fixed: list preview ignores queued (unsent) messages until they are acked; narrow-screen layout not checked live (window maximized), covered by jsdom tests and story 3.4 Playwright.
+
+### [2026-12-10 10:10] [VERIFY] — story 3.3 chat UI (bbd6d34)
+- Tests: web 139 passed / 0 failed (Vitest, stable over 4 runs); API unit + IT BUILD SUCCESS, 0 failures
+- Mutation: web 25 mutants, 24 killed + 1 exposed a redundant guard that was removed
+- Review: independent quality review FAIL (1 high, 10 lower) → all 11 fixed with a regression test each
+- Browser: compose-stack smoke test passed (send, ticks to read, live reply, offline queue and flush, reload from cache); contrast defects found and fixed
+- Security: no new endpoints; member names come from the directory (server-side), rendered as text by React; seed credentials only on localhost Keycloak; no secrets committed
+- Status: pass
+
+### [2026-12-10 10:20] [VERIFY] — story 3.3 CI fix (test-only)
+- CI web job failed: hdraClient test read myLastReadSeq right after seeing the READ frame; the local apply follows the send by design (applying first would let the skip rule drop a READ that failed to send)
+- Fix: await markRead and wait for the local state. Tests: 139 passed / 0 failed, 5 consecutive runs; tsc and oxlint clean
+- Security: test-only change
+- Status: pass
