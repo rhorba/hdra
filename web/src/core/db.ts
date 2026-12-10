@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { ConversationView } from './api'
 import type { MemberCursor } from './protocol'
 
 /** One message as the client keeps it, whether it came live, from an ack or from sync. */
@@ -50,6 +51,8 @@ export class HdraDb extends Dexie {
   cursors!: Table<CursorRow, string>
   readState!: Table<ReadStateRow, string>
   meta!: Table<MetaRow, string>
+  /** Story 3.3: the conversations as GET /conversations last returned them (titles, members, names). */
+  conversations!: Table<ConversationView, string>
 
   constructor(userId: string) {
     super(`hdra-${userId}`)
@@ -60,6 +63,7 @@ export class HdraDb extends Dexie {
       readState: 'conversationId',
       meta: 'key',
     })
+    this.version(2).stores({ conversations: 'id' })
   }
 }
 

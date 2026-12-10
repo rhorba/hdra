@@ -5,11 +5,15 @@
   --bg: #f6f4ef;
   --panel: #ffffff;
   --text: #1c1b22;
-  --muted: #6a6875;
+  --muted: #5e5c69;
   --bubble-own: #f4b942;
+  /* Ink on the saffron bubble: dark in both modes, so every mode clears 4.5:1 (3:1 for ticks). */
+  --on-own: #1c1b22;
+  --on-own-muted: #4a4652;
+  --on-own-danger: #991b1b;
   --bubble-other: #ede6d8;
   --accent: #3c3f99;
-  --read: #2f80ed;
+  --read: #1e3a8a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,9 +23,12 @@
     --text: #eceaf4;
     --muted: #a3a1b5;
     --bubble-own: #c98f1e;
+    --on-own: #1c1b22;
+    --on-own-muted: #2e2b33;
+    --on-own-danger: #4a0b0b;
     --bubble-other: #24264a;
     --accent: #8c90f2;
-    --read: #6aa8ff;
+    --read: #172e7a;
   }
 }
 
@@ -31,6 +38,9 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-bubble-own: var(--bubble-own);
+  --color-on-own: var(--on-own);
+  --color-on-own-muted: var(--on-own-muted);
+  --color-on-own-danger: var(--on-own-danger);
   --color-bubble-other: var(--bubble-other);
   --color-accent: var(--accent);
   --color-read: var(--read);

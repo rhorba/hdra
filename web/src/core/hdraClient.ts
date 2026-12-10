@@ -1,10 +1,13 @@
+import { restApi, type HdraApi } from './api'
 import type { Auth } from './auth'
 import { ChatSocket, type SocketStatus } from './chatSocket'
 import type { ClientConfig } from './config'
+import { ConversationsRepo } from './conversations'
 import { HdraDb, deviceId } from './db'
 import { MessageStore } from './messageStore'
 import { OutboxQueue } from './outbox'
 import type { ServerFrame } from './protocol'
+import { ReceiptSender } from './receipts'
 import { httpSync, type SyncFetch } from './sync'
 
 /** Periodic sync while connected (system design §failure modes: repairs a lost live push even without a new message). */
@@ -12,10 +15,13 @@ export const PERIODIC_SYNC_MS = 60_000
 
 export interface ClientParts {
   me: string
+  db: HdraDb
+  api: HdraApi
   socket: ChatSocket
   outbox: OutboxQueue
   store: MessageStore
   periodicSyncMs?: number
+  receiptDelayMs?: number
 }
 
 /**
@@ -24,8 +30,13 @@ export interface ClientParts {
  */
 export class HdraClient {
   readonly me: string
+  /** Story 3.3: the screens read it through live queries. */
+  readonly db: HdraDb
+  readonly api: HdraApi
   readonly store: MessageStore
   readonly outbox: OutboxQueue
+  readonly conversations: ConversationsRepo
+  readonly receipts: ReceiptSender
   private readonly socket: ChatSocket
   private readonly periodicSyncMs: number
   private periodic: ReturnType<typeof setInterval> | null = null
@@ -33,12 +44,22 @@ export class HdraClient {
 
   constructor(parts: ClientParts) {
     this.me = parts.me
+    this.db = parts.db
+    this.api = parts.api
     this.socket = parts.socket
     this.outbox = parts.outbox
     this.store = parts.store
     this.periodicSyncMs = parts.periodicSyncMs ?? PERIODIC_SYNC_MS
+    this.conversations = new ConversationsRepo(parts.db, parts.api)
+    this.receipts = new ReceiptSender(parts.store, (frame) => parts.socket.send(frame), parts.me, {
+      delayMs: parts.receiptDelayMs,
+    })
     this.unsubscribe.push(
       this.socket.onFrame((frame) => void this.handle(frame).catch(() => undefined)),
+      this.store.onChange((conversationId) => {
+        this.receipts.noteChange(conversationId)
+        void this.conversations.ensure(conversationId).catch(() => undefined)
+      }),
     )
   }
 
@@ -47,7 +68,7 @@ export class HdraClient {
     const socket = new ChatSocket({ url: config.wsUrl, tokens: auth, deviceId: await deviceId(db) })
     const outbox = new OutboxQueue(db, (frame) => socket.send(frame))
     const store = new MessageStore(db, fetchSync ?? httpSync(config.apiUrl, auth), me)
-    return new HdraClient({ me, socket, outbox, store })
+    return new HdraClient({ me, db, api: restApi(config.apiUrl, auth), socket, outbox, store })
   }
 
   get status(): SocketStatus {
@@ -72,8 +93,14 @@ export class HdraClient {
     if (this.periodic) clearInterval(this.periodic)
     this.periodic = null
     this.outbox.stop()
+    this.receipts.stop()
     this.socket.stop()
     for (const off of this.unsubscribe.splice(0)) off()
+  }
+
+  /** The user is looking at this conversation: report READ up to what is held (story 3.3). */
+  markRead(conversationId: string): Promise<void> {
+    return this.receipts.markRead(conversationId)
   }
 
   /** Queued at once (survives a reload) and sent when the socket is up. */
@@ -85,7 +112,10 @@ export class HdraClient {
     switch (frame.type) {
       case 'authenticated':
         await this.outbox.flush()
-        await this.store.requestSync('full')
+        this.receipts.resendAfterReconnect()
+        // A failed sync or refresh must not hold back the receipts (3.3 review).
+        await Promise.allSettled([this.store.requestSync('full'), this.conversations.refresh()])
+        await this.receipts.flush()
         return
       case 'ack': {
         const entry = await this.outbox.ack(frame.clientMsgId)

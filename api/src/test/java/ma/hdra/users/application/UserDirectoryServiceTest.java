@@ -47,6 +47,16 @@ class UserDirectoryServiceTest {
             return found;
         }
 
+        final List<Collection<String>> nameQueries = new ArrayList<>();
+
+        @Override
+        public Map<String, String> namesOf(Collection<String> asked) {
+            nameQueries.add(List.copyOf(asked));
+            var names = new java.util.HashMap<String, String>();
+            asked.stream().filter(ids::contains).forEach(id -> names.put(id, "name of " + id));
+            return names;
+        }
+
         @Override
         public List<UserSummary> searchByNamePrefix(String prefixLower, String excludeId, int limit) {
             lastPrefix = prefixLower;
@@ -179,6 +189,15 @@ class UserDirectoryServiceTest {
         assertThat(service.unknown(List.of("u-1", "u-2", "u-2", "u-3"))).containsExactly("u-2", "u-3");
         assertThat(service.unknown(List.of("u-1"))).isEmpty();
         assertThat(service.unknown(List.of())).isEmpty();
+    }
+
+    @Test
+    void namesOfAsksOnceForDistinctIdsAndSkipsAnEmptyAsk() {
+        service.record(token("u-1", Map.of()));
+
+        assertThat(service.namesOf(List.of("u-1", "u-1", "u-2"))).isEqualTo(Map.of("u-1", "name of u-1"));
+        assertThat(service.namesOf(List.of())).isEmpty();
+        assertThat(repo.nameQueries).containsExactly(List.of("u-1", "u-2"));
     }
 
     @Test

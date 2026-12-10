@@ -8,8 +8,10 @@ import com.mongodb.client.model.Updates;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import ma.hdra.users.application.UserRepository;
@@ -49,6 +51,16 @@ class MongoUserRepository implements UserRepository {
                 .projection(Projections.include("_id"))
                 .forEach(d -> found.add(d.getString("_id")));
         return found;
+    }
+
+    @Override
+    public Map<String, String> namesOf(Collection<String> ids) {
+        var names = new HashMap<String, String>();
+        mongo.getCollection(COLLECTION)
+                .find(Filters.in("_id", ids))
+                .projection(Projections.include("name"))
+                .forEach(d -> names.put(d.getString("_id"), d.getString("name")));
+        return names;
     }
 
     /**

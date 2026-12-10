@@ -51,6 +51,11 @@ throttle → members → node channels).
   `/ws`, so the API needs no CORS.
 - TanStack Query for REST; Zustand for UI state; Tailwind CSS. No Redux (YAGNI).
 
+Story 3.3 screens (`web/src/chat`) read IndexedDB through Dexie live queries, so a live message, ack, receipt or sync
+reaches the screen without extra wiring. The client keeps a `conversations` table (GET /conversations, refreshed on connect and when a message
+arrives for an unknown conversation) and a `ReceiptSender` that reports DELIVERED and READ up to the store's gap-free cursor, rising only and
+coalesced (300 ms); READ is sent only while a conversation is open and the tab is visible.
+
 ### ADR-6: Spring AI behind an `AiSummaryPort`
 The provider is chosen by configuration (Anthropic, OpenAI or Ollama). The prompt receives only the last ≤ 200 unread messages, decrypted in memory, and nothing is stored.
 

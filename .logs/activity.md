@@ -381,3 +381,24 @@
 - Independent review: PASS, 0 critical/high; doc fixes applied for findings 1–3; 4 (email kept, approved scope) and 5 (sync write) accepted → risks.md.
 
 ### [2026-12-09 15:40] [CI] — PR #15 red: SonarCloud quality gate (new reliability rating C: 4× java:S8745, two @BeforeEach in one class). Tests green in CI. Fix: registration folded into each class's single @BeforeEach.
+
+### [2026-12-09 16:00] [CI] — PR #15 green: api verify + SonarCloud, images + Trivy, security Trivy, web all pass
+
+### [2026-12-09 16:00] [SHIP] — Story 3.0 user directory
+- Summary: feature/3.0-user-directory pushed (a28f00a, 0d65dbd, 0c9c1be); PR #15 open, CI green; awaiting user merge
+- Status: complete
+
+### [2026-12-10] [PLAN] — Story 3.3 plan (option A) confirmed ("start"); EXECUTE Batch 1 begins
+
+### [2026-12-10] [EXECUTE] — Story 3.3 Batch 1: data layer + API names
+- API: UserDirectory.namesOf; every conversation response carries members[].name (directory name, else id), one directory query per response. Tests: ConversationsApiIT 21/21 (+names case), UserDirectoryServiceTest 11/11, ModularityTest pass.
+- Web: api.ts (restApi: conversations, startDirect, searchUsers, ApiError with problem detail); db v2 `conversations` table; ConversationsRepo (refresh single-flight + follow-up, drops stale rows on a non-full page, ensure() for unknown ids, startDirect); ReceiptSender (DELIVERED/READ up to the store cursor, rising only, coalesced 300 ms, kept while offline, READ applied locally); views.ts (tickOf all-others rule, unreadCount, titles, previews, chatItems); OutboxQueue.retry; HdraClient wires them (refresh on connect, ensure on change, receipts flushed after connect sync, markRead).
+- Web tests: 115/115 (api 6, conversations 6, receipts 7, views 8, outbox retry, client +2); tsc + oxlint clean.
+
+### [2026-12-10] [EXECUTE] — Story 3.3 Batch 2 approved ("go ahead")
+
+### [2026-12-10] [EXECUTE] — Story 3.3 Batch 2: chat screens
+- web/src/chat: useLiveQuery (Dexie liveQuery), queries (conversationSummaries, chatData), ConversationList (title/preview/unread, newest first, empty state), ChatView (header + back, marks READ while open and the tab visible), MessageList (role=log polite, own/other bubbles, group sender names, unreadable text, ticks with sr-only labels, "Not sent, tap to retry"), Composer (Enter/Shift+Enter/IME, blank disabled, 4000 max, restore on failure), OfflineBanner (journey 3 copy), NewChatDialog (debounced search from 2 chars, aborts stale searches, server detail on failure, Escape/close, focus returns), ChatHome (two screens narrow, split md+). App renders ChatHome; header status shortened.
+- Tests: 130/130 stable over 5 runs (ChatHome 12 incl. pending→sent→delivered→read, retry, hidden-tab READ; Composer 3; App updated to a real test client); tsc + oxlint clean (fixed set-state-in-effect by deriving dialog state).
+
+### [2026-12-10] [VERIFY] — Story 3.3 Batch 3 approved ("go ahead"); full verify started

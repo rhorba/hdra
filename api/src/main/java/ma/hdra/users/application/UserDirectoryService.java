@@ -90,6 +90,12 @@ public class UserDirectoryService implements UserDirectory {
         return asked;
     }
 
+    @Override
+    public Map<String, String> namesOf(Collection<String> ids) {
+        var asked = new LinkedHashSet<>(ids);
+        return asked.isEmpty() ? Map.of() : users.namesOf(asked);
+    }
+
     /** Story 3.0: name prefix search for the new-chat picker; never lists the caller. */
     public List<UserSummary> search(String me, String q, int limit) {
         var prefix = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);

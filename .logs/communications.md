@@ -68,3 +68,8 @@
 - Track: Standard (new Modulith module + collection/migration + validation change on an authz-sensitive path). Lead: backend-dev; DBA (collection, index), security-engineer (enumeration, PII), test impact: 17 test files create conversations with ad-hoc user ids
 - Env: none new (claims come from the existing Keycloak token: sub, name/preferred_username, email)
 - Note: seed users exist in Keycloak but only enter the directory on first sign-in
+
+### [2026-12-09] [UNDERSTAND] — Story 3.3 chat UI
+- User merged PR #15 ("merged"); 3.3 starts on feature/3.3-chat-ui (log commit cherry-picked).
+- Track: Standard (frontend + UX/UI + a small API change). No new env vars.
+- Gaps found: web client sends no receipts; no conversation metadata on the client; no way to turn user ids into names (directory is prefix search only).
