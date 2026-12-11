@@ -87,3 +87,9 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-09] [BRAINSTORM] — Story 3.3 options presented
 - A core chat (names in GET /conversations, conversations cache, list + unread + preview, messages + ticks, composer, offline banner, retry, DM picker, receipts) · B = A + group create, New-messages divider, day separators, presence dot + typing · C = B + virtualisation, Read-by panel, dark theme. Recommended A. Awaiting pick.
 - [2026-12-10] User picked A ("a"): core chat UI.
+
+### [2026-12-11 09:10] [DECISION] � 3.4 E2E placement
+- Chosen: Balanced. Playwright in web/e2e, local npm run e2e + separate CI job (compose + 1 API replica + Vite), videos/traces on failure, non-blocking until stable.
+- Rejected: local-only (no regression net); two-replica browser run (CrossNodeDeliveryIT already covers it, YAGNI).
+- Also: add karim@hdra.local to the realm seed for the group scenario.
+

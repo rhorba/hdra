@@ -402,3 +402,16 @@
 - Tests: 130/130 stable over 5 runs (ChatHome 12 incl. pending→sent→delivered→read, retry, hidden-tab READ; Composer 3; App updated to a real test client); tsc + oxlint clean (fixed set-state-in-effect by deriving dialog state).
 
 ### [2026-12-10] [VERIFY] — Story 3.3 Batch 3 approved ("go ahead"); full verify started
+
+### [2026-12-11 09:20] [PLAN] � story 3.4 Playwright E2E
+- Batch 1 setup (karim seed, Playwright config, helpers); Batch 2 scenarios (1:1 ticks, second device, offline, group read-by via API, mobile); Batch 3 CI job + VERIFY + PR.
+- Group created through the API (no group UI yet); 'Read by N of M' panel deferred.
+- Status: approved
+
+
+### [2026-12-11 10:40] [EXECUTE] � 3.4 batches 1+2: Playwright setup + scenarios
+- karim seeded in the realm; Playwright 1.66 (Chromium), users setup project, desktop + phone projects, tsconfig.e2e.json, vitest scoped to src/.
+- Scenarios: 1:1 sent->delivered->read, second device, offline->online (socket cut via routeWebSocket: Chromium offline keeps open WS), group read-by (group via API), phone layout.
+- compose: HDRA_MONGO_DB override so E2E runs use hdra_e2e, not the dev DB.
+- Local: 8/8 pass; --repeat-each 3: 18/18.
+

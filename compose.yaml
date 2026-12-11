@@ -84,7 +84,8 @@ services:
     image: hdra-api:local
     profiles: [app]
     environment:
-      MONGO_URI: mongodb://mongo:27017/hdra?replicaSet=rs0
+      # HDRA_MONGO_DB=hdra_e2e keeps Playwright runs (story 3.4) out of the dev database.
+      MONGO_URI: mongodb://mongo:27017/${HDRA_MONGO_DB:-hdra}?replicaSet=rs0
       REDIS_URL: redis://redis:6379
       KAFKA_BOOTSTRAP: kafka:29092
       OIDC_ISSUER_URI: http://localhost:8181/realms/hdra
