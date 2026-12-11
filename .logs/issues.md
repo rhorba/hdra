@@ -143,3 +143,9 @@
 - Pass: directory search finds "Youssef Test"; DM started; send → ✓ → ✓✓ → read in about 4 s; reply arrives live with name and preview; API stopped → "Offline" banner, 🕓 pending; API back → queued message flushed, then READ up to a later seq turned it read ($max cumulative); reload restores the list from Dexie, no unread badge.
 - Found and fixed: read tick #2F80ED on saffron 2.18:1 (below 3:1); dark-mode text on own bubble 2.37:1; light `--muted` on sand 4.39:1. New `--on-own*` tokens, `--read` retuned, read ticks bold (delivered vs read were indistinguishable once both inks were dark). All 18 token pairs ≥ AA.
 - Noted, not fixed: list preview ignores queued (unsent) messages until they are acked; narrow-screen layout not checked live (window maximized), covered by jsdom tests and story 3.4 Playwright.
+
+### [2026-12-11 11:30] [VERIFY] � story 3.4 Playwright E2E + CI job
+- Tests: E2E 8/8 passed locally (repeat-each 3: 18/18); web unit 139/139 passed; build ok; oxlint + prettier clean (EOL-insensitive; CRLF-only warnings are the known local issue).
+- Security: pass. Only new credential is the local seed user karim (same pattern as amina/youssef); CI master key generated per run, never printed; no event data interpolated into scripts; job inherits contents: read. Trivy runs in CI (not installed locally).
+- Status: pass
+

@@ -10,3 +10,5 @@ bash.exe.stackdump
 .terraform/
 *.tfstate*
 coverage/
+# Playwright videos (CTS rule 9): kept locally, logged in .logs/activity.md
+.recordings/

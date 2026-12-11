@@ -1,5 +1,6 @@
 import {
   expect,
+  test,
   type Browser,
   type BrowserContext,
   type Locator,
@@ -31,6 +32,9 @@ export function unique(label: string): string {
   return `${label} ${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
 }
 
+/** Numbers each device's video folder: a user can have two devices in one test. */
+let devicesOpened = 0
+
 /** Signs in through the real Keycloak page and waits for the socket to be online. */
 export async function signIn(
   browser: Browser,
@@ -42,7 +46,14 @@ export async function signIn(
   } = {},
 ): Promise<Device> {
   const user = USERS[key]
-  const context = await browser.newContext(options.context)
+  // config `video` covers fixture contexts only; these are opened by hand, one per user or device.
+  const record = process.env.E2E_VIDEO === 'on' || !!process.env.CI
+  const context = await browser.newContext({
+    ...options.context,
+    ...(record && {
+      recordVideo: { dir: test.info().outputPath(`video-${++devicesOpened}-${key}`) },
+    }),
+  })
   await options.beforeOpen?.(context)
   const page = await context.newPage()
   let bearer = ''

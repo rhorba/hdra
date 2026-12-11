@@ -3,10 +3,8 @@ import { defineConfig, devices } from '@playwright/test'
 /**
  * Story 3.4 (test strategy: E2E): real Keycloak, API and Vite, one browser context per user or device.
  * Needs the compose stack and an API on HDRA_API_TARGET (default http://localhost:8080).
- * E2E_VIDEO=on keeps a video of every test (CTS rule 9); otherwise only failures keep one.
+ * E2E_VIDEO=on (and CI) records a video per device per test, see signIn in e2e/helpers.ts (CTS rule 9).
  */
-const video = process.env.E2E_VIDEO === 'on' ? 'on' : 'retain-on-failure'
-
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
@@ -21,7 +19,6 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
-    video,
   },
   projects: [
     { name: 'users', testMatch: '**/users.setup.ts' },

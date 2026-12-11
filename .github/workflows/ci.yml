@@ -79,6 +79,64 @@ jobs:
         run: npm run test:coverage
       - run: npm run build
 
+  e2e:
+    # Story 3.4: Playwright against the real stack (compose infra + one API replica + Vite). Non-blocking while it
+    # proves stable; make it required once it has stayed green for a sprint.
+    name: e2e — Playwright (two users + second device)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: api image (Jib, to the local Docker daemon)
+        working-directory: api
+        run: ./mvnw -B -ntp -DskipTests package jib:dockerBuild -Djib.to.image=hdra-api:local
+      - name: Stack up (infra + one API replica)
+        run: |
+          # A throwaway key: this run's messages are never read again.
+          HDRA_MASTER_KEY="$(openssl rand -base64 32)"
+          export HDRA_MASTER_KEY
+          docker compose --profile app up -d --wait --scale app=1
+          PORT="$(docker compose port app 8080 | sed 's/.*://')"
+          echo "HDRA_API_TARGET=http://localhost:$PORT" >> "$GITHUB_ENV"
+          # Up means the API answers; an unauthenticated call gets 401 once security is wired.
+          for _ in $(seq 1 60); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/api/v1/conversations" || true)"
+            [ "$code" = "401" ] && exit 0
+            sleep 2
+          done
+          echo "::error::API did not come up"; docker compose logs app; exit 1
+      - name: Install web deps + Chromium
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Playwright
+        working-directory: web
+        run: npm run e2e
+      - name: Stack logs
+        if: failure()
+        run: docker compose --profile app logs --no-color --tail 300 > compose.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-reports
+          path: |
+            web/test-results/
+            web/playwright-report/
+            compose.log
+          retention-days: 7
+
   security:
     name: security — Trivy (deps + secrets)
     runs-on: ubuntu-latest

@@ -415,3 +415,10 @@
 - compose: HDRA_MONGO_DB override so E2E runs use hdra_e2e, not the dev DB.
 - Local: 8/8 pass; --repeat-each 3: 18/18.
 
+
+### [2026-12-11 11:25] [EXECUTE] — 3.4 batch 3: CI e2e job + recordings
+- ci.yml: e2e job (Jib image, compose --wait, 1 API replica, Playwright, reports + compose log on failure), continue-on-error until stable.
+- Videos via recordVideo per device context (config video covers fixture contexts only).
+- VIDEO_RECORDED: .recordings/s3-e2e-2026-12-11/ (11 webm: 1:1, second device, offline, group, phone). .recordings/ gitignored.
+- Stale Vite lock (dead PID reused by WmiPrvSE) removed from node_modules/.vite/lock.
+

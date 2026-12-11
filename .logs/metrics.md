@@ -18,3 +18,7 @@
 - [2026-12-08] Coverage: 97% (story 3.2 web, Vitest v8: statements 97.41, branches 92.55, functions 95.32, lines 99.72; API unchanged at 96.1%)
 - [2026-12-09] Coverage: 96% — story 3.0, JaCoCo lines 96.44% / instructions 97.70% (unit + IT); users module 100% lines
 - [2026-12-09] Coverage: 96% — story 3.0 CI fix, test-only change; last measured JaCoCo lines 96.44%
+
+- [2026-12-11] Coverage: 97.86% (web statements; lines 99.38%, branches 94.77%) � story 3.4 adds tests only, api unchanged
+- [2026-12-11] E2E: 5 scenarios + 3 setup, 41-66 s locally
+
