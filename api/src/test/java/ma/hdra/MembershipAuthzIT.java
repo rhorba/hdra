@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -14,8 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import ma.hdra.media.application.MediaStore;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.FanoutReady;
 import ma.hdra.support.KnownUsers;
@@ -60,6 +66,7 @@ class MembershipAuthzIT {
             "PATCH /api/v1/conversations/{id}/members",
             "POST /api/v1/sync",
             "POST /api/v1/media/presign",
+            "GET /api/v1/media/{conversationId}/{mediaId}",
             "frame send",
             "frame receipt",
             "frame typing");
@@ -97,6 +104,9 @@ class MembershipAuthzIT {
 
     @Autowired
     ma.hdra.messaging.MessageSender sender;
+
+    @Autowired
+    MediaStore mediaStore;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -167,6 +177,30 @@ class MembershipAuthzIT {
     }
 
     @Test
+    void viewingMediaIsRefusedAlikeAndNoUrlIsIssued() throws Exception {
+        givenAGroupWithAMessage();
+        // Story 4.1: a real image in the group, so an outsider's 404 cannot mean "nothing there".
+        var mediaId = UUID.randomUUID().toString();
+        var key = "media/" + conversationId + "/" + mediaId;
+        var put = mediaStore.presignPut(key, "image/png", 3, Duration.ofMinutes(1));
+        var stored = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(put.url())
+                                .header("Content-Type", "image/png")
+                                .PUT(HttpRequest.BodyPublishers.ofByteArray(new byte[] {1, 2, 3}))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(stored.statusCode()).isEqualTo(200);
+
+        var answers = refusedAlikeOverRest(a -> get("/api/v1/media/" + a.conversationId() + "/" + mediaId));
+        assertThat(answers.values())
+                .allSatisfy(answer -> assertThat(answer)
+                        .contains("Conversation not found.")
+                        .doesNotContain("\"url\"")
+                        .doesNotContain("X-Amz"));
+    }
+
+    @Test
     void syncIgnoresACursorTheCallerHasNoRightToAlike() throws Exception {
         givenAGroupWithAMessage();
         // The stranger has a conversation of their own with a message, so their answer is not trivially empty.
@@ -174,7 +208,7 @@ class MembershipAuthzIT {
                 .startDirect(stranger, admin + "-friend")
                 .conversation()
                 .id();
-        assertThat(sender.send(stranger, "phone", own, "own-1", "mine"))
+        assertThat(sender.send(stranger, "phone", own, "own-1", new Content.Text("mine")))
                 .isInstanceOf(ma.hdra.messaging.MessageSender.Result.Ack.class);
         var before = conversation();
 

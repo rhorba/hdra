@@ -63,7 +63,8 @@ class LocalPush {
                 event.clientMsgId(),
                 event.messageType(),
                 body.get(),
-                event.createdAt().toEpochMilli())));
+                event.createdAt().toEpochMilli(),
+                event.media())));
         send(payload.targets(), frame);
     }
 

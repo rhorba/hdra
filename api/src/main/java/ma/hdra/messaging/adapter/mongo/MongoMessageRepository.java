@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import ma.hdra.messaging.MessageSender.Result.Ack;
 import ma.hdra.messaging.application.MessageRepository;
 import ma.hdra.messaging.domain.Message;
+import ma.hdra.messaging.domain.MessageMedia;
 import ma.hdra.messaging.domain.MessageType;
 import org.bson.Document;
 import org.bson.types.Binary;
@@ -127,7 +128,37 @@ class MongoMessageRepository implements MessageRepository {
                 MessageType.valueOf(d.getString("type")),
                 bodyEnc(d),
                 keyVersion(d),
-                d.getDate("createdAt").toInstant());
+                d.getDate("createdAt").toInstant(),
+                media(d.get("media", Document.class)));
+    }
+
+    /** M008 requires every field but {@code thumbKey} whenever {@code media} is present. */
+    private static MessageMedia media(Document m) {
+        if (m == null) {
+            return null;
+        }
+        return new MessageMedia(
+                m.getString("key"),
+                m.getString("mime"),
+                m.get("size", Number.class).longValue(),
+                m.get("w", Number.class).intValue(),
+                m.get("h", Number.class).intValue(),
+                m.getString("thumbKey"),
+                MessageMedia.Status.valueOf(m.getString("status")));
+    }
+
+    /** {@code thumbKey} is left out until there is one: M008 types it as a string, so null would fail validation. */
+    private static Document mediaDocument(MessageMedia media) {
+        var doc = new Document("key", media.key())
+                .append("mime", media.mime())
+                .append("size", media.size())
+                .append("w", media.w())
+                .append("h", media.h())
+                .append("status", media.status().name());
+        if (media.thumbKey() != null) {
+            doc.append("thumbKey", media.thumbKey());
+        }
+        return doc;
     }
 
     /** Int32 as written by insert, but read as any number so a hand-written Int64 cannot fail the page. */
@@ -152,6 +183,9 @@ class MongoMessageRepository implements MessageRepository {
                 .append("bodyEnc", new Binary(message.bodyEnc()))
                 .append("keyVersion", message.keyVersion())
                 .append("createdAt", Date.from(message.createdAt()));
+        if (message.media() != null) {
+            doc.append("media", mediaDocument(message.media()));
+        }
         try {
             mongo.getCollection("messages").withWriteConcern(DURABLE).insertOne(doc);
             return new Ack(message.seq(), message.createdAt());

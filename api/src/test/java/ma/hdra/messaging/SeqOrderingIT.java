@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.KnownUsers;
@@ -53,7 +54,8 @@ class SeqOrderingIT {
                     start.await();
                     var seqs = new ArrayList<Long>();
                     for (int m = 0; m < PER_SENDER; m++) {
-                        var result = sender.send(user, "d-1", conversationId, user + "-" + m, "message " + m);
+                        var result = sender.send(
+                                user, "d-1", conversationId, user + "-" + m, new Content.Text("message " + m));
                         seqs.add(((Result.Ack) result).seq());
                     }
                     return seqs;

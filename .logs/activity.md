@@ -448,3 +448,13 @@
 - Spec review: FAIL (SDK netty-nio-client still bundled; credential chain skipped profile/web-identity/container) -> fixed -> PASS.
 - Quality review: PASS; mediums: fail-unsafe S3_ENDPOINT default + implicit local identity (fixing: blank default, explicit S3_LOCAL_IDENTITY opt-in), presign not rate-limited (story 4.3), SeaweedFS in every IT context (accepted). Lows: single credentials bean, imports (fixing).
 
+
+### [2026-12-11 16:05] [EXECUTE] - 4.1 Batch 2 (tasks 2.1-2.4) dispatched
+- HANDOFF orchestrator -> cts:implementer (backend-dev): IMAGE schema + M008, send IMAGE with HEAD check, media {id,mime,size,w,h} in MessageStored/NodePayload/msg/history/sync, GET /media/{c}/{id}?variant -> {url, expiresAt}.
+- Boundary decision: messaging exposes a public SPI (MediaObjects-style) implemented by media, so messaging never depends on media (no Modulith cycle). Membership is checked before the HEAD so a non-member cannot learn whether an object exists.
+
+### [2026-12-11 17:10] [EXECUTE] - 4.1 Batch 2 image messages implemented and reviewed
+- cts:implementer: MessageMedia + M008 validator, MessageSender.Content (Text|Image), SPI messaging.MediaObjects implemented by media.MediaObjectsService (HEAD after membership), media {id,mime,size,w,h} in MessageStored/Msg/history/sync, GET /api/v1/media/{c}/{id}?variant -> {url, expiresAt} with {key}-thumb fallback (MediaKeys). ImageMessageIT, GatewayHandlerSendTest, MediaObjects/MediaView tests, SchemaIntegrityIT + MediaPresignIT + MembershipAuthzIT cases.
+- Full verify (orchestrator, -Xmx1g after the implementer's run was killed for memory): BUILD SUCCESS, 179 unit + 230 IT, lines 96.70%.
+- Spec review: PASS. Quality review: PASS; mediums being applied (drop test-only public send(String) overload; mapping moved to MessageMedia.toWire()). Lows accepted: float-as-int coercion on w/h (range-checked, thumbnail job measures real size), later joiner can view pre-join media by UUID (unguessable), old node pushes IMAGE without media during rollout (sync heals), two HEADs per thumb view (replace with message thumbKey later).
+- Deviation accepted: blank TEXT now INVALID with clientMsgId (web outbox already blocks blank bodies).

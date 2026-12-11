@@ -97,6 +97,70 @@ class SchemaIntegrityIT {
         assertThatThrownBy(() -> mongo.insert(video, "messages")).hasMessageContaining(VALIDATION_FAILED);
     }
 
+    // --- messages: media (M008, story 4.1) -------------------------------------------------------------------------
+
+    @Test
+    void theMediaValidatorRanAtStartup() {
+        assertThat(mongo.getCollection("migrations")
+                        .find(new Document("_id", "008-messages-validator-media"))
+                        .first())
+                .isNotNull();
+    }
+
+    @Test
+    void aTextMessageStillNeedsNoMedia() {
+        assertThatCode(() -> insertMessage("c1", 1, "amina", "m-1")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void acceptsAnImageMessageWithWellFormedMedia() {
+        assertThatCode(() -> mongo.insert(image(media()), "messages")).doesNotThrowAnyException();
+        assertThatCode(() -> mongo.insert(
+                        image(media().append("thumbKey", "media/c1/x-thumb").append("status", "READY"))
+                                .append("seq", 2L)
+                                .append("clientMsgId", "m-2"),
+                        "messages"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsMediaMissingARequiredField() {
+        for (var field : List.of("key", "mime", "size", "w", "h", "status")) {
+            var media = media();
+            media.remove(field);
+
+            assertThatThrownBy(() -> mongo.insert(image(media), "messages"))
+                    .as(field)
+                    .hasMessageContaining(VALIDATION_FAILED);
+        }
+    }
+
+    @Test
+    void rejectsMediaWithABadValue() {
+        var bad = List.of(
+                media().append("mime", "image/gif"),
+                media().append("size", 0L),
+                media().append("size", "10"),
+                media().append("w", 0),
+                media().append("h", -1),
+                media().append("w", 1.5),
+                media().append("key", 7),
+                media().append("thumbKey", 7),
+                media().append("status", "DONE"));
+        for (var media : bad) {
+            assertThatThrownBy(() -> mongo.insert(image(media), "messages"))
+                    .as("%s", media)
+                    .hasMessageContaining(VALIDATION_FAILED);
+        }
+    }
+
+    @Test
+    void rejectsMediaThatIsNotAnObject() {
+        var image = message("c1", 1, "amina", "m-1").append("type", "IMAGE").append("media", "media/c1/x");
+
+        assertThatThrownBy(() -> mongo.insert(image, "messages")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
     // --- conversations --------------------------------------------------------------------------------------------
 
     @Test
@@ -235,6 +299,19 @@ class SchemaIntegrityIT {
                 .append("bodyEnc", new byte[] {1, 2, 3})
                 .append("keyVersion", 1)
                 .append("createdAt", new Date());
+    }
+
+    private static Document image(Document media) {
+        return message("c1", 1, "amina", "m-1").append("type", "IMAGE").append("media", media);
+    }
+
+    private static Document media() {
+        return new Document("key", "media/c1/0b6e9a52-4f0e-4f7e-9a51-1b2c3d4e5f60")
+                .append("mime", "image/png")
+                .append("size", 2048L)
+                .append("w", 640)
+                .append("h", 480)
+                .append("status", "PENDING");
     }
 
     private static Document direct(String directKey, String... userIds) {

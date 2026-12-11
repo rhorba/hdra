@@ -1,6 +1,6 @@
 package ma.hdra.media.application;
 
-/** A presign request that breaks a media rule; the web adapter maps {@link Kind} to an HTTP status. */
+/** A media request that breaks a rule; the web adapter maps {@link Kind} to an HTTP status. */
 public class MediaRuleException extends RuntimeException {
 
     public enum Kind {
@@ -26,5 +26,10 @@ public class MediaRuleException extends RuntimeException {
     /** Also used for non-members and malformed ids, so a conversation's existence is not revealed (security doc §1). */
     static MediaRuleException notFound() {
         return new MediaRuleException(Kind.NOT_FOUND, "Conversation not found.");
+    }
+
+    /** Only ever said to a member: they may know whether something was uploaded to their conversation. */
+    static MediaRuleException mediaNotFound() {
+        return new MediaRuleException(Kind.NOT_FOUND, "Media not found.");
     }
 }

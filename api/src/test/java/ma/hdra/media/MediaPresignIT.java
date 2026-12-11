@@ -2,6 +2,7 @@ package ma.hdra.media;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.net.URI;
@@ -14,6 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.media.application.MediaKeys;
 import ma.hdra.media.application.MediaProperties;
 import ma.hdra.media.application.MediaStore;
 import ma.hdra.messaging.application.ConversationService;
@@ -35,6 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Story 4.1: {@code POST /api/v1/media/presign} against a real SeaweedFS (ADR-8). The URL is checked by uploading to it
  * over real HTTP: the declared type and exact size succeed, anything else is refused by the store's signature check.
+ * {@code GET /api/v1/media/{conversationId}/{mediaId}} is checked by downloading from the URL it gives.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -169,6 +172,99 @@ class MediaPresignIT {
         assertThat(get.expiresAt()).isAfter(Instant.now().plus(Duration.ofMinutes(9)));
     }
 
+    // --- GET /api/v1/media/{conversationId}/{mediaId}: a view URL ----------------------------------------------
+
+    @Test
+    void aMemberGetsATenMinuteUrlThatDownloadsTheImage() throws Exception {
+        var bytes = bytes(700);
+        var mediaId = uploaded("media-amina", "image/png", bytes);
+        var before = Instant.now();
+
+        var answer = view("media-youssef", family, mediaId, null);
+
+        assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
+        var body = json.readTree(answer.getContentAsString());
+        assertThat(body.properties()).hasSize(2);
+        assertThat(Instant.ofEpochMilli(body.get("expiresAt").asLong()))
+                .isBetween(
+                        before.plus(Duration.ofMinutes(10)).minusSeconds(1),
+                        Instant.now().plus(Duration.ofMinutes(10)).plusSeconds(1));
+        var download = download(body.get("url").asString());
+        assertThat(download.statusCode()).isEqualTo(200);
+        assertThat(download.body()).isEqualTo(bytes);
+        assertThat(view("media-youssef", family, mediaId, "full").getContentAsString())
+                .contains("/media/" + family + "/" + mediaId + "?");
+    }
+
+    @Test
+    void theThumbnailVariantFallsBackToTheFullImageUntilAThumbnailExists() throws Exception {
+        var bytes = bytes(300);
+        var mediaId = uploaded("media-amina", JPEG, bytes);
+
+        var before = json.readTree(view("media-amina", family, mediaId, "thumb").getContentAsString());
+        assertThat(URI.create(before.get("url").asString()).getPath()).endsWith("/" + mediaId);
+        assertThat(download(before.get("url").asString()).body()).isEqualTo(bytes);
+
+        // What the thumbnail job will write (batch 3).
+        var thumb = bytes(20);
+        var thumbKey = MediaKeys.thumbKeyOf("media/" + family + "/" + mediaId);
+        var put = store.presignPut(thumbKey, JPEG, thumb.length, Duration.ofMinutes(1));
+        assertThat(http.send(
+                                HttpRequest.newBuilder(put.url())
+                                        .header("Content-Type", JPEG)
+                                        .PUT(HttpRequest.BodyPublishers.ofByteArray(thumb))
+                                        .build(),
+                                HttpResponse.BodyHandlers.ofString())
+                        .statusCode())
+                .isEqualTo(200);
+
+        var after = json.readTree(view("media-amina", family, mediaId, "thumb").getContentAsString());
+        assertThat(URI.create(after.get("url").asString()).getPath()).endsWith("/" + mediaId + "-thumb");
+        assertThat(download(after.get("url").asString()).body()).isEqualTo(thumb);
+    }
+
+    @Test
+    void aMemberAskingForMediaThatWasNeverUploadedGetsMediaNotFound() throws Exception {
+        var answer = view("media-amina", family, UUID.randomUUID().toString(), "full");
+
+        assertProblem(answer, 404);
+        assertThat(json.readTree(answer.getContentAsString()).get("detail").asString())
+                .isEqualTo("Media not found.");
+    }
+
+    @Test
+    void aBadVariantOrMediaIdIsABadRequest() throws Exception {
+        var mediaId = UUID.randomUUID().toString();
+        assertProblem(view("media-amina", family, mediaId, "original"), 400);
+        assertProblem(view("media-amina", family, mediaId.toUpperCase(), "full"), 400);
+        assertProblem(view("media-amina", family, "not-a-uuid", "full"), 400);
+    }
+
+    @Test
+    void aViewUrlNeedsASignedInUser() throws Exception {
+        var answer = mvc.perform(get("/api/v1/media/" + family + "/" + UUID.randomUUID()))
+                .andReturn()
+                .getResponse();
+
+        assertThat(answer.getStatus()).isEqualTo(401);
+        assertThat(answer.getContentAsString()).doesNotContain("X-Amz");
+    }
+
+    @Test
+    void aNonMemberAnUnknownIdAndAMalformedIdGetTheSame404ForAView() throws Exception {
+        var mediaId = uploaded("media-amina", JPEG, bytes(10));
+        var answers = List.of(
+                view("media-stranger", family, mediaId, "full"),
+                view("media-amina", new ObjectId().toHexString(), mediaId, "full"),
+                view("media-amina", "not-an-id", mediaId, "full"));
+
+        for (var answer : answers) {
+            assertProblem(answer, 404);
+            assertThat(answer.getContentAsString()).doesNotContain("X-Amz").doesNotContain("\"url\"");
+        }
+        assertThat(answers.stream().map(this::withoutInstance).distinct()).hasSize(1);
+    }
+
     // --- refusals -------------------------------------------------------------------------------------------------
 
     @Test
@@ -228,6 +324,27 @@ class MediaPresignIT {
                         .content(body))
                 .andReturn()
                 .getResponse();
+    }
+
+    private MockHttpServletResponse view(String userId, String conversationId, String mediaId, String variant)
+            throws Exception {
+        var request = get("/api/v1/media/" + conversationId + "/" + mediaId).with(jwt().jwt(j -> j.subject(userId)));
+        if (variant != null) {
+            request.param("variant", variant);
+        }
+        return mvc.perform(request).andReturn().getResponse();
+    }
+
+    /** Presigns and uploads {@code bytes} into the family group; returns the media id. */
+    private String uploaded(String userId, String mime, byte[] bytes) throws Exception {
+        var upload = json.readTree(presign(userId, family, mime, bytes.length).getContentAsString());
+        assertThat(put(upload, mime, bytes).statusCode()).isEqualTo(200);
+        return upload.get("mediaId").asString();
+    }
+
+    private HttpResponse<byte[]> download(String url) throws Exception {
+        return http.send(
+                HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
     }
 
     private HttpResponse<String> put(JsonNode upload, String contentType, byte[] body) throws Exception {

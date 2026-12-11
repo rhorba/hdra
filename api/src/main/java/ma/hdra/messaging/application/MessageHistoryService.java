@@ -2,6 +2,7 @@ package ma.hdra.messaging.application;
 
 import java.time.Instant;
 import java.util.List;
+import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.domain.Message;
 import ma.hdra.messaging.domain.MessageType;
 import org.bson.types.ObjectId;
@@ -18,7 +19,10 @@ public class MessageHistoryService {
 
     private static final Logger log = LoggerFactory.getLogger(MessageHistoryService.class);
 
-    /** One message as its reader sees it. {@code body} is null exactly when {@code unreadable}. */
+    /**
+     * One message as its reader sees it. {@code body} is null exactly when {@code unreadable}. {@code media} is set for
+     * IMAGE messages only (story 4.1), in the same shape as the live {@code msg} frame.
+     */
     public record Entry(
             long seq,
             String senderId,
@@ -26,7 +30,8 @@ public class MessageHistoryService {
             MessageType type,
             String body,
             boolean unreadable,
-            Instant createdAt) {
+            Instant createdAt,
+            MessageStored.Media media) {
 
         /** Plaintext is never logged (database doc §3.4): the body shows by length only. */
         @Override
@@ -93,6 +98,14 @@ public class MessageHistoryService {
                     m.seq(),
                     m.keyVersion());
         }
-        return new Entry(m.seq(), m.senderId(), m.clientMsgId(), m.type(), body, body == null, m.createdAt());
+        return new Entry(
+                m.seq(),
+                m.senderId(),
+                m.clientMsgId(),
+                m.type(),
+                body,
+                body == null,
+                m.createdAt(),
+                m.media() == null ? null : m.media().toWire());
     }
 }

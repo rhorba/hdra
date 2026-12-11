@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.Optional;
 import ma.hdra.messaging.MessageSender;
 
 /** Frames a client may send (system design §protocol, ADR-2). */
@@ -36,9 +37,14 @@ sealed interface ClientFrame {
     }
 
     /**
-     * A new message (story 1.4). Only TEXT until media in story 4.1. The sender is the socket's user, never a frame
-     * field (security doc §1); {@code clientMsgId} makes retries safe. {@code messageType}, not {@code type}: that
-     * name is the frame discriminator.
+     * A new message (story 1.4): TEXT with a {@code body}, or IMAGE (story 4.1) with the {@code mediaId} from presign and
+     * the image's {@code w}/{@code h}, and no body or an empty one. The sender is the socket's user, never a frame field
+     * (security doc §1); {@code clientMsgId} makes retries safe. {@code messageType}, not {@code type}: that name is the
+     * frame discriminator.
+     *
+     * <p>Only the frame's outline is Bean-Validated here. Which fields go with which type is {@link #content()}'s job,
+     * and the values (blank text, media id shape, dimensions) are the send service's, so those errors carry the
+     * {@code clientMsgId} and the client can mark that one message failed.
      */
     record Send(
             @NotBlank @Size(max = MessageSender.MAX_CLIENT_MSG_ID_CHARS)
@@ -47,16 +53,31 @@ sealed interface ClientFrame {
             // Not pattern-checked here: a malformed id must answer NOT_MEMBER like an unknown one, so ids cannot be
             // probed.
             @NotBlank String conversationId,
-            @NotNull @Pattern(regexp = "TEXT") String messageType,
-
-            @NotBlank @Size(max = MessageSender.MAX_BODY_CHARS)
-            String body)
+            @NotNull @Pattern(regexp = "TEXT|IMAGE") String messageType,
+            @Size(max = MessageSender.MAX_BODY_CHARS) String body,
+            @Size(max = 64) String mediaId,
+            Integer w,
+            Integer h)
             implements ClientFrame {
+
+        /** Empty when the fields do not fit {@code messageType}: media fields on TEXT, text or a missing field on IMAGE. */
+        Optional<MessageSender.Content> content() {
+            if ("TEXT".equals(messageType)) {
+                return mediaId == null && w == null && h == null
+                        ? Optional.of(new MessageSender.Content.Text(body))
+                        : Optional.empty();
+            }
+            boolean noText = body == null || body.isEmpty();
+            return noText && mediaId != null && w != null && h != null
+                    ? Optional.of(new MessageSender.Content.Image(mediaId, w, h))
+                    : Optional.empty();
+        }
 
         /** Bodies are never logged (database doc §3.4). */
         @Override
         public String toString() {
-            return "Send[clientMsgId=" + clientMsgId + ", conversationId=" + conversationId + "]";
+            return "Send[clientMsgId=" + clientMsgId + ", conversationId=" + conversationId + ", messageType="
+                    + messageType + "]";
         }
     }
 

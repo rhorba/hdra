@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.LongStream;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.KnownUsers;
 import org.bson.Document;
@@ -218,7 +219,7 @@ class OfflineSyncIT {
         var bodies = new ArrayList<String>();
         for (int i = 0; i < count; i++) {
             var body = from + " #" + BODY.incrementAndGet();
-            var result = sender.send(from, "phone", conversationId, "c-" + BODY.get(), body);
+            var result = sender.send(from, "phone", conversationId, "c-" + BODY.get(), new Content.Text(body));
             assertThat(result).isInstanceOf(MessageSender.Result.Ack.class);
             bodies.add(body);
         }

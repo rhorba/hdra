@@ -7,7 +7,8 @@ import java.util.Objects;
 /**
  * Story 2.1, the module's public event: a message was stored and acked. Published to {@link #TOPIC}, keyed by
  * {@code conversationId}. It carries the ciphertext, never the plaintext (database doc §3.4, ADR-4): only the node that
- * pushes to the socket opens it, through {@link MessageBodies}.
+ * pushes to the socket opens it, through {@link MessageBodies}. {@code media} is set for IMAGE messages only (story
+ * 4.1); an event published before media existed reads back with none.
  */
 public record MessageStored(
         String conversationId,
@@ -18,10 +19,41 @@ public record MessageStored(
         String messageType,
         byte[] bodyEnc,
         int keyVersion,
-        Instant createdAt) {
+        Instant createdAt,
+        Media media) {
 
     /** Prefixed: Kafka is shared with Nuzul in prod (ADR-4). */
     public static final String TOPIC = "hdra.chat.messages";
+
+    /**
+     * What clients learn about an image (the wire shape everywhere): {@code id} is the media id, never the store key;
+     * {@code mime} and {@code size} are what the store holds.
+     */
+    public record Media(String id, String mime, long size, int w, int h) {}
+
+    /** An event without media (TEXT). */
+    public MessageStored(
+            String conversationId,
+            long seq,
+            String senderId,
+            String senderDeviceId,
+            String clientMsgId,
+            String messageType,
+            byte[] bodyEnc,
+            int keyVersion,
+            Instant createdAt) {
+        this(
+                conversationId,
+                seq,
+                senderId,
+                senderDeviceId,
+                clientMsgId,
+                messageType,
+                bodyEnc,
+                keyVersion,
+                createdAt,
+                null);
+    }
 
     @Override
     public boolean equals(Object other) {
@@ -34,7 +66,8 @@ public record MessageStored(
                 && Objects.equals(clientMsgId, that.clientMsgId)
                 && Objects.equals(messageType, that.messageType)
                 && Arrays.equals(bodyEnc, that.bodyEnc)
-                && Objects.equals(createdAt, that.createdAt);
+                && Objects.equals(createdAt, that.createdAt)
+                && Objects.equals(media, that.media);
     }
 
     @Override
@@ -48,7 +81,8 @@ public record MessageStored(
                                 clientMsgId,
                                 messageType,
                                 keyVersion,
-                                createdAt)
+                                createdAt,
+                                media)
                 + Arrays.hashCode(bodyEnc);
     }
 

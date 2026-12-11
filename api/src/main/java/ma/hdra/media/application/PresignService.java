@@ -2,7 +2,6 @@ package ma.hdra.media.application;
 
 import java.net.URI;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import ma.hdra.messaging.ConversationMembers;
@@ -57,11 +56,8 @@ public class PresignService {
                 mediaId.toString(), presigned.url(), "PUT", Map.of("Content-Type", mime), presigned.expiresAt());
     }
 
-    /**
-     * {@code media/{conversationId}/{mediaId}}. The id has passed the membership check, so it is a valid ObjectId;
-     * lower-casing makes it the canonical hex form whatever case the client sent.
-     */
+    /** See {@link MediaKeys#keyOf}. The id has passed the membership check, so it is a valid ObjectId. */
     static String keyOf(String conversationId, UUID mediaId) {
-        return "media/" + conversationId.toLowerCase(Locale.ROOT) + "/" + mediaId;
+        return MediaKeys.keyOf(conversationId, mediaId);
     }
 }

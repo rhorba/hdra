@@ -8,6 +8,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.KnownUsers;
@@ -47,7 +48,7 @@ class DedupeIT {
 
         var acks = new ArrayList<Result>();
         for (int i = 0; i < 5; i++) {
-            acks.add(sender.send("dd-a", "phone", conversationId, "m-1", "hi"));
+            acks.add(sender.send("dd-a", "phone", conversationId, "m-1", new Content.Text("hi")));
         }
 
         assertThat(acks).hasSize(5).allMatch(Result.Ack.class::isInstance).containsOnly(acks.getFirst());
@@ -65,7 +66,7 @@ class DedupeIT {
             for (int i = 0; i < 5; i++) {
                 futures.add(pool.submit(() -> {
                     start.await();
-                    return sender.send("dp-a", "phone", conversationId, "m-1", "hi");
+                    return sender.send("dp-a", "phone", conversationId, "m-1", new Content.Text("hi"));
                 }));
             }
             start.countDown();
@@ -84,8 +85,8 @@ class DedupeIT {
         var conversationId =
                 conversations.startDirect("dx-a", "dx-b").conversation().id();
 
-        var fromA = (Result.Ack) sender.send("dx-a", "phone", conversationId, "m-1", "hi");
-        var fromB = (Result.Ack) sender.send("dx-b", "phone", conversationId, "m-1", "hi");
+        var fromA = (Result.Ack) sender.send("dx-a", "phone", conversationId, "m-1", new Content.Text("hi"));
+        var fromB = (Result.Ack) sender.send("dx-b", "phone", conversationId, "m-1", new Content.Text("hi"));
 
         assertThat(fromB.seq()).isNotEqualTo(fromA.seq());
     }

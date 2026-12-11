@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.KnownUsers;
@@ -86,7 +87,8 @@ class MessagePublishIT {
         var conversationId =
                 conversations.startDirect("pub-a", "pub-b").conversation().id();
 
-        var ack = (Result.Ack) sender.send("pub-a", "phone", conversationId, "m-1", "the plain words");
+        var ack =
+                (Result.Ack) sender.send("pub-a", "phone", conversationId, "m-1", new Content.Text("the plain words"));
 
         var records = recordsFor(conversationId, Duration.ofSeconds(10), 1);
         assertThat(records).singleElement().satisfies(record -> {
@@ -108,8 +110,8 @@ class MessagePublishIT {
         var conversationId =
                 conversations.startDirect("pub-c", "pub-d").conversation().id();
 
-        sender.send("pub-c", "phone", conversationId, "m-1", "once");
-        sender.send("pub-c", "phone", conversationId, "m-1", "once");
+        sender.send("pub-c", "phone", conversationId, "m-1", new Content.Text("once"));
+        sender.send("pub-c", "phone", conversationId, "m-1", new Content.Text("once"));
 
         // Wait past the first record, then make sure no second one follows.
         assertThat(recordsFor(conversationId, Duration.ofSeconds(5), Integer.MAX_VALUE))
@@ -129,8 +131,8 @@ class MessagePublishIT {
     @Test
     void aMemberAddedAfterAMessageIsNotARecipientOfIt() {
         var group = conversations.createGroup("pub-j", "Family", List.of("pub-k"));
-        sender.send("pub-j", "phone", group.id(), "m-1", "one");
-        sender.send("pub-j", "phone", group.id(), "m-2", "two");
+        sender.send("pub-j", "phone", group.id(), "m-1", new Content.Text("one"));
+        sender.send("pub-j", "phone", group.id(), "m-2", new Content.Text("two"));
         conversations.changeMembers("pub-j", group.id(), List.of("pub-late"), List.of()); // joinedSeq 2
 
         assertThat(members.recipientsOf(group.id(), 2)).containsExactlyInAnyOrder("pub-j", "pub-k");

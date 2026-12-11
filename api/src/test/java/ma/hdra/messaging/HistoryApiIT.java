@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
@@ -331,7 +332,8 @@ class HistoryApiIT {
     // --- helpers --------------------------------------------------------------------------------------------------
 
     private void send(String userId, String clientMsgId, String body) {
-        assertThat(sender.send(userId, "phone", family, clientMsgId, body)).isInstanceOf(Result.Ack.class);
+        assertThat(sender.send(userId, "phone", family, clientMsgId, new Content.Text(body)))
+                .isInstanceOf(Result.Ack.class);
     }
 
     private ResultActions history(String userId, String id, String query) throws Exception {
