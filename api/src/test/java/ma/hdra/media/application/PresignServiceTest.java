@@ -41,6 +41,16 @@ class PresignServiceTest {
         public Presigned presignGet(String key, Duration ttl) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Optional<byte[]> get(String key, long maxBytes) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void put(String key, byte[] bytes, String contentType) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     final MediaProperties properties = new MediaProperties(

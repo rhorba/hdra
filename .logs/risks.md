@@ -75,3 +75,6 @@
 ### [2026-12-11] [RISK] — presign not rate-limited until 4.3
 - Any member can mint unlimited 5 MB upload URLs; story 4.3 must cover POST /api/v1/media/presign, and 6.2 Terraform needs a lifecycle rule for unreferenced objects (5.3 job covers the rest).
 
+
+### [2026-12-11] [RISK] - 4.1 thumbnail residuals (accepted lows)
+- catch(Error) in ThumbnailService also turns LinkageError/heap-pressure OOM into permanent FAILED (clients fall back to full image). EXIF orientation applied to JPEG only (WebP EXIF ignored). CMYK/YCCK JPEGs end FAILED (needs imageio-jpeg). A later joiner can view pre-join media if they know its UUID (unguessable). Old nodes push IMAGE msg without media during rollout (sync heals). Thumb view makes up to two HEADs.

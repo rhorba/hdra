@@ -173,6 +173,37 @@ class MongoMessageRepository implements MessageRepository {
     }
 
     @Override
+    public boolean completeMedia(String conversationId, long seq, int w, int h, String thumbKey) {
+        return settleMedia(
+                conversationId,
+                seq,
+                new Document("media.w", w)
+                        .append("media.h", h)
+                        .append("media.thumbKey", thumbKey)
+                        .append("media.status", MessageMedia.Status.READY.name()));
+    }
+
+    @Override
+    public boolean failMedia(String conversationId, long seq) {
+        return settleMedia(conversationId, seq, new Document("media.status", MessageMedia.Status.FAILED.name()));
+    }
+
+    /**
+     * One conditional update on the unique {conversationId, seq} index (M003): the {@code media.status: PENDING} filter
+     * makes a replay a no-op, so READY and FAILED are final. Int32 w/h and a string thumbKey keep M008 satisfied.
+     */
+    private boolean settleMedia(String conversationId, long seq, Document set) {
+        var filter = new Document("conversationId", new ObjectId(conversationId))
+                .append("seq", seq)
+                .append("media.status", MessageMedia.Status.PENDING.name());
+        return mongo.getCollection("messages")
+                        .withWriteConcern(DURABLE)
+                        .updateOne(filter, new Document("$set", set))
+                        .getModifiedCount()
+                == 1;
+    }
+
+    @Override
     public Ack insert(Message message) {
         var doc = new Document("conversationId", new ObjectId(message.conversationId()))
                 .append("seq", message.seq())

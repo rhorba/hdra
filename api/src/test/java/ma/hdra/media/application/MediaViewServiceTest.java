@@ -43,6 +43,16 @@ class MediaViewServiceTest {
             gets.add(new Get(key, ttl));
             return new Presigned(URI.create("http://store/" + key + "?X-Amz-Signature=s"), Instant.ofEpochMilli(9));
         }
+
+        @Override
+        public Optional<byte[]> get(String key, long maxBytes) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void put(String key, byte[] bytes, String contentType) {
+            throw new UnsupportedOperationException();
+        }
     };
     final ConversationMembers members =
             (conversationId, seq) -> conversationId.equalsIgnoreCase(CONVERSATION) ? List.of("amina") : List.of();

@@ -458,3 +458,11 @@
 - Full verify (orchestrator, -Xmx1g after the implementer's run was killed for memory): BUILD SUCCESS, 179 unit + 230 IT, lines 96.70%.
 - Spec review: PASS. Quality review: PASS; mediums being applied (drop test-only public send(String) overload; mapping moved to MessageMedia.toWire()). Lows accepted: float-as-int coercion on w/h (range-checked, thumbnail job measures real size), later joiner can view pre-join media by UUID (unguessable), old node pushes IMAGE without media during rollout (sync heals), two HEADs per thumb view (replace with message thumbKey later).
 - Deviation accepted: blank TEXT now INVALID with clientMsgId (web outbox already blocks blank bodies).
+
+### [2026-12-11 17:55] [EXECUTE] - 4.1 Batch 2 committed, Batch 3 dispatched
+- Quality fixes applied (public send(String) overload removed; MessageMedia.toWire()); verify BUILD SUCCESS 180 unit + 230 IT, lines 96.69%. Commit 14b9d92 (local).
+- HANDOFF orchestrator -> cts:implementer (backend-dev): ThumbnailListener (group hdra-media on hdra.chat.messages, IMAGE only), header-first 40 MP cap, subsampled decode, Thumbnailator JPEG <=320 px on white, TwelveMonkeys webp, MediaProcessing API in messaging (conditional $set while PENDING), docs (system design, database, security).
+
+### [2026-12-11 19:00] [EXECUTE] - 4.1 Batch 3 thumbnails reviewed
+- cts:implementer: ThumbnailListener (hdra-media), ThumbnailService/Maker, MediaStore get/put, messaging MediaProcessing (conditional $set while PENDING), docs. Verify 208 unit + 234 IT, lines 96.67%.
+- Spec review: PASS. Quality review: FAIL (high: lossless WebP decodes full raster despite subsampling + Error escapes and stops the Kafka container; high: EXIF orientation ignored). Sent back with mediums (JPEG progressive native buffers -> 24 MP cap; retry backoff scoped to media-thumbnails) and lows (docs FAILED causes, bomb/Error tests). Decided caps: PNG 40 / JPEG 24 / WebP 16 MP.

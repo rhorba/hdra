@@ -120,13 +120,16 @@ class ImageMessageIT {
 
         var stored = message(family, "i-1");
         assertThat(stored.getString("type")).isEqualTo("IMAGE");
-        assertThat(stored.get("media", Document.class))
+        var media = stored.get("media", Document.class);
+        // Stored PENDING; the thumbnail job may already have marked these filler bytes FAILED (ThumbnailIT).
+        assertThat(media.getString("status")).isIn("PENDING", "FAILED");
+        media.remove("status");
+        assertThat(media)
                 .isEqualTo(new Document("key", "media/" + family + "/" + mediaId)
                         .append("mime", "image/png")
                         .append("size", 2048L)
                         .append("w", 640)
-                        .append("h", 480)
-                        .append("status", "PENDING"));
+                        .append("h", 480));
     }
 
     @Test

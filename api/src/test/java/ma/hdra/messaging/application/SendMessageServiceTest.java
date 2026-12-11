@@ -283,5 +283,15 @@ class SendMessageServiceTest {
         public List<Message> findAfter(String conversationId, long afterSeq, int limit) {
             return List.of();
         }
+
+        @Override
+        public boolean completeMedia(String conversationId, long seq, int w, int h, String thumbKey) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean failMedia(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

@@ -34,4 +34,24 @@ public interface MediaStore {
 
     /** A GET URL for {@code key} valid for {@code ttl}. */
     Presigned presignGet(String key, Duration ttl);
+
+    /**
+     * Story 4.1, the thumbnail job: the object's bytes, or empty when nothing is stored under {@code key}. Never reads
+     * more than {@code maxBytes + 1} bytes, so a stored object can never exhaust the heap.
+     *
+     * @throws TooLargeException when the object is larger than {@code maxBytes}
+     * @throws RuntimeException when the store cannot be reached or fails (transient: the caller may retry)
+     */
+    Optional<byte[]> get(String key, long maxBytes);
+
+    /** Story 4.1, the thumbnail job: stores {@code bytes} under {@code key}, replacing any object there. */
+    void put(String key, byte[] bytes, String contentType);
+
+    /** The object is larger than the caller allowed. Permanent for that object. */
+    final class TooLargeException extends RuntimeException {
+
+        public TooLargeException() {
+            super("Media object is larger than allowed", null, false, false);
+        }
+    }
 }

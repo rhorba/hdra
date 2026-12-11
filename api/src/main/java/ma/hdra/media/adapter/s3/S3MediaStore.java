@@ -1,5 +1,7 @@
 package ma.hdra.media.adapter.s3;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -8,10 +10,13 @@ import java.util.Optional;
 import ma.hdra.media.application.MediaStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -67,6 +72,41 @@ class S3MediaStore implements MediaStore {
         var get = GetObjectRequest.builder().bucket(bucket).key(key).build();
         var presigned = presigner.presignGetObject(r -> r.signatureDuration(ttl).getObjectRequest(get));
         return new Presigned(toUri(presigned.url()), presigned.expiration());
+    }
+
+    @Override
+    public Optional<byte[]> get(String key, long maxBytes) {
+        ResponseInputStream<GetObjectResponse> in;
+        try {
+            in = s3.getObject(r -> r.bucket(bucket).key(key));
+        } catch (S3Exception e) {
+            // NoSuchKeyException is a 404 S3Exception; anything else is the store failing, and is rethrown.
+            if (e.statusCode() == 404) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+        try (in) {
+            var length = in.response().contentLength();
+            if (length != null && length > maxBytes) {
+                in.abort();
+                throw new TooLargeException();
+            }
+            // Bounded even if the store under-reports the length: one byte past the limit proves it is too large.
+            var bytes = in.readNBytes((int) Math.min(maxBytes + 1, Integer.MAX_VALUE - 8L));
+            if (bytes.length > maxBytes) {
+                in.abort();
+                throw new TooLargeException();
+            }
+            return Optional.of(bytes);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Reading a media object failed", e);
+        }
+    }
+
+    @Override
+    public void put(String key, byte[] bytes, String contentType) {
+        s3.putObject(r -> r.bucket(bucket).key(key).contentType(contentType), RequestBody.fromBytes(bytes));
     }
 
     /** Local and test stores only ({@code hdra.media.create-bucket}); prod buckets come from Terraform (story 6.2). */

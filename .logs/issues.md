@@ -149,3 +149,8 @@
 - Security: pass. Only new credential is the local seed user karim (same pattern as amina/youssef); CI master key generated per run, never printed; no event data interpolated into scripts; job inherits contents: read. Trivy runs in CI (not installed locally).
 - Status: pass
 
+
+### [2026-12-11 20:40] [VERIFY] - story 4.1 API (presign, IMAGE messages, signed view URL, thumbnails)
+- Tests: ./mvnw verify BUILD SUCCESS - 221 unit + 234 IT passed, 0 failed; Spotless + ModularityTest green; JaCoCo gate met.
+- Security: pass. Membership checked before any store HEAD (identical NOT_MEMBER/404 for non-member/unknown/malformed); type+size signed into presigned PUT and re-checked by HEAD; key prefix bound to conversation; URLs never logged; per-format decode caps (PNG 40/JPEG 24/WebP 16 MP) + Errors mapped to FAILED; bounded S3 reads. Two-stage reviews PASS for all three batches (B3 after one FAIL round). Trivy runs in CI on the new deps (thumbnailator 0.4.21, imageio-webp 3.15.3, AWS SDK 2.60.3).
+- Status: pass

@@ -21,6 +21,8 @@
 		<jib.version>3.5.2</jib.version>
 		<bucket4j.version>8.14.0</bucket4j.version>
 		<aws-sdk.version>2.60.3</aws-sdk.version>
+		<thumbnailator.version>0.4.21</thumbnailator.version>
+		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
 		<sonar.organization>rhorba</sonar.organization>
 		<sonar.projectKey>rhorba_hdra</sonar.projectKey>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -95,6 +97,19 @@
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>url-connection-client</artifactId>
+		</dependency>
+
+		<!-- Story 4.1: thumbnails. Thumbnailator resizes; TwelveMonkeys adds a WebP reader to ImageIO (JPEG and PNG are
+		     built in). -->
+		<dependency>
+			<groupId>net.coobird</groupId>
+			<artifactId>thumbnailator</artifactId>
+			<version>${thumbnailator.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-webp</artifactId>
+			<version>${twelvemonkeys.version}</version>
 		</dependency>
 
 		<dependency>

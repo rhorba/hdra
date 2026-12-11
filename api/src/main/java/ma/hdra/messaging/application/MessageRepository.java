@@ -29,4 +29,14 @@ public interface MessageRepository {
 
     /** Story 3.1: at most {@code limit} messages with {@code seq > afterSeq}, lowest seq first (sync reads forward). */
     List<Message> findAfter(String conversationId, long afterSeq, int limit);
+
+    /**
+     * Story 4.1: the message's media becomes READY with the measured size and thumbnail key, only while it is PENDING.
+     *
+     * @return true if it changed; false for a replay (already READY or FAILED) or no such image message
+     */
+    boolean completeMedia(String conversationId, long seq, int w, int h, String thumbKey);
+
+    /** Story 4.1: the message's media becomes FAILED, only while it is PENDING. */
+    boolean failMedia(String conversationId, long seq);
 }
