@@ -121,3 +121,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-11 12:20] SESSION_START
 - PR #17 merged. Starting story 4.1 (presign + upload + thumbnail consumer, SeaweedFS) on feature/4.1-media-upload.
 
+
+### [2026-12-11 21:55] SESSION_END
+- Done: story 4.1 API shipped as PR #18 (CI green): SeaweedFS + presign, IMAGE messages (HEAD after membership), media in all views, GET /media view URL, thumbnail consumer (per-format caps PNG 40/JPEG 24/WebP 16 MP, EXIF, backoff). 221 unit + 234 IT, api lines 96.37%. Two Sonar fixes after first CI runs.
+- Next: owner merges PR #18; then 4.1 PR 2 (web): protocol + Dexie image messages, attach/paste, client re-encode <=2048 px JPEG 0.85, presign -> XHR PUT with progress -> send, thumbnail bubble sized from w/h + tap for full, Playwright photo scenario, VERIFY, PR, CI.
+- Local state: compose infra stopped (exited), Keycloak exited; dev Mongo `hdra` still has duplicate Youssef entries from the 3.4 Keycloak recreate (owner's call). Machine memory is tight: run verify with MAVEN_OPTS=-Xmx1g and clean orphaned Testcontainers if a run is killed.

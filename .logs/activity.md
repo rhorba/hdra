@@ -472,3 +472,10 @@
 - Fix: content-based equals/hashCode + length-only toString (same pattern as Message) + unit test; ThumbnailMakerTest 18/18, ThumbnailServiceTest 9/9.
 
 - Rerun (48767581107): Sonar gate still red, now 1 CRITICAL bug java:S5845 in my new test (isNotEqualTo with a String). Changed to isNotEqualTo(null); ThumbnailMakerTest 18/18.
+
+### [2026-12-11 21:55] [CI] - PR #18 checks (run 48768630145)
+- api (verify + SonarCloud gate OK), web, security, images (build + Trivy), e2e: all green.
+
+### [2026-12-11 21:55] [SHIP] - story 4.1 API (PR 1 of 2)
+- Summary: feature/4.1-media-upload pushed (3a929b7, 14b9d92, 8f2a5e4, c23008e, ed6a92a), PR #18 open, CI green.
+- Status: complete
