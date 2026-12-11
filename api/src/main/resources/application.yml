@@ -64,3 +64,21 @@ hdra:
     send-refill-every: 200ms
     # Story 2.1: a device's route:{userId} entry lives this long without a ping (clients ping every 25 s).
     route-ttl: 60s
+  media:
+    # Story 4.1 / ADR-8. Blank endpoints mean AWS S3 defaults, so a deploy that forgets S3_ENDPOINT still talks to AWS,
+    # never localhost. In compose the API uses http://seaweedfs:8333 and presigns for localhost. Credentials come from
+    # AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (or a profile, web identity, container role). Local IDE runs need
+    # S3_ENDPOINT, S3_PUBLIC_ENDPOINT and S3_LOCAL_IDENTITY from .env.example.
+    bucket: ${S3_BUCKET:hdra-media}
+    region: ${S3_REGION:eu-west-3}
+    endpoint: ${S3_ENDPOINT:}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:}
+    # Local and tests only; prod buckets come from Terraform (story 6.2).
+    create-bucket: ${S3_CREATE_BUCKET:false}
+    # Local and tests only: with an endpoint set and no keys found, sign as the local SeaweedFS identity. Off, missing
+    # keys fail loudly.
+    local-identity: ${S3_LOCAL_IDENTITY:false}
+    # Security doc: images only, 5 MB, presigned URLs valid 10 minutes.
+    max-bytes: 5242880
+    allowed-types: image/jpeg,image/png,image/webp
+    url-ttl: 10m

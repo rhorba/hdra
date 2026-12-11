@@ -117,3 +117,7 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 3.4. Playwright E2E (1:1 ticks, second device, offline, group read-by, phone), CI e2e job green (8 passed), videos in .recordings/s3-e2e-2026-12-11/. PR #17.
 - Next: merge PR #17, then Sprint 4 story 4.1 (presign + upload + thumbnails, SeaweedFS).
 
+
+### [2026-12-11 12:20] SESSION_START
+- PR #17 merged. Starting story 4.1 (presign + upload + thumbnail consumer, SeaweedFS) on feature/4.1-media-upload.
+

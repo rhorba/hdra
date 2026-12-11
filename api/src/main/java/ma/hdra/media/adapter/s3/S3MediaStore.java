@@ -1,0 +1,99 @@
+package ma.hdra.media.adapter.s3;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.time.Duration;
+import java.util.Optional;
+import ma.hdra.media.application.MediaStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
+import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+/**
+ * ADR-8: {@link MediaStore} over the S3 API. The server's own calls ({@code head}, bucket creation) go through
+ * {@code s3} at {@code S3_ENDPOINT}; presigned URLs come from {@code presigner}, built for the browser-facing host. URLs
+ * and credentials are never logged.
+ */
+class S3MediaStore implements MediaStore {
+
+    private static final Logger log = LoggerFactory.getLogger(S3MediaStore.class);
+
+    private final S3Client s3;
+    private final S3Presigner presigner;
+    private final String bucket;
+
+    S3MediaStore(S3Client s3, S3Presigner presigner, String bucket) {
+        this.s3 = s3;
+        this.presigner = presigner;
+        this.bucket = bucket;
+    }
+
+    /** Content-Type and Content-Length are signed headers: a PUT with another type or length fails the signature. */
+    @Override
+    public Presigned presignPut(String key, String mime, long size, Duration ttl) {
+        var put = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .contentType(mime)
+                .contentLength(size)
+                .build();
+        var presigned = presigner.presignPutObject(r -> r.signatureDuration(ttl).putObjectRequest(put));
+        return new Presigned(toUri(presigned.url()), presigned.expiration());
+    }
+
+    @Override
+    public Optional<StoredObject> head(String key) {
+        try {
+            var head = s3.headObject(r -> r.bucket(bucket).key(key));
+            return Optional.of(new StoredObject(head.contentLength(), head.contentType()));
+        } catch (S3Exception e) {
+            // HEAD has no body, so a missing key is only the status (NoSuchKeyException is a 404 S3Exception too).
+            if (e.statusCode() == 404) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public Presigned presignGet(String key, Duration ttl) {
+        var get = GetObjectRequest.builder().bucket(bucket).key(key).build();
+        var presigned = presigner.presignGetObject(r -> r.signatureDuration(ttl).getObjectRequest(get));
+        return new Presigned(toUri(presigned.url()), presigned.expiration());
+    }
+
+    /** Local and test stores only ({@code hdra.media.create-bucket}); prod buckets come from Terraform (story 6.2). */
+    void ensureBucket() {
+        try {
+            s3.headBucket(r -> r.bucket(bucket));
+            return;
+        } catch (S3Exception e) {
+            if (e.statusCode() != 404) {
+                throw e;
+            }
+        }
+        try {
+            s3.createBucket(r -> r.bucket(bucket));
+            log.info("Created media bucket {}", bucket);
+        } catch (BucketAlreadyOwnedByYouException | BucketAlreadyExistsException e) {
+            // Another replica created it first.
+            log.debug("Media bucket {} already exists", bucket);
+        }
+    }
+
+    private static URI toUri(URL url) {
+        try {
+            return url.toURI();
+        } catch (URISyntaxException e) {
+            // The SDK builds these URLs itself; message omitted because it would quote the signed URL.
+            throw new IllegalStateException("Presigned URL is not a valid URI");
+        }
+    }
+}

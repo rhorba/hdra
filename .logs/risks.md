@@ -67,3 +67,11 @@
 - Local dev DB 'hdra' holds users from the old Keycloak ids (duplicate names in search) after the realm was recreated; owner to drop it if wanted.
 - Group 'Read by N of M' panel and group creation UI not built (UX journey 4).
 
+
+### [2026-12-11] [RISK] — SeaweedFS 4.57 ignores -s3.allowedOrigins
+- Preflight echoes any Origin. Local only; presigned signatures still gate uploads. Prod CORS is an S3 bucket policy set by Terraform in 6.2 (must allow only the app origin).
+
+
+### [2026-12-11] [RISK] — presign not rate-limited until 4.3
+- Any member can mint unlimited 5 MB upload URLs; story 4.3 must cover POST /api/v1/media/presign, and 6.2 Terraform needs a lifecycle rule for unreferenced objects (5.3 job covers the rest).
+

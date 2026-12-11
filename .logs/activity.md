@@ -430,3 +430,21 @@
 - Summary: test/3.4-playwright-e2e pushed, PR #17 open, CI green.
 - Status: complete
 
+
+### [2026-12-11 12:55] [PLAN] — story 4.1 media (API PR)
+- B1 SeaweedFS compose + MediaStore adapter + POST /media/presign; B2 IMAGE schema/M008, send variant with HEAD check, media in all message views, GET /media/{c}/{id} -> {url, expiresAt}; B3 thumbnail consumer (group hdra-media on hdra.chat.messages, 40 MP cap, TwelveMonkeys webp), docs. PR 2 web after.
+- Design deltas: JSON URL instead of 302 (img cannot carry bearer); no hdra.chat.media topic (second consumer group).
+- Status: approved
+
+
+### [2026-12-11 13:20] [EXECUTE] — 4.1 task 1.1 SeaweedFS in compose
+- chrislusf/seaweedfs:4.57 (server -s3 :8333), identity deploy/seaweedfs/s3.json, /healthz check, seaweed-data volume; app env S3_*/AWS_* wired; .env.example adds S3_PUBLIC_ENDPOINT, S3_CREATE_BUCKET.
+- Env names: kept the existing AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY and S3_REGION=eu-west-3 from .env.example instead of the proposed S3_ACCESS_KEY/S3_SECRET_KEY.
+- Tasks 1.2+1.3 (MediaStore + presign) dispatched to cts:implementer.
+
+
+### [2026-12-11 15:10] [EXECUTE] — 4.1 tasks 1.2+1.3 MediaStore + presign
+- cts:implementer built media module (S3 adapter on AWS SDK v2 + url-connection-client, MediaProperties, PresignService, MediaController), SeaweedFS Testcontainer, MediaPresignIT (real PUT), MembershipAuthzIT presign cases.
+- Spec review: FAIL (SDK netty-nio-client still bundled; credential chain skipped profile/web-identity/container) -> fixed -> PASS.
+- Quality review: PASS; mediums: fail-unsafe S3_ENDPOINT default + implicit local identity (fixing: blank default, explicit S3_LOCAL_IDENTITY opt-in), presign not rate-limited (story 4.3), SeaweedFS in every IT context (accepted). Lows: single credentials bean, imports (fixing).
+

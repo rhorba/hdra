@@ -59,6 +59,7 @@ class MembershipAuthzIT {
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
             "POST /api/v1/sync",
+            "POST /api/v1/media/presign",
             "frame send",
             "frame receipt",
             "frame typing");
@@ -150,6 +151,19 @@ class MembershipAuthzIT {
         refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"add\":[\"" + a.userId() + "\"],\"remove\":[\"" + admin + "\"]}"));
+    }
+
+    @Test
+    void presigningAnUploadIsRefusedAlikeAndNoUrlIsIssued() throws Exception {
+        givenAGroupWithAMessage();
+
+        // Story 4.1: a valid request in every respect but membership. The 404 body carries no URL or signature.
+        var answers = refusedAlikeOverRest(a -> post("/api/v1/media/presign")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversationId\":\"" + a.conversationId() + "\",\"mime\":\"image/jpeg\",\"size\":10}"));
+        assertThat(answers.values())
+                .allSatisfy(
+                        answer -> assertThat(answer).doesNotContain("uploadUrl").doesNotContain("X-Amz"));
     }
 
     @Test
@@ -294,7 +308,8 @@ class MembershipAuthzIT {
     }
 
     /** Every caller gets 404 with one and the same body (bar the request path), and the conversation is untouched. */
-    private void refusedAlikeOverRest(Function<Attempt, MockHttpServletRequestBuilder> request) throws Exception {
+    private Map<Caller, String> refusedAlikeOverRest(Function<Attempt, MockHttpServletRequestBuilder> request)
+            throws Exception {
         var before = conversation();
         var answers = new EnumMap<Caller, String>(Caller.class);
         for (var caller : Caller.values()) {
@@ -312,6 +327,7 @@ class MembershipAuthzIT {
                 .as("every caller gets the same body: %s", answers)
                 .containsOnly(answers.get(Caller.OUTSIDER));
         assertThat(conversation()).isEqualTo(before);
+        return answers;
     }
 
     private String sync(String userId, String body) throws Exception {

@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "hdra",
+      "credentials": [{ "accessKey": "hdra-local", "secretKey": "hdra-local-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
