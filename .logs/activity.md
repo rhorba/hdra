@@ -402,3 +402,31 @@
 - Tests: 130/130 stable over 5 runs (ChatHome 12 incl. pendingâ†’sentâ†’deliveredâ†’read, retry, hidden-tab READ; Composer 3; App updated to a real test client); tsc + oxlint clean (fixed set-state-in-effect by deriving dialog state).
 
 ### [2026-12-10] [VERIFY] â€” Story 3.3 Batch 3 approved ("go ahead"); full verify started
+
+### [2026-12-11 09:20] [PLAN] — story 3.4 Playwright E2E
+- Batch 1 setup (karim seed, Playwright config, helpers); Batch 2 scenarios (1:1 ticks, second device, offline, group read-by via API, mobile); Batch 3 CI job + VERIFY + PR.
+- Group created through the API (no group UI yet); 'Read by N of M' panel deferred.
+- Status: approved
+
+
+### [2026-12-11 10:40] [EXECUTE] — 3.4 batches 1+2: Playwright setup + scenarios
+- karim seeded in the realm; Playwright 1.66 (Chromium), users setup project, desktop + phone projects, tsconfig.e2e.json, vitest scoped to src/.
+- Scenarios: 1:1 sent->delivered->read, second device, offline->online (socket cut via routeWebSocket: Chromium offline keeps open WS), group read-by (group via API), phone layout.
+- compose: HDRA_MONGO_DB override so E2E runs use hdra_e2e, not the dev DB.
+- Local: 8/8 pass; --repeat-each 3: 18/18.
+
+
+### [2026-12-11 11:25] [EXECUTE] — 3.4 batch 3: CI e2e job + recordings
+- ci.yml: e2e job (Jib image, compose --wait, 1 API replica, Playwright, reports + compose log on failure), continue-on-error until stable.
+- Videos via recordVideo per device context (config video covers fixture contexts only).
+- VIDEO_RECORDED: .recordings/s3-e2e-2026-12-11/ (11 webm: 1:1, second device, offline, group, phone). .recordings/ gitignored.
+- Stale Vite lock (dead PID reused by WmiPrvSE) removed from node_modules/.vite/lock.
+
+
+### [2026-12-11 12:05] [CI] — PR #17 checks
+- api, web, security, images, e2e: all green. e2e log: 8 passed (31.1s) on ubuntu-latest.
+
+### [2026-12-11 12:05] [SHIP] — story 3.4 Playwright E2E + CI job
+- Summary: test/3.4-playwright-e2e pushed, PR #17 open, CI green.
+- Status: complete
+

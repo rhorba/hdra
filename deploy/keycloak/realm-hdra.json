@@ -52,6 +52,15 @@
       "lastName": "Test",
       "enabled": true,
       "credentials": [{ "type": "password", "value": "youssef", "temporary": false }]
+    },
+    {
+      "username": "karim@hdra.local",
+      "email": "karim@hdra.local",
+      "emailVerified": true,
+      "firstName": "Karim",
+      "lastName": "Test",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "karim", "temporary": false }]
     }
   ]
 }

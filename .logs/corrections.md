@@ -24,3 +24,9 @@
 
 ### [2026-12-08] Story 3.1 — mutation runner launched WSL bash
 - Python subprocess `bash` resolved to WSL, so the first mutation run executed nothing ("OTHER FAILURE" ×5). Re-run through Git Bash (`C:\Program Files\Git\usr\bin\bash.exe`): real results. Always check a mutation runner kills one known mutant before trusting a "survived".
+
+### [2026-12-11 10:40] [CORRECTION] � 3.4 plan deltas
+- Added users.setup.ts: the directory learns users at first sign-in, so a fresh DB cannot find youssef/karim.
+- Added HDRA_MONGO_DB compose override: recreating Keycloak gave the seed users new ids and the dev DB then held duplicate names; dropping the dev DB was refused, a separate E2E DB avoids touching it.
+- Offline is simulated by closing the routed socket, not by setOffline alone.
+

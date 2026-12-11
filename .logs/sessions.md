@@ -108,3 +108,12 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: users module (record on REST filter + WS auth, GET /api/v1/users prefix search, M007), messaging rejects unknown ids, 15 ITs register users via support/KnownUsers, docs; coverage 96.44%, 9/9 mutants killed, review PASS; Sonar S8745 fixed.
 - Next: after merge, story 3.3 (conversation list, messages, composer, ticks, offline banner; new-chat picker can use GET /users). Cherry-pick this log commit onto the next branch.
 - Carry-over: reauth frame; REST/frame rate limits (4.3, now also directory scraping); NodePayload cross-version test; prod Redis ≥7.4; presign gate-6 cases; request-size limit; 3.0 accepted risks in risks.md.
+
+### [2026-12-11 09:00] SESSION_START
+- Resumed: PR #16 merged (2471669). Starting story 3.4 (Playwright: two users + second device) on test/3.4-playwright-e2e.
+
+
+### [2026-12-11 12:05] SESSION_END
+- Done: story 3.4. Playwright E2E (1:1 ticks, second device, offline, group read-by, phone), CI e2e job green (8 passed), videos in .recordings/s3-e2e-2026-12-11/. PR #17.
+- Next: merge PR #17, then Sprint 4 story 4.1 (presign + upload + thumbnails, SeaweedFS).
+
