@@ -112,3 +112,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-11 09:00] SESSION_START
 - Resumed: PR #16 merged (2471669). Starting story 3.4 (Playwright: two users + second device) on test/3.4-playwright-e2e.
 
+
+### [2026-12-11 12:05] SESSION_END
+- Done: story 3.4. Playwright E2E (1:1 ticks, second device, offline, group read-by, phone), CI e2e job green (8 passed), videos in .recordings/s3-e2e-2026-12-11/. PR #17.
+- Next: merge PR #17, then Sprint 4 story 4.1 (presign + upload + thumbnails, SeaweedFS).
+

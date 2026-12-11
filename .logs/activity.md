@@ -422,3 +422,11 @@
 - VIDEO_RECORDED: .recordings/s3-e2e-2026-12-11/ (11 webm: 1:1, second device, offline, group, phone). .recordings/ gitignored.
 - Stale Vite lock (dead PID reused by WmiPrvSE) removed from node_modules/.vite/lock.
 
+
+### [2026-12-11 12:05] [CI] — PR #17 checks
+- api, web, security, images, e2e: all green. e2e log: 8 passed (31.1s) on ubuntu-latest.
+
+### [2026-12-11 12:05] [SHIP] — story 3.4 Playwright E2E + CI job
+- Summary: test/3.4-playwright-e2e pushed, PR #17 open, CI green.
+- Status: complete
+

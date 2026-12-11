@@ -61,3 +61,9 @@
 - Email stored ahead of a consumer (approved option A scope); not returned by any API.
 - Caller-record upsert is synchronous on first request per user/node/hour; acceptable on virtual threads, make async if auth latency matters.
 - Pre-3.0 members not backfilled into users (demo data only); recorded on next sign-in.
+
+### [2026-12-11] [RISK] — story 3.4 residuals
+- e2e CI job is continue-on-error; make it required after it stays green for a sprint.
+- Local dev DB 'hdra' holds users from the old Keycloak ids (duplicate names in search) after the realm was recreated; owner to drop it if wanted.
+- Group 'Read by N of M' panel and group creation UI not built (UX journey 4).
+
