@@ -3,6 +3,7 @@ package ma.hdra.gateway.adapter.ws;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import ma.hdra.messaging.MessageStored;
 
 /** Frames the server sends (system design §protocol, ADR-2). */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
@@ -25,7 +26,10 @@ sealed interface ServerFrame {
     /** The message is stored (story 1.4); {@code serverTs} is epoch milliseconds. */
     record Ack(String clientMsgId, long seq, long serverTs) implements ServerFrame {}
 
-    /** A message for this device (story 2.1); {@code serverTs} is epoch milliseconds. */
+    /**
+     * A message for this device (story 2.1); {@code serverTs} is epoch milliseconds. IMAGE messages (story 4.1) carry
+     * {@code media} and an empty body; for TEXT the field is left out.
+     */
     record Msg(
             String conversationId,
             long seq,
@@ -33,7 +37,8 @@ sealed interface ServerFrame {
             String clientMsgId,
             String messageType,
             String body,
-            long serverTs)
+            long serverTs,
+            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media)
             implements ServerFrame {
 
         /** Plaintext is never logged (database doc §3.4). */

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 class MessageStoredTest {
 
@@ -22,5 +23,57 @@ class MessageStoredTest {
         var other = new MessageStored("c-1", 3, "amina", "phone", "m-3", "TEXT", new byte[] {1}, 1, Instant.EPOCH);
 
         assertThat(event).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo(other);
+    }
+
+    @Test
+    void comparesTheMediaToo() {
+        var media = new MessageStored.Media("0b6e9a52-4f0e-4f7e-9a51-1b2c3d4e5f60", "image/png", 2048, 640, 480);
+        var image = new MessageStored("c-1", 3, "amina", "phone", "m-3", "IMAGE", body, 1, Instant.EPOCH, media);
+        var same = new MessageStored(
+                "c-1",
+                3,
+                "amina",
+                "phone",
+                "m-3",
+                "IMAGE",
+                body.clone(),
+                1,
+                Instant.EPOCH,
+                new MessageStored.Media("0b6e9a52-4f0e-4f7e-9a51-1b2c3d4e5f60", "image/png", 2048, 640, 480));
+
+        assertThat(image).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo(event);
+        assertThat(event.media()).isNull();
+    }
+
+    @Test
+    void readsAnEventPublishedBeforeMediaExistedWithNoMedia() {
+        // An event already on the topic (or in flight on Redis) during a rolling deploy has no media field.
+        var old = "{\"conversationId\":\"c-1\",\"seq\":3,\"senderId\":\"amina\",\"senderDeviceId\":\"phone\","
+                + "\"clientMsgId\":\"m-3\",\"messageType\":\"TEXT\",\"bodyEnc\":\"KhFjBQ==\",\"keyVersion\":1,"
+                + "\"createdAt\":\"1970-01-01T00:00:00Z\"}";
+
+        var read = JsonMapper.builder().build().readValue(old, MessageStored.class);
+
+        assertThat(read).isEqualTo(event);
+        assertThat(read.media()).isNull();
+    }
+
+    @Test
+    void anImageEventRoundTripsThroughJson() {
+        var json = JsonMapper.builder().build();
+        var image = new MessageStored(
+                "c-1",
+                3,
+                "amina",
+                "phone",
+                "m-3",
+                "IMAGE",
+                body,
+                1,
+                Instant.EPOCH,
+                new MessageStored.Media("0b6e9a52-4f0e-4f7e-9a51-1b2c3d4e5f60", "image/webp", 10, 1, 2));
+
+        assertThat(json.readValue(json.writeValueAsString(image), MessageStored.class))
+                .isEqualTo(image);
     }
 }

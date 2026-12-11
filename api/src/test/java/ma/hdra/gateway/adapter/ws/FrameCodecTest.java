@@ -4,14 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import jakarta.validation.Validation;
+import java.util.Optional;
 import ma.hdra.gateway.adapter.ws.FrameCodec.FrameRejected;
 import ma.hdra.gateway.adapter.ws.FrameCodec.Reason;
+import ma.hdra.messaging.MessageSender.Content;
+import ma.hdra.messaging.MessageStored;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** ADR-2 frame protocol: parsing, validation and the 16 KB cap (security doc §1). */
 class FrameCodecTest {
+
+    static final String MEDIA_ID = "0b6e9a52-4f0e-4f7e-9a51-1b2c3d4e5f60";
 
     final FrameCodec codec =
             new FrameCodec(Validation.buildDefaultValidatorFactory().getValidator());
@@ -33,8 +38,83 @@ class FrameCodecTest {
         var frame = codec.decode("{\"type\":\"send\",\"clientMsgId\":\"m-1\","
                 + "\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"TEXT\",\"body\":\"hi\"}");
 
-        assertThat(frame).isEqualTo(new ClientFrame.Send("m-1", "65f1a2b3c4d5e6f708192a3b", "TEXT", "hi"));
+        assertThat(frame)
+                .isEqualTo(new ClientFrame.Send("m-1", "65f1a2b3c4d5e6f708192a3b", "TEXT", "hi", null, null, null));
         assertThat(frame.toString()).doesNotContain("hi\"").doesNotContain("body");
+        assertThat(((ClientFrame.Send) frame).content()).contains(new Content.Text("hi"));
+    }
+
+    @Test
+    void decodesAnImageSendFrame() {
+        var frame = (ClientFrame.Send) codec.decode("{\"type\":\"send\",\"clientMsgId\":\"m-1\","
+                + "\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"IMAGE\","
+                + "\"mediaId\":\"" + MEDIA_ID + "\",\"w\":640,\"h\":480}");
+
+        assertThat(frame.content()).contains(new Content.Image(MEDIA_ID, 640, 480));
+    }
+
+    @Test
+    void anImageMayCarryAnEmptyBodyButNoText() {
+        assertThat(send("IMAGE", "\"\"", "\"" + MEDIA_ID + "\"", 1, 1).content())
+                .contains(new Content.Image(MEDIA_ID, 1, 1));
+        assertThat(send("IMAGE", "\"x\"", "\"" + MEDIA_ID + "\"", 1, 1).content())
+                .isEmpty();
+    }
+
+    @Test
+    void fieldsThatDoNotFitTheMessageTypeHaveNoContent() {
+        var mediaId = "\"" + MEDIA_ID + "\"";
+        // An image without its id or a dimension; a text with any media field.
+        for (var frame : java.util.List.of(
+                send("IMAGE", null, null, 1, 1),
+                send("IMAGE", null, mediaId, null, 1),
+                send("IMAGE", null, mediaId, 1, null),
+                send("TEXT", "\"hi\"", mediaId, null, null),
+                send("TEXT", "\"hi\"", null, 1, null),
+                send("TEXT", "\"hi\"", null, null, 1))) {
+            assertThat(frame.content()).as("%s", frame).isEqualTo(Optional.empty());
+        }
+    }
+
+    @Test
+    void shapesWithinAFittingFrameAreLeftToTheServiceSoTheErrorCarriesTheClientMsgId() {
+        // Blank text, a malformed media id and an out-of-range size all decode; the send service answers INVALID.
+        assertThat(send("TEXT", "\" \"", null, null, null).content()).contains(new Content.Text(" "));
+        assertThat(send("TEXT", null, null, null, null).content()).contains(new Content.Text(null));
+        assertThat(send("IMAGE", null, "\"nope\"", 0, 99_999).content()).contains(new Content.Image("nope", 0, 99_999));
+    }
+
+    @Test
+    void encodesAMsgWithMediaAndOmitsItForText() {
+        var text = new ServerFrame.Msg("c", 1, "u", "m", "TEXT", "hi", 5, null);
+        var image = new ServerFrame.Msg(
+                "c", 2, "u", "m", "IMAGE", "", 5, new MessageStored.Media(MEDIA_ID, "image/png", 2048, 640, 480));
+
+        assertThat(codec.encode(text)).doesNotContain("media");
+        assertThat(codec.encode(image))
+                .contains("\"body\":\"\"")
+                .contains("\"media\":{\"id\":\"" + MEDIA_ID
+                        + "\",\"mime\":\"image/png\",\"size\":2048,\"w\":640,\"h\":480}");
+    }
+
+    private ClientFrame.Send send(String messageType, String body, String mediaId, Integer w, Integer h) {
+        var json = new StringBuilder("{\"type\":\"send\",\"clientMsgId\":\"m\",")
+                .append("\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"")
+                .append(messageType)
+                .append('"');
+        if (body != null) {
+            json.append(",\"body\":").append(body);
+        }
+        if (mediaId != null) {
+            json.append(",\"mediaId\":").append(mediaId);
+        }
+        if (w != null) {
+            json.append(",\"w\":").append(w);
+        }
+        if (h != null) {
+            json.append(",\"h\":").append(h);
+        }
+        return (ClientFrame.Send) codec.decode(json.append('}').toString());
     }
 
     @ParameterizedTest
@@ -42,8 +122,8 @@ class FrameCodecTest {
             strings = {
                 "{\"type\":\"send\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"TEXT\",\"body\":\"x\"}",
                 "{\"type\":\"send\",\"clientMsgId\":\"m\",\"messageType\":\"TEXT\",\"body\":\"x\"}",
-                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"IMAGE\",\"body\":\"x\"}",
-                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"TEXT\",\"body\":\" \"}"
+                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"messageType\":\"VIDEO\",\"body\":\"x\"}",
+                "{\"type\":\"send\",\"clientMsgId\":\"m\",\"conversationId\":\"65f1a2b3c4d5e6f708192a3b\",\"body\":\"x\"}"
             })
     void rejectsSendFramesThatFailValidation(String text) {
         assertRejected(text, Reason.INVALID);

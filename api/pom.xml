@@ -20,6 +20,9 @@
 		<spotless.version>3.11.0</spotless.version>
 		<jib.version>3.5.2</jib.version>
 		<bucket4j.version>8.14.0</bucket4j.version>
+		<aws-sdk.version>2.60.3</aws-sdk.version>
+		<thumbnailator.version>0.4.21</thumbnailator.version>
+		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
 		<sonar.organization>rhorba</sonar.organization>
 		<sonar.projectKey>rhorba_hdra</sonar.projectKey>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -73,6 +76,40 @@
 			<groupId>com.bucket4j</groupId>
 			<artifactId>bucket4j_jdk17-core</artifactId>
 			<version>${bucket4j.version}</version>
+		</dependency>
+
+		<!-- Story 4.1 / ADR-8: the S3 API (SeaweedFS locally, AWS S3 in prod). The JDK URL connection client replaces
+		     the SDK's default sync (Apache HttpClient 5) and async (Netty) clients, both excluded below. -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>apache5-client</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>url-connection-client</artifactId>
+		</dependency>
+
+		<!-- Story 4.1: thumbnails. Thumbnailator resizes; TwelveMonkeys adds a WebP reader to ImageIO (JPEG and PNG are
+		     built in). -->
+		<dependency>
+			<groupId>net.coobird</groupId>
+			<artifactId>thumbnailator</artifactId>
+			<version>${thumbnailator.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-webp</artifactId>
+			<version>${twelvemonkeys.version}</version>
 		</dependency>
 
 		<dependency>
@@ -145,6 +182,13 @@
 				<groupId>org.springframework.modulith</groupId>
 				<artifactId>spring-modulith-bom</artifactId>
 				<version>${spring-modulith.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>${aws-sdk.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>

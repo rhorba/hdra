@@ -309,6 +309,16 @@ class SyncServiceTest {
         public List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public boolean completeMedia(String conversationId, long seq, int w, int h, String thumbKey) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean failMedia(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     static final class FakeCipher implements BodyCipher {

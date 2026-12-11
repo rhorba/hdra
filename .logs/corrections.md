@@ -30,3 +30,6 @@
 - Added HDRA_MONGO_DB compose override: recreating Keycloak gave the seed users new ids and the dev DB then held duplicate names; dropping the dev DB was refused, a separate E2E DB avoids touching it.
 - Offline is simulated by closing the routed socket, not by setOffline alone.
 
+
+### [2026-12-11 19:00] 4.1 Batch 3 - pixel cap per format
+- Plan said one 40 MP cap with subsampled decode. Review showed TwelveMonkeys VP8L ignores subsampling for memory and progressive JPEG buffers coefficients natively. Changed to PNG 40 / JPEG 24 / WebP 16 MP, Errors mapped to FAILED.

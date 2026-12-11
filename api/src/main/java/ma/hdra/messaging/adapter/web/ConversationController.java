@@ -1,5 +1,6 @@
 package ma.hdra.messaging.adapter.web;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -10,6 +11,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
 import ma.hdra.messaging.domain.Conversation;
@@ -71,7 +73,10 @@ class ConversationController {
         }
     }
 
-    /** The history contract (system design §REST), kept apart from the application records. */
+    /**
+     * The history contract (system design §REST), kept apart from the application records. {@code media} (story 4.1)
+     * is left out for TEXT, as in the live {@code msg} frame.
+     */
     record MessageView(
             long seq,
             String senderId,
@@ -79,11 +84,19 @@ class ConversationController {
             MessageType type,
             String body,
             boolean unreadable,
-            Instant createdAt) {
+            Instant createdAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media) {
 
         static MessageView of(MessageHistoryService.Entry e) {
             return new MessageView(
-                    e.seq(), e.senderId(), e.clientMsgId(), e.type(), e.body(), e.unreadable(), e.createdAt());
+                    e.seq(),
+                    e.senderId(),
+                    e.clientMsgId(),
+                    e.type(),
+                    e.body(),
+                    e.unreadable(),
+                    e.createdAt(),
+                    e.media());
         }
 
         /** Plaintext is never logged (database doc §3.4). */

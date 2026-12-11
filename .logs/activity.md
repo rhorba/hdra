@@ -430,3 +430,52 @@
 - Summary: test/3.4-playwright-e2e pushed, PR #17 open, CI green.
 - Status: complete
 
+
+### [2026-12-11 12:55] [PLAN] — story 4.1 media (API PR)
+- B1 SeaweedFS compose + MediaStore adapter + POST /media/presign; B2 IMAGE schema/M008, send variant with HEAD check, media in all message views, GET /media/{c}/{id} -> {url, expiresAt}; B3 thumbnail consumer (group hdra-media on hdra.chat.messages, 40 MP cap, TwelveMonkeys webp), docs. PR 2 web after.
+- Design deltas: JSON URL instead of 302 (img cannot carry bearer); no hdra.chat.media topic (second consumer group).
+- Status: approved
+
+
+### [2026-12-11 13:20] [EXECUTE] — 4.1 task 1.1 SeaweedFS in compose
+- chrislusf/seaweedfs:4.57 (server -s3 :8333), identity deploy/seaweedfs/s3.json, /healthz check, seaweed-data volume; app env S3_*/AWS_* wired; .env.example adds S3_PUBLIC_ENDPOINT, S3_CREATE_BUCKET.
+- Env names: kept the existing AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY and S3_REGION=eu-west-3 from .env.example instead of the proposed S3_ACCESS_KEY/S3_SECRET_KEY.
+- Tasks 1.2+1.3 (MediaStore + presign) dispatched to cts:implementer.
+
+
+### [2026-12-11 15:10] [EXECUTE] — 4.1 tasks 1.2+1.3 MediaStore + presign
+- cts:implementer built media module (S3 adapter on AWS SDK v2 + url-connection-client, MediaProperties, PresignService, MediaController), SeaweedFS Testcontainer, MediaPresignIT (real PUT), MembershipAuthzIT presign cases.
+- Spec review: FAIL (SDK netty-nio-client still bundled; credential chain skipped profile/web-identity/container) -> fixed -> PASS.
+- Quality review: PASS; mediums: fail-unsafe S3_ENDPOINT default + implicit local identity (fixing: blank default, explicit S3_LOCAL_IDENTITY opt-in), presign not rate-limited (story 4.3), SeaweedFS in every IT context (accepted). Lows: single credentials bean, imports (fixing).
+
+
+### [2026-12-11 16:05] [EXECUTE] - 4.1 Batch 2 (tasks 2.1-2.4) dispatched
+- HANDOFF orchestrator -> cts:implementer (backend-dev): IMAGE schema + M008, send IMAGE with HEAD check, media {id,mime,size,w,h} in MessageStored/NodePayload/msg/history/sync, GET /media/{c}/{id}?variant -> {url, expiresAt}.
+- Boundary decision: messaging exposes a public SPI (MediaObjects-style) implemented by media, so messaging never depends on media (no Modulith cycle). Membership is checked before the HEAD so a non-member cannot learn whether an object exists.
+
+### [2026-12-11 17:10] [EXECUTE] - 4.1 Batch 2 image messages implemented and reviewed
+- cts:implementer: MessageMedia + M008 validator, MessageSender.Content (Text|Image), SPI messaging.MediaObjects implemented by media.MediaObjectsService (HEAD after membership), media {id,mime,size,w,h} in MessageStored/Msg/history/sync, GET /api/v1/media/{c}/{id}?variant -> {url, expiresAt} with {key}-thumb fallback (MediaKeys). ImageMessageIT, GatewayHandlerSendTest, MediaObjects/MediaView tests, SchemaIntegrityIT + MediaPresignIT + MembershipAuthzIT cases.
+- Full verify (orchestrator, -Xmx1g after the implementer's run was killed for memory): BUILD SUCCESS, 179 unit + 230 IT, lines 96.70%.
+- Spec review: PASS. Quality review: PASS; mediums being applied (drop test-only public send(String) overload; mapping moved to MessageMedia.toWire()). Lows accepted: float-as-int coercion on w/h (range-checked, thumbnail job measures real size), later joiner can view pre-join media by UUID (unguessable), old node pushes IMAGE without media during rollout (sync heals), two HEADs per thumb view (replace with message thumbKey later).
+- Deviation accepted: blank TEXT now INVALID with clientMsgId (web outbox already blocks blank bodies).
+
+### [2026-12-11 17:55] [EXECUTE] - 4.1 Batch 2 committed, Batch 3 dispatched
+- Quality fixes applied (public send(String) overload removed; MessageMedia.toWire()); verify BUILD SUCCESS 180 unit + 230 IT, lines 96.69%. Commit 14b9d92 (local).
+- HANDOFF orchestrator -> cts:implementer (backend-dev): ThumbnailListener (group hdra-media on hdra.chat.messages, IMAGE only), header-first 40 MP cap, subsampled decode, Thumbnailator JPEG <=320 px on white, TwelveMonkeys webp, MediaProcessing API in messaging (conditional $set while PENDING), docs (system design, database, security).
+
+### [2026-12-11 19:00] [EXECUTE] - 4.1 Batch 3 thumbnails reviewed
+- cts:implementer: ThumbnailListener (hdra-media), ThumbnailService/Maker, MediaStore get/put, messaging MediaProcessing (conditional $set while PENDING), docs. Verify 208 unit + 234 IT, lines 96.67%.
+- Spec review: PASS. Quality review: FAIL (high: lossless WebP decodes full raster despite subsampling + Error escapes and stops the Kafka container; high: EXIF orientation ignored). Sent back with mediums (JPEG progressive native buffers -> 24 MP cap; retry backoff scoped to media-thumbnails) and lows (docs FAILED causes, bomb/Error tests). Decided caps: PNG 40 / JPEG 24 / WebP 16 MP.
+
+### [2026-12-11 21:10] [CI] - PR #18 checks (run 48766363728)
+- web, security (Trivy), e2e: pass. api: tests green but SonarCloud quality gate FAILED on new_reliability_rating (1 MAJOR bug: record ThumbnailMaker.Thumbnail with byte[] lacks content equals/hashCode/toString).
+- Fix: content-based equals/hashCode + length-only toString (same pattern as Message) + unit test; ThumbnailMakerTest 18/18, ThumbnailServiceTest 9/9.
+
+- Rerun (48767581107): Sonar gate still red, now 1 CRITICAL bug java:S5845 in my new test (isNotEqualTo with a String). Changed to isNotEqualTo(null); ThumbnailMakerTest 18/18.
+
+### [2026-12-11 21:55] [CI] - PR #18 checks (run 48768630145)
+- api (verify + SonarCloud gate OK), web, security, images (build + Trivy), e2e: all green.
+
+### [2026-12-11 21:55] [SHIP] - story 4.1 API (PR 1 of 2)
+- Summary: feature/4.1-media-upload pushed (3a929b7, 14b9d92, 8f2a5e4, c23008e, ed6a92a), PR #18 open, CI green.
+- Status: complete

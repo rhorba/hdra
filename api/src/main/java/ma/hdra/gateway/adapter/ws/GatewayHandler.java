@@ -194,16 +194,25 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         timers.shutdownNow();
     }
 
-    /** Story 1.4: rate limit → {@link MessageSender} (seq, membership, dedupe, encryption) → ack or error. */
+    /**
+     * Story 1.4: rate limit → {@link MessageSender} (seq, membership, dedupe, encryption, and for IMAGE the stored
+     * object, story 4.1) → ack or error. Fields that do not fit the message type answer INVALID for that message.
+     */
     private void handleSend(Connection conn, ClientFrame.Send frame) {
         var userId = userIdOf(conn);
         if (!rateLimiter.tryAcquire(userId)) {
             send(conn, new ServerFrame.Error(frame.clientMsgId(), "RATE_LIMITED"));
             return;
         }
+        var content = frame.content();
+        if (content.isEmpty()) {
+            send(conn, new ServerFrame.Error(frame.clientMsgId(), MessageSender.Reason.INVALID.name()));
+            return;
+        }
         MessageSender.Result result;
         try {
-            result = messages.send(userId, deviceIdOf(conn), frame.conversationId(), frame.clientMsgId(), frame.body());
+            result =
+                    messages.send(userId, deviceIdOf(conn), frame.conversationId(), frame.clientMsgId(), content.get());
         } catch (RuntimeException e) {
             // Storage trouble: the client keeps the message in its outbox and retries; the clientMsgId makes that safe.
             log.warn("send failed: {}", e.getClass().getSimpleName());

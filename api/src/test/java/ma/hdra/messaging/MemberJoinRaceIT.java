@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.LongStream;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.messaging.application.MessageHistoryService;
 import ma.hdra.support.FanoutReady;
@@ -107,7 +108,8 @@ class MemberJoinRaceIT {
                     start.await();
                     for (int i = 0; i < SENDS_EACH; i++) {
                         boolean afterAdd = addReturned.get();
-                        var result = sender.send(senderId, "web", conversationId, senderId + "-" + i, "hi " + i);
+                        var result = sender.send(
+                                senderId, "web", conversationId, senderId + "-" + i, new Content.Text("hi " + i));
                         assertThat(result).isInstanceOf(MessageSender.Result.Ack.class);
                         long seq = ((MessageSender.Result.Ack) result).seq();
                         highestAcked.accumulateAndGet(seq, Math::max);

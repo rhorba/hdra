@@ -7,7 +7,7 @@
 #     docker compose --profile app up -d --scale app=2
 #
 # Keycloak http://localhost:8181 (admin/admin)
-# S3-compatible media storage (SeaweedFS, ADR-8) arrives with story 4.1.
+# SeaweedFS (S3 API, ADR-8) http://localhost:8333, access key hdra-local / hdra-local-secret
 name: hdra
 
 services:
@@ -78,6 +78,28 @@ services:
       timeout: 5s
       retries: 30
 
+  seaweedfs:
+    # S3-compatible media store (ADR-8, story 4.1). Identity in deploy/seaweedfs/s3.json (local-only credentials).
+    # allowedOrigins is not enforced by 4.57 (any origin is echoed); uploads still need a valid presigned signature.
+    image: chrislusf/seaweedfs:4.57
+    command:
+      - server
+      - -dir=/data
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -s3.allowedOrigins=http://localhost:5173
+      - -master.volumeSizeLimitMB=64
+      - -volume.max=0
+    ports: ["8333:8333"]
+    volumes:
+      - seaweed-data:/data
+      - ./deploy/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   app:
     # Built by Jib (see the header).
@@ -95,6 +117,16 @@ services:
       # From .env; every replica needs the same key. Unset, the app refuses to start (story 1.4).
       HDRA_MASTER_KEY: ${HDRA_MASTER_KEY:-}
       # HDRA_NODE_ID unset on purpose: each replica falls back to its container hostname, so node:{id} channels differ.
+      # Media (story 4.1): the app reaches SeaweedFS by service name; browsers get URLs signed for localhost.
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_REGION: eu-west-3
+      S3_BUCKET: hdra-media
+      S3_CREATE_BUCKET: "true"
+      AWS_ACCESS_KEY_ID: hdra-local
+      AWS_SECRET_ACCESS_KEY: hdra-local-secret
+      # Local SeaweedFS only: fall back to the hdra-local identity. Never set in prod.
+      S3_LOCAL_IDENTITY: "true"
     # Random host port per replica (port ranges race under --scale). Find one: docker compose port --index 1 app 8080
     ports: ["8080"]
     depends_on:
@@ -102,6 +134,8 @@ services:
       redis: { condition: service_healthy }
       kafka: { condition: service_healthy }
       keycloak: { condition: service_healthy }
+      seaweedfs: { condition: service_healthy }
 
 volumes:
   mongo-data:
+  seaweed-data:

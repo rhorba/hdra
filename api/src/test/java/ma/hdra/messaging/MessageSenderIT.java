@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import ma.hdra.TestcontainersConfiguration;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.MessageSender.Reason;
 import ma.hdra.messaging.MessageSender.Result;
 import ma.hdra.messaging.application.BodyCipher;
@@ -50,7 +51,7 @@ class MessageSenderIT {
         var conversationId =
                 conversations.startDirect("uc-a", "uc-b").conversation().id();
 
-        var ack = sender.send("uc-a", "d", conversationId.toUpperCase(), "m-1", "readable later");
+        var ack = sender.send("uc-a", "d", conversationId.toUpperCase(), "m-1", new Content.Text("readable later"));
 
         assertThat(ack).isInstanceOf(Result.Ack.class);
         var doc = mongo.getCollection("messages")
@@ -60,7 +61,7 @@ class MessageSenderIT {
         var bodyEnc = doc.get("bodyEnc", Binary.class).getData();
         assertThat(cipher.open(storedId, bodyEnc, doc.getInteger("keyVersion"))).isEqualTo("readable later");
         // A retry spelled in lower case is the same message.
-        assertThat(sender.send("uc-a", "d", conversationId, "m-1", "readable later"))
+        assertThat(sender.send("uc-a", "d", conversationId, "m-1", new Content.Text("readable later")))
                 .isEqualTo(ack);
     }
 
@@ -71,7 +72,8 @@ class MessageSenderIT {
         var before = Instant.now();
         var createdAt = conversation(conversationId).getDate("updatedAt").toInstant();
 
-        var ack = (Result.Ack) sender.send("ms-a", "laptop", conversationId, "m-1", "plain words here");
+        var ack =
+                (Result.Ack) sender.send("ms-a", "laptop", conversationId, "m-1", new Content.Text("plain words here"));
 
         assertThat(ack.seq()).isPositive();
         assertThat(ack.serverTs())
@@ -97,7 +99,7 @@ class MessageSenderIT {
         var conversationId =
                 conversations.startDirect("nm-a", "nm-b").conversation().id();
 
-        assertThat(sender.send("nm-intruder", "d", conversationId, "m-1", "let me in"))
+        assertThat(sender.send("nm-intruder", "d", conversationId, "m-1", new Content.Text("let me in")))
                 .isEqualTo(new Result.Rejected(Reason.NOT_MEMBER));
         assertThat(lastSeq(conversationId)).isZero();
         assertThat(mongo.getCollection("messages")
@@ -107,9 +109,9 @@ class MessageSenderIT {
 
     @Test
     void anUnknownOrMalformedConversationLooksTheSameAsNotBeingAMember() {
-        assertThat(sender.send("nm-a", "d", new ObjectId().toHexString(), "m-1", "hi"))
+        assertThat(sender.send("nm-a", "d", new ObjectId().toHexString(), "m-1", new Content.Text("hi")))
                 .isEqualTo(new Result.Rejected(Reason.NOT_MEMBER));
-        assertThat(sender.send("nm-a", "d", "not-an-id", "m-1", "hi"))
+        assertThat(sender.send("nm-a", "d", "not-an-id", "m-1", new Content.Text("hi")))
                 .isEqualTo(new Result.Rejected(Reason.NOT_MEMBER));
     }
 
@@ -118,8 +120,14 @@ class MessageSenderIT {
         var conversationId =
                 conversations.startDirect("iv-a", "iv-b").conversation().id();
 
-        assertThat(sender.send("iv-a", "d", conversationId, "m-1", " ")).isEqualTo(new Result.Rejected(Reason.INVALID));
-        assertThat(sender.send("iv-a", "d", conversationId, "m-2", "x".repeat(MessageSender.MAX_BODY_CHARS + 1)))
+        assertThat(sender.send("iv-a", "d", conversationId, "m-1", new Content.Text(" ")))
+                .isEqualTo(new Result.Rejected(Reason.INVALID));
+        assertThat(sender.send(
+                        "iv-a",
+                        "d",
+                        conversationId,
+                        "m-2",
+                        new Content.Text("x".repeat(MessageSender.MAX_BODY_CHARS + 1))))
                 .isEqualTo(new Result.Rejected(Reason.INVALID));
         assertThat(lastSeq(conversationId)).isZero();
     }
@@ -129,11 +137,11 @@ class MessageSenderIT {
         var first = conversations.startDirect("sq-a", "sq-b").conversation().id();
         var second = conversations.startDirect("sq-a", "sq-c").conversation().id();
 
-        assertThat(((Result.Ack) sender.send("sq-a", "d", first, "m-1", "1")).seq())
+        assertThat(((Result.Ack) sender.send("sq-a", "d", first, "m-1", new Content.Text("1"))).seq())
                 .isEqualTo(1);
-        assertThat(((Result.Ack) sender.send("sq-b", "d", first, "m-1", "2")).seq())
+        assertThat(((Result.Ack) sender.send("sq-b", "d", first, "m-1", new Content.Text("2"))).seq())
                 .isEqualTo(2);
-        assertThat(((Result.Ack) sender.send("sq-a", "d", second, "m-2", "1")).seq())
+        assertThat(((Result.Ack) sender.send("sq-a", "d", second, "m-2", new Content.Text("1"))).seq())
                 .isEqualTo(1);
         assertThat(lastSeq(first)).isEqualTo(2);
     }

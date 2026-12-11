@@ -93,3 +93,9 @@ raw WebSocket protocol (not STOMP), Kafkaâ†’Redis node channels for fan-out, ser
 - Rejected: local-only (no regression net); two-replica browser run (CrossNodeDeliveryIT already covers it, YAGNI).
 - Also: add karim@hdra.local to the realm seed for the group scenario.
 
+
+### [2026-12-11 12:40] [DECISION] — 4.1 media approach
+- Chosen: Balanced. Presign PUT (mime+size signed, key media/{conversationId}/{id}), IMAGE send verifies prefix + HEAD, hdra.chat.media -> Thumbnailator consumer (real w/h, failed on undecodable), GET /media/{conversationId}/{id}?variant= -> membership check + 302 to a 10-min presigned GET. Web: attach + paste, client re-encode (<=2048px, strips EXIF), progress, thumb bubble. Two PRs (api, web).
+- Rejected: no thumbnail consumer (drops story scope); live media-ready frame, offline image outbox, server re-encode (YAGNI).
+- Env (local defaults approved): S3_ENDPOINT, S3_PUBLIC_ENDPOINT, S3_REGION=us-east-1, S3_BUCKET=hdra-media, S3_ACCESS_KEY=hdra, S3_SECRET_KEY=hdra-local-secret.
+

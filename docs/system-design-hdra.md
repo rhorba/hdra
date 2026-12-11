@@ -91,9 +91,9 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 |---|---|
 | C→S | `auth {accessToken, deviceId}` (first frame, within 5 s; tokens never go in the URL) |
 | S→C | `authenticated {userId}` (reply to a valid `auth`) · `error {code}` for a bad frame after auth: `MALFORMED`, `UNKNOWN_TYPE`, `INVALID`, `ALREADY_AUTHENTICATED` |
-| C→S | `send {clientMsgId, conversationId, messageType, body | mediaKey}` (`messageType`: `type` is the frame discriminator; `body` 1–4000 chars, not blank; `clientMsgId` ≤ 64) |
+| C→S | `send {clientMsgId, conversationId, messageType, body}` for TEXT, or `send {clientMsgId, conversationId, messageType: IMAGE, mediaId, w, h}` (story 4.1; no `body`; `mediaId` from presign, `w`/`h` ≥ 1 are the client's claim until the thumbnail job measures them) (`messageType`: `type` is the frame discriminator; `body` 1–4000 chars, not blank; `clientMsgId` ≤ 64) |
 | S→C | `ack {clientMsgId, seq, serverTs}` (`serverTs` epoch ms) · `error {clientMsgId, code}`: `NOT_MEMBER` (also an unknown conversation), `RATE_LIMITED`, `UNAVAILABLE` (retry with the same clientMsgId) |
-| S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs}` (story 2.1; to every online device of every member except the sending device, which has the ack) |
+| S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs, media?}` (story 2.1; to every online device of every member except the sending device, which has the ack). IMAGE carries an empty `body` and `media {id, mime, size, w, h}` (story 4.1; `id` is the media id, never the store key; history and sync carry the same `media`) |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` (story 2.2; `upToSeq` ≥ 1; no reply; a non-member or `upToSeq` above `lastSeq` changes nothing) |
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device). Unordered between nodes and against `msg`: clients apply it with max() per (conversation, user, kind), READ raising delivered too, and accept a seq they have not received yet |
 | C→S | `typing {conversationId}` (story 2.3; ephemeral, no reply; a non-member's is dropped silently) |
@@ -106,6 +106,7 @@ Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame b
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
 `GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `GET /users?q&limit` · `POST /media/presign` ·
+`GET /media/{conversationId}/{mediaId}?variant=full|thumb → {url, expiresAt}` (story 4.1; JSON, not a 302, because an `<img>` cannot carry a bearer token; `thumb` falls back to `full` until a thumbnail exists) ·
 `POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /messages/{id}` (soft delete for everyone, within 1 h)
 
 Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
@@ -145,7 +146,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 |---|---|---|
 | **MongoDB 7** (replica set) | Conversations, messages, devices, keys, flags | Append-heavy, document-shaped messages, shards by conversation; replica set gives change streams and transactions when needed |
 | **Redis 7** | Presence (TTL keys), device→node routing, pub/sub to gateway nodes, rate-limit buckets | Ephemeral, sub-millisecond |
-| **Kafka** | `hdra.chat.messages` (keyed by conversationId → per-conversation order), `hdra.chat.media` | Durable fan-out decoupled from the send path; replayable. No receipts topic (story 2.2): cursors are durable in Mongo and sync is the source of truth, so a receipt is pushed through an in-process event and the Redis node channels |
+| **Kafka** | `hdra.chat.messages` (keyed by conversationId → per-conversation order). Thumbnails are a second consumer group, `hdra-media`, on the same topic (story 4.1), so there is no media topic | Durable fan-out decoupled from the send path; replayable. No receipts topic (story 2.2): cursors are durable in Mongo and sync is the source of truth, so a receipt is pushed through an in-process event and the Redis node channels |
 | **S3 + CloudFront** | Images and thumbnails | Presigned PUT; signed CloudFront GET URLs, since media is private |
 
 ---
@@ -164,7 +165,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
   ├─ fanout      Kafka consumer: members → online devices → Redis PUBLISH node:{nodeId}
   ├─ receipts    $max on member cursors → fan-out to sender's devices
   ├─ presence    members-only presence endpoint (online + last seen from the gateway's Redis routes)
-  ├─ media       presign, thumbnail consumer (Thumbnailator) → S3
+  ├─ media       presign, view URLs, thumbnail consumer (group hdra-media; Thumbnailator) → S3, status → messaging
   ├─ ai          Spring AI ChatClient: summarise unread messages (flagged)
   └─ jobs        Spring Batch: cleanup of deleted messages, orphan media, key rotation
      │          │           │           │

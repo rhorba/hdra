@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -14,8 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import ma.hdra.media.application.MediaStore;
+import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.messaging.application.ConversationService;
 import ma.hdra.support.FanoutReady;
 import ma.hdra.support.KnownUsers;
@@ -59,6 +65,8 @@ class MembershipAuthzIT {
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
             "POST /api/v1/sync",
+            "POST /api/v1/media/presign",
+            "GET /api/v1/media/{conversationId}/{mediaId}",
             "frame send",
             "frame receipt",
             "frame typing");
@@ -96,6 +104,9 @@ class MembershipAuthzIT {
 
     @Autowired
     ma.hdra.messaging.MessageSender sender;
+
+    @Autowired
+    MediaStore mediaStore;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -153,6 +164,43 @@ class MembershipAuthzIT {
     }
 
     @Test
+    void presigningAnUploadIsRefusedAlikeAndNoUrlIsIssued() throws Exception {
+        givenAGroupWithAMessage();
+
+        // Story 4.1: a valid request in every respect but membership. The 404 body carries no URL or signature.
+        var answers = refusedAlikeOverRest(a -> post("/api/v1/media/presign")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversationId\":\"" + a.conversationId() + "\",\"mime\":\"image/jpeg\",\"size\":10}"));
+        assertThat(answers.values())
+                .allSatisfy(
+                        answer -> assertThat(answer).doesNotContain("uploadUrl").doesNotContain("X-Amz"));
+    }
+
+    @Test
+    void viewingMediaIsRefusedAlikeAndNoUrlIsIssued() throws Exception {
+        givenAGroupWithAMessage();
+        // Story 4.1: a real image in the group, so an outsider's 404 cannot mean "nothing there".
+        var mediaId = UUID.randomUUID().toString();
+        var key = "media/" + conversationId + "/" + mediaId;
+        var put = mediaStore.presignPut(key, "image/png", 3, Duration.ofMinutes(1));
+        var stored = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(put.url())
+                                .header("Content-Type", "image/png")
+                                .PUT(HttpRequest.BodyPublishers.ofByteArray(new byte[] {1, 2, 3}))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(stored.statusCode()).isEqualTo(200);
+
+        var answers = refusedAlikeOverRest(a -> get("/api/v1/media/" + a.conversationId() + "/" + mediaId));
+        assertThat(answers.values())
+                .allSatisfy(answer -> assertThat(answer)
+                        .contains("Conversation not found.")
+                        .doesNotContain("\"url\"")
+                        .doesNotContain("X-Amz"));
+    }
+
+    @Test
     void syncIgnoresACursorTheCallerHasNoRightToAlike() throws Exception {
         givenAGroupWithAMessage();
         // The stranger has a conversation of their own with a message, so their answer is not trivially empty.
@@ -160,7 +208,7 @@ class MembershipAuthzIT {
                 .startDirect(stranger, admin + "-friend")
                 .conversation()
                 .id();
-        assertThat(sender.send(stranger, "phone", own, "own-1", "mine"))
+        assertThat(sender.send(stranger, "phone", own, "own-1", new Content.Text("mine")))
                 .isInstanceOf(ma.hdra.messaging.MessageSender.Result.Ack.class);
         var before = conversation();
 
@@ -294,7 +342,8 @@ class MembershipAuthzIT {
     }
 
     /** Every caller gets 404 with one and the same body (bar the request path), and the conversation is untouched. */
-    private void refusedAlikeOverRest(Function<Attempt, MockHttpServletRequestBuilder> request) throws Exception {
+    private Map<Caller, String> refusedAlikeOverRest(Function<Attempt, MockHttpServletRequestBuilder> request)
+            throws Exception {
         var before = conversation();
         var answers = new EnumMap<Caller, String>(Caller.class);
         for (var caller : Caller.values()) {
@@ -312,6 +361,7 @@ class MembershipAuthzIT {
                 .as("every caller gets the same body: %s", answers)
                 .containsOnly(answers.get(Caller.OUTSIDER));
         assertThat(conversation()).isEqualTo(before);
+        return answers;
     }
 
     private String sync(String userId, String body) throws Exception {
