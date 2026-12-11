@@ -5,8 +5,10 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -51,7 +53,27 @@ public class ThumbnailMaker {
             "webp", MAX_PIXELS_WEBP);
 
     /** A thumbnail, and the source's real size from its header (which replaces the client's claim). */
-    public record Thumbnail(byte[] jpeg, int width, int height) {}
+    public record Thumbnail(byte[] jpeg, int width, int height) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Thumbnail that
+                    && width == that.width
+                    && height == that.height
+                    && Arrays.equals(jpeg, that.jpeg);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(width, height) + Arrays.hashCode(jpeg);
+        }
+
+        /** The image shown by length only. */
+        @Override
+        public String toString() {
+            return "Thumbnail[" + width + "x" + height + ", jpeg=" + jpeg.length + " bytes]";
+        }
+    }
 
     /** The bytes are not an image this job will thumbnail. Permanent: retrying the same bytes cannot help. */
     public static final class UnusableImageException extends Exception {

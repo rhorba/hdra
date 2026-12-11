@@ -466,3 +466,7 @@
 ### [2026-12-11 19:00] [EXECUTE] - 4.1 Batch 3 thumbnails reviewed
 - cts:implementer: ThumbnailListener (hdra-media), ThumbnailService/Maker, MediaStore get/put, messaging MediaProcessing (conditional $set while PENDING), docs. Verify 208 unit + 234 IT, lines 96.67%.
 - Spec review: PASS. Quality review: FAIL (high: lossless WebP decodes full raster despite subsampling + Error escapes and stops the Kafka container; high: EXIF orientation ignored). Sent back with mediums (JPEG progressive native buffers -> 24 MP cap; retry backoff scoped to media-thumbnails) and lows (docs FAILED causes, bomb/Error tests). Decided caps: PNG 40 / JPEG 24 / WebP 16 MP.
+
+### [2026-12-11 21:10] [CI] - PR #18 checks (run 48766363728)
+- web, security (Trivy), e2e: pass. api: tests green but SonarCloud quality gate FAILED on new_reliability_rating (1 MAJOR bug: record ThumbnailMaker.Thumbnail with byte[] lacks content equals/hashCode/toString).
+- Fix: content-based equals/hashCode + length-only toString (same pattern as Message) + unit test; ThumbnailMakerTest 18/18, ThumbnailServiceTest 9/9.

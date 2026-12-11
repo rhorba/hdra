@@ -22,6 +22,19 @@ class ThumbnailMakerTest {
     final ThumbnailMaker maker = new ThumbnailMaker();
 
     @Test
+    void thumbnailsCompareByImageContentAndPrintOnlyTheirSize() {
+        var a = new ThumbnailMaker.Thumbnail(new byte[] {1, 2, 3}, 4, 5);
+        var same = new ThumbnailMaker.Thumbnail(new byte[] {1, 2, 3}, 4, 5);
+
+        assertThat(a).isEqualTo(same).hasSameHashCodeAs(same);
+        assertThat(a).isNotEqualTo(new ThumbnailMaker.Thumbnail(new byte[] {9}, 4, 5));
+        assertThat(a).isNotEqualTo(new ThumbnailMaker.Thumbnail(new byte[] {1, 2, 3}, 5, 5));
+        assertThat(a).isNotEqualTo(new ThumbnailMaker.Thumbnail(new byte[] {1, 2, 3}, 4, 6));
+        assertThat(a).isNotEqualTo("Thumbnail");
+        assertThat(a).hasToString("Thumbnail[4x5, jpeg=3 bytes]");
+    }
+
+    @Test
     void aLargeJpegBecomesAJpegWithin320PxKeepingAspectAndReportsTheRealSize() throws Exception {
         var thumb = maker.make(encode(opaque(2000, 1000, Color.BLUE), "jpg"));
 
