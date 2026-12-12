@@ -499,3 +499,13 @@
 ### [2026-12-12 12:50] [SHIP] — 4.1 web: photos (PR #19)
 - Summary: feature/4.1-media-web @ 2e74c2a pushed; PR https://github.com/rhorba/hdra/pull/19. CI watch started.
 - Status: complete (pending CI)
+
+### [2026-12-12 13:02] [SHIP] — 4.1 web: CI lint fix pushed to PR #19
+- Summary: feature/4.1-media-web, prettier fix on e2e/media.e2e.ts; first CI run red on web lint only.
+- Status: complete (pending CI)
+
+### [2026-12-12 13:10] [CI] — PR #19 run 48954935148
+- web ✅, e2e ✅ (9 passed incl. media.e2e.ts photo scenario, 3.4 s), security ✅, api ❌ Maven Central HTTP 429 resolving spring-boot-maven-plugin (transient, no api change in this PR) → rerun --failed.
+
+### [2026-12-12 13:20] [CI] — PR #19 api rerun in progress
+- Local watcher was stopped by Claude Code (machine low on memory); not restarted. api job rerun in_progress on GitHub; web/e2e/security green.

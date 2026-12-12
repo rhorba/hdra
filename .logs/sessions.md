@@ -129,3 +129,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-12 10:00] SESSION_START
 - Resumed from 2026-12-11 SESSION_END. PR #18 merged to main. Working on 4.1 PR 2 (web) on feature/4.1-media-web.
+
+### [2026-12-12 13:20] SESSION_END
+- Done: story 4.1 PR 2 (web) shipped as PR #19: image encode (<=2048 px JPEG 0.85, EXIF applied, metadata stripped), presign + XHR PUT with progress/timeout/abort, IMAGE via outbox, media in store/sync/live, photo bubble (sized from w/h, thumb→full fallback), portal viewer, attach + paste, retry/remove. Quality review PASS; 6 findings fixed. 179 tests, web lines 98.66%. CI: web, e2e (photo scenario passed), security green; api failed on Maven Central 429 (transient) → rerun in progress.
+- Next: confirm api rerun green (`gh run view 48954935148`); owner merges PR #19; then story 4.2 (envelope encryption + key versioning).
+- Local state: Nuzul compose stack running (not ours); Hdra compose stopped. Memory pressure stopped a background watcher — avoid long background watchers.
