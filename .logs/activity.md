@@ -487,4 +487,4 @@
 ### [2026-12-12 10:50] [EXECUTE] — 4.1 web Batch 1 (core) done
 - protocol MediaRef + IMAGE send frame; StoredMessage/OutboxEntry.media (no Dexie version bump: unindexed field); outbox.enqueueImage/nextId; store + client keep media, body null; previewOf "Photo".
 - api.presign/mediaUrl; MediaUrls (memory-only, shared in-flight, 60 s refresh margin); imageEncode (createImageBitmap from-image, <=2048 px, white bg, JPEG 0.85, 5 MB check); ImageUploads (encode → presign → XHR PUT with progress → outbox.enqueueImage under the upload id; failed/retry/dismiss; local preview by media id).
-- Core: 17 files / 137 tests green; tsc + oxlint clean. Inline execution (no subagents) to keep cost down.
+- Core: 17 files / 136 tests green; tsc + oxlint clean. Inline execution (no subagents) to keep cost down.
