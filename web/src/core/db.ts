@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { ConversationView } from './api'
-import type { MemberCursor } from './protocol'
+import type { MediaRef, MemberCursor } from './protocol'
 
 /** One message as the client keeps it, whether it came live, from an ack or from sync. */
 export interface StoredMessage {
@@ -12,13 +12,18 @@ export interface StoredMessage {
   unreadable: boolean
   /** epoch ms */
   ts: number
+  /** Story 4.1: set on IMAGE messages; never a URL (those are short-lived credentials, fetched when shown). */
+  media?: MediaRef
 }
 
 /** A send waiting for its ack (ADR-5): retried with the same clientMsgId until acked or refused. */
 export interface OutboxEntry {
   clientMsgId: string
   conversationId: string
+  /** Empty for an image. */
   body: string
+  /** Story 4.1: an uploaded image; the outbox resends only the frame, the bytes are already stored. */
+  media?: MediaRef
   createdAt: number
   state: 'pending' | 'failed'
   error?: string

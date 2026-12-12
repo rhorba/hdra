@@ -231,5 +231,6 @@ function fromView(conversationId: string, view: MessageView): StoredMessage {
     body: view.body,
     unreadable: view.unreadable,
     ts: Date.parse(view.createdAt),
+    ...(view.media ? { media: view.media } : {}),
   }
 }

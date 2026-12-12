@@ -73,3 +73,9 @@
 - User merged PR #15 ("merged"); 3.3 starts on feature/3.3-chat-ui (log commit cherry-picked).
 - Track: Standard (frontend + UX/UI + a small API change). No new env vars.
 - Gaps found: web client sends no receipts; no conversation metadata on the client; no way to turn user ids into names (directory is prefix search only).
+
+### [2026-12-12 10:00] [UNDERSTAND] — 4.1 PR 2 (web media)
+- Owner: "lets cook" = continue from last SESSION_END. Track: Standard (frontend + tester; contract already shipped in PR #18).
+- Contract: POST /api/v1/media/presign {conversationId,mime,size} -> {mediaId,uploadUrl,method,headers,expiresAt}; send frame messageType IMAGE + mediaId,w,h (no body); msg frame/sync carry media {id,mime,size,w,h}; GET /api/v1/media/{cid}/{mid}?variant= -> {url,expiresAt}.
+- Env: none new for web (Vite proxy already covers /api; uploads go to S3_PUBLIC_ENDPOINT URL from presign).
+- BRAINSTORM: decided 2026-12-11 (Balanced, decisions.md) — web half reused, no new options.

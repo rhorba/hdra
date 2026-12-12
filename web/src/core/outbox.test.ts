@@ -61,7 +61,11 @@ describe('OutboxQueue', () => {
 
     online = true
     await queue().flush()
-    expect(sent.map((f) => (f.type === 'send' ? [f.clientMsgId, f.body] : f))).toEqual([
+    expect(
+      sent.map((f) =>
+        f.type === 'send' && f.messageType === 'TEXT' ? [f.clientMsgId, f.body] : f,
+      ),
+    ).toEqual([
       ['c1', 'one'],
       ['c2', 'two'],
       ['c3', 'three'],
@@ -166,5 +170,44 @@ describe('OutboxQueue', () => {
     await outbox.retry(entry.clientMsgId) // pending, not failed
     await outbox.retry('unknown')
     expect(sent).toHaveLength(1)
+  })
+
+  it('an image goes out as an IMAGE frame and is resent after a reload with the same id (4.1)', async () => {
+    online = false
+    const media = { id: 'm1', mime: 'image/jpeg', size: 1234, w: 800, h: 600 }
+    const entry = await queue().enqueueImage('conv', media, 'img-1')
+    expect(entry).toMatchObject({ clientMsgId: 'img-1', body: '', media, state: 'pending' })
+
+    online = true
+    await queue().flush()
+
+    expect(sent).toEqual([
+      {
+        type: 'send',
+        clientMsgId: 'img-1',
+        conversationId: 'conv',
+        messageType: 'IMAGE',
+        mediaId: 'm1',
+        w: 800,
+        h: 600,
+      },
+    ])
+  })
+
+  it('an image without a given id gets a fresh one; a text entry has no media field', async () => {
+    const outbox = queue()
+    expect(outbox.nextId()).toBe('c1')
+    expect(
+      (
+        await outbox.enqueueImage('conv', {
+          id: 'm1',
+          mime: 'image/jpeg',
+          size: 1234,
+          w: 800,
+          h: 600,
+        })
+      ).clientMsgId,
+    ).toBe('c2')
+    expect('media' in (await outbox.enqueue('conv', 'salam'))).toBe(false)
   })
 })

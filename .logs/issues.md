@@ -154,3 +154,22 @@
 - Tests: ./mvnw verify BUILD SUCCESS - 221 unit + 234 IT passed, 0 failed; Spotless + ModularityTest green; JaCoCo gate met.
 - Security: pass. Membership checked before any store HEAD (identical NOT_MEMBER/404 for non-member/unknown/malformed); type+size signed into presigned PUT and re-checked by HEAD; key prefix bound to conversation; URLs never logged; per-format decode caps (PNG 40/JPEG 24/WebP 16 MP) + Errors mapped to FAILED; bounded S3 reads. Two-stage reviews PASS for all three batches (B3 after one FAIL round). Trivy runs in CI on the new deps (thumbnailator 0.4.21, imageio-webp 3.15.3, AWS SDK 2.60.3).
 - Status: pass
+
+### [2026-12-12 12:00] [BLOCKER] — 4.1 web e2e: Nuzul stack holds 9092/6379
+- Nuzul compose (kafka, redis, keycloak, ES, postgres + e2e proxy, ~2.4 GB, not started by this session) is up; Hdra compose needs the same Kafka/Redis host ports; Docker VM 8 GB.
+- Asked owner: stop Nuzul / wait / rely on CI e2e job. Quality review running meanwhile.
+- Resolved: owner chose "Let CI run it" (2026-12-12).
+
+### [2026-12-12 12:40] [VERIFY] — 4.1 web: photos (attach/paste, upload, bubble, viewer)
+- Tests: 179 passed / 0 failed (vitest, 23 files); tsc -b (app + e2e) clean; oxlint --deny-warnings clean; vite build ok.
+- Quality review (cts:quality-reviewer): PASS, no critical/high. Fixed 6 of 7 medium/low: XHR timeout (180 s) + abort on stop; previews capped at 20 (oldest revoked) and dropped on failed enqueue; sequential encode in pick order; MediaUrls.clear drops in-flight answers; thumb URL rejection falls back to full; viewer in a portal (out of the aria-live log), document-level Escape/Tab, same list key across ack.
+- Not fixed (by design): a text sent while a photo uploads goes first — server order is send order, as in WhatsApp; documented in the PR.
+- Security: pass — npm audit (prod) 0 vulnerabilities; no presigned URL persisted (Dexie holds id/mime/size/w/h only) or logged; UploadError never includes the URL; img src only server URLs or blob:; non-images refused, output always JPEG.
+- E2E: web/e2e/media.e2e.ts written; local run skipped (Nuzul stack holds 9092/6379; owner chose CI e2e). Result to be read from CI.
+- Status: pass
+
+### [2026-12-12 13:00] [VERIFY] — 4.1 web: CI lint fix (prettier on e2e/media.e2e.ts)
+- Cause: CI web job red — prettier --check flagged e2e/media.e2e.ts (local formatting pass covered src/ only).
+- Fix: formatting only (4+/1-), no logic change. Tests: unchanged since the 12:40 run (179 passed); oxlint clean; tsc -b (app + e2e) clean; prettier clean on every changed file (4 untouched e2e files flagged locally for CRLF only).
+- Security: no code change.
+- Status: pass

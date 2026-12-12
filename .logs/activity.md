@@ -479,3 +479,23 @@
 ### [2026-12-11 21:55] [SHIP] - story 4.1 API (PR 1 of 2)
 - Summary: feature/4.1-media-upload pushed (3a929b7, 14b9d92, 8f2a5e4, c23008e, ed6a92a), PR #18 open, CI green.
 - Status: complete
+
+### [2026-12-12 10:10] [PLAN] — 4.1 PR 2 (web media) confirmed
+- Batch 1 core (protocol/Dexie media, api presign+view, imageEncode, mediaUpload), Batch 2 UI (composer attach/paste/progress, ImageBubble, tests), Batch 3 Playwright photo scenario + VERIFY + PR/CI. Owner: "yes".
+- HANDOFF: Orchestrator → Frontend Dev. Context: API contract live (PR #18). Need: Batch 1 core, test-first. Constraints: framework-free core, Dexie, no offline image outbox, URLs never persisted/logged.
+
+### [2026-12-12 10:50] [EXECUTE] — 4.1 web Batch 1 (core) done
+- protocol MediaRef + IMAGE send frame; StoredMessage/OutboxEntry.media (no Dexie version bump: unindexed field); outbox.enqueueImage/nextId; store + client keep media, body null; previewOf "Photo".
+- api.presign/mediaUrl; MediaUrls (memory-only, shared in-flight, 60 s refresh margin); imageEncode (createImageBitmap from-image, <=2048 px, white bg, JPEG 0.85, 5 MB check); ImageUploads (encode → presign → XHR PUT with progress → outbox.enqueueImage under the upload id; failed/retry/dismiss; local preview by media id).
+- Core: 17 files / 136 tests green; tsc + oxlint clean. Inline execution (no subagents) to keep cost down.
+
+### [2026-12-12 11:40] [EXECUTE] — 4.1 web Batch 2 (UI) done
+- Composer: attach button (SVG paperclip, hidden multi-file picker, input reset), paste of clipboard images; visible role=alert for ImageError, generic line otherwise.
+- ImageBubble: Photo (box from stored w/h via views.displaySize, 240×320 cap; thumb → full fallback on load error → "Photo unavailable"); PhotoViewer dialog (focus on close, Tab held, Escape/backdrop/close button; focus returns to the bubble explicitly — click does not focus buttons in Safari).
+- MessageList: upload bubble (local preview, progressbar 0–100, retry/remove), queued and stored photos; ChatView wires uploads (useSyncExternalStore on a version counter) and a MediaSource (local preview first, else MediaUrls).
+- Fix found by tests: upload bubble vanished before the outbox row rendered → upload kept as `sent` for 5 s; chatItems hides uploads whose id is queued or stored.
+- Web: 173 tests green; coverage lines 98.61 / branches 94.31; tsc + oxlint clean.
+
+### [2026-12-12 12:50] [SHIP] — 4.1 web: photos (PR #19)
+- Summary: feature/4.1-media-web @ 2e74c2a pushed; PR https://github.com/rhorba/hdra/pull/19. CI watch started.
+- Status: complete (pending CI)
