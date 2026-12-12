@@ -35,4 +35,20 @@ describe('MediaUrls', () => {
     await expect(urls.get('c', 'm', 'full')).rejects.toThrow('404')
     expect(await urls.get('c', 'm', 'full')).toBe('ok')
   })
+
+  it('an answer arriving after clear is not kept', async () => {
+    let answer: (u: { url: string; expiresAt: number }) => void = () => undefined
+    const api = {
+      mediaUrl: vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((r) => (answer = r)))
+        .mockResolvedValue({ url: 'fresh', expiresAt: Date.now() + 600_000 }),
+    }
+    const urls = new MediaUrls(api)
+    const early = urls.get('c', 'm', 'full')
+    urls.clear()
+    answer({ url: 'stale', expiresAt: Date.now() + 600_000 })
+    expect(await early).toBe('stale')
+    expect(await urls.get('c', 'm', 'full')).toBe('fresh')
+  })
 })

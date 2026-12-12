@@ -89,7 +89,11 @@ export function chatItems(
     .sort((a, b) => a.seq - b.seq)
     .map<ChatItem>((message) => ({
       kind: 'stored',
-      key: `s${message.seq}`,
+      // Mine keeps the key its queued row had, so the bubble (and an open photo viewer) survives the ack.
+      key:
+        message.senderId === me && message.clientMsgId !== null
+          ? `q${message.clientMsgId}`
+          : `s${message.seq}`,
       message,
       mine: message.senderId === me,
     }))

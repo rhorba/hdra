@@ -65,7 +65,7 @@ describe('Composer', () => {
       expect(event).toBe(true)
     })
 
-    it('the attach button opens the picker; every picked file is sent and the input resets', () => {
+    it('the attach button opens the picker; every picked file is sent in order and the input resets', async () => {
       const { onSendImage, input } = photoSetup()
       const click = vi.spyOn(input, 'click')
       fireEvent.click(screen.getByRole('button', { name: 'Attach photo' }))
@@ -73,11 +73,12 @@ describe('Composer', () => {
 
       const files = [png('a.png'), png('b.png')]
       fireEvent.change(input, { target: { files } })
-      expect(onSendImage.mock.calls.map((c) => c[0])).toEqual(files)
       expect(input.value).toBe('')
+      // One at a time, in the order picked.
+      await waitFor(() => expect(onSendImage.mock.calls.map((c) => c[0])).toEqual(files))
     })
 
-    it('a pasted image is sent as a photo; pasted text is left to the textarea', () => {
+    it('a pasted image is sent as a photo; pasted text is left to the textarea', async () => {
       const { onSendImage, box } = photoSetup()
       expect(fireEvent.paste(box, { clipboardData: { files: [] } })).toBe(true)
       expect(onSendImage).not.toHaveBeenCalled()
@@ -87,7 +88,7 @@ describe('Composer', () => {
         clipboardData: { files: [new File(['t'], 't.txt', { type: 'text/plain' }), image] },
       })
       expect(handled).toBe(false)
-      expect(onSendImage).toHaveBeenCalledWith(image)
+      await waitFor(() => expect(onSendImage).toHaveBeenCalledWith(image))
     })
 
     it('shows why a photo cannot be sent, and a generic line for anything else', async () => {

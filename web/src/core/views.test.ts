@@ -207,7 +207,7 @@ describe('chatItems', () => {
     ])
 
     expect(items.map((i) => [i.kind, i.key])).toEqual([
-      ['stored', 's1'],
+      ['stored', 'qup0'],
       ['queued', 'qa'],
       ['upload', 'qup2'],
       ['queued', 'qup1'],

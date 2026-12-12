@@ -27,11 +27,18 @@ export function Composer({ onSend, onSendImage }: ComposerProps) {
   function sendPhotos(files: File[]) {
     if (!onSendImage) return
     setPhotoError(null)
-    for (const file of files) {
-      onSendImage(file).catch((e: unknown) =>
-        setPhotoError(e instanceof ImageError ? e.message : 'Could not send the photo. Try again.'),
-      )
-    }
+    // One at a time: each decode holds a full-size bitmap, and photos go out in the order picked.
+    void (async () => {
+      for (const file of files) {
+        try {
+          await onSendImage(file)
+        } catch (e) {
+          setPhotoError(
+            e instanceof ImageError ? e.message : 'Could not send the photo. Try again.',
+          )
+        }
+      }
+    })()
   }
 
   function onPick(event: ChangeEvent<HTMLInputElement>) {

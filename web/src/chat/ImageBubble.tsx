@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { MediaVariant } from '../core/api'
 import type { MediaRef } from '../core/protocol'
 import { displaySize } from '../core/views'
@@ -21,7 +22,12 @@ function usePhoto(media: MediaRef, source: MediaSource, variant: MediaVariant) {
     let live = true
     source.url(media.id, current).then(
       (url) => live && setSrc(url),
-      () => live && setFailed(true),
+      () => {
+        if (!live) return
+        // The thumbnail's URL could not be had: the full image may still be.
+        if (current === 'thumb') setCurrent('full')
+        else setFailed(true)
+      },
     )
     return () => {
       live = false
@@ -51,10 +57,10 @@ export function Photo({ media, source, alt }: PhotoProps) {
   const size = displaySize(media.w, media.h)
 
   // Focus goes back to the bubble explicitly: a click does not focus a button in every browser (Safari).
-  function close() {
+  const close = useCallback(() => {
     setOpen(false)
     opener.current?.focus()
-  }
+  }, [])
 
   return (
     <>
@@ -93,20 +99,26 @@ export function PhotoViewer({ media, source, alt, onClose }: PhotoViewerProps) {
 
   useEffect(() => {
     close.current?.focus()
-  }, [])
+    // On the document, so Escape and Tab work even after a click on the photo moved focus off the button.
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+      // The close button is the only control: Tab stays on it.
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        close.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') onClose()
-    // The close button is the only control: Tab stays on it.
-    if (event.key === 'Tab') event.preventDefault()
-  }
-
-  return (
+  // On <body>, not inside the message log: a live region would announce the viewer as a new message.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={alt}
-      onKeyDown={onKeyDown}
+      tabIndex={-1}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
     >
@@ -132,6 +144,7 @@ export function PhotoViewer({ media, source, alt, onClose }: PhotoViewerProps) {
           />
         )
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }

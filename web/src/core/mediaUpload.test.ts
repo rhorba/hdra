@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { UploadTarget } from './api'
 import { ImageError } from './imageEncode'
-import { ImageUploads, UploadError, xhrPut, type PutFn, type XhrLike } from './mediaUpload'
+import {
+  ImageUploads,
+  MAX_PREVIEWS,
+  UPLOAD_TIMEOUT_MS,
+  UploadError,
+  xhrPut,
+  type PutFn,
+  type XhrLike,
+} from './mediaUpload'
 import { FakeApi } from '../test/fakes'
 
 const target: UploadTarget = {
@@ -21,6 +29,13 @@ class FakeXhr implements XhrLike {
   onload: XhrLike['onload'] = null
   onerror: XhrLike['onerror'] = null
   onabort: XhrLike['onabort'] = null
+  ontimeout: XhrLike['ontimeout'] = null
+  timeout = 0
+  aborted = false
+  abort() {
+    this.aborted = true
+    this.onabort?.(new ProgressEvent('abort'))
+  }
   open(method: string, url: string) {
     this.opened = [method, url]
   }
@@ -51,6 +66,21 @@ describe('xhrPut', () => {
 
     await done
     expect(progress).toEqual([0.5])
+  })
+
+  it('gives up on a stalled upload, and aborts when its signal fires', async () => {
+    const stalled = new FakeXhr()
+    const done = xhrPut(() => stalled)(target, new Blob(['x']), () => undefined)
+    expect(stalled.timeout).toBe(UPLOAD_TIMEOUT_MS)
+    stalled.ontimeout?.(new ProgressEvent('timeout'))
+    await expect(done).rejects.toThrow('Upload timed out')
+
+    const cancelled = new FakeXhr()
+    const controller = new AbortController()
+    const put = xhrPut(() => cancelled)(target, new Blob(['x']), () => undefined, controller.signal)
+    controller.abort()
+    await expect(put).rejects.toThrow('Upload cancelled')
+    expect(cancelled.aborted).toBe(true)
   })
 
   it('rejects a refused, failed or aborted upload without the URL in the message', async () => {
@@ -197,5 +227,40 @@ describe('ImageUploads', () => {
     expect(outbox.enqueueImage).not.toHaveBeenCalled()
     expect(urls.revoke).toHaveBeenCalledWith('blob:preview')
     expect(uploads.list('conv')).toEqual([])
+  })
+
+  it('stop aborts an upload in flight', async () => {
+    let signal: AbortSignal | undefined
+    const put = vi.fn<PutFn>((_t, _b, _p, s) => {
+      signal = s
+      return new Promise(() => undefined)
+    })
+    const { uploads } = setup(put)
+    await uploads.send('conv', new Blob(['x']))
+    await vi.waitFor(() => expect(put).toHaveBeenCalled())
+
+    uploads.stop()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('keeps at most MAX_PREVIEWS local previews, releasing the oldest', async () => {
+    const { urls, uploads } = setup()
+    let n = 0
+    urls.create.mockImplementation(() => `blob:${++n}`)
+    for (let i = 0; i <= MAX_PREVIEWS; i++) {
+      await uploads.send('conv', new Blob([String(i)]))
+      await vi.waitFor(() => expect(uploads.previewOf(`m${i + 1}`)).toBeDefined())
+    }
+    expect(uploads.previewOf('m1')).toBeUndefined()
+    expect(urls.revoke).toHaveBeenCalledWith('blob:1')
+    expect(uploads.previewOf(`m${MAX_PREVIEWS + 1}`)).toBe(`blob:${MAX_PREVIEWS + 1}`)
+  })
+
+  it('a send that cannot be queued fails and does not keep a preview under that media id', async () => {
+    const { outbox, uploads } = setup()
+    outbox.enqueueImage.mockRejectedValueOnce(new Error('quota'))
+    await uploads.send('conv', new Blob(['x']))
+    await vi.waitFor(() => expect(uploads.list('conv')[0]?.state).toBe('failed'))
+    expect(uploads.previewOf('m1')).toBeUndefined()
   })
 })

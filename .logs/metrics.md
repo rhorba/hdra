@@ -23,3 +23,4 @@
 - [2026-12-11] E2E: 5 scenarios + 3 setup, 41-66 s locally
 
 - [2026-12-11] Coverage: 96.37% (api lines, JaCoCo merged unit + IT) - story 4.1 API, 221 unit + 234 IT
+- [2026-12-12] Coverage: 98.66% — web lines (vitest v8; statements 97.12, branches 94.27, functions 93.83), story 4.1 PR 2

@@ -174,9 +174,28 @@ describe('Photos in a chat (4.1)', () => {
     expect(within(log).getByRole('button', { name: /open full size/ })).toBeDisabled()
   })
 
-  it('a photo whose URL cannot be fetched says so, in the bubble and in the viewer', async () => {
-    t.api.mediaUrl = () => Promise.reject(new Error('404'))
+  it('when the thumbnail URL cannot be had it asks for the full image, and says unavailable if that fails too', async () => {
+    const asked: string[] = []
+    t.api.mediaUrl = (_c, _m, variant) => {
+      asked.push(variant)
+      return Promise.reject(new Error('404'))
+    }
     const log = await openChat([photoFrom('amina')])
     expect(await within(log).findByText('Photo unavailable')).toBeInTheDocument()
+    expect(asked).toEqual(['thumb', 'full'])
+  })
+
+  it('the viewer sits outside the message log, and Escape works after a click on the photo', async () => {
+    const log = await openChat([photoFrom('amina')])
+    fireEvent.click(await within(log).findByRole('button', { name: /open full size/ }))
+    const viewer = await screen.findByRole('dialog')
+    expect(log.contains(viewer)).toBe(false)
+
+    const full = await within(viewer).findByAltText('Photo from Amina')
+    fireEvent.click(full)
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(within(viewer).getByRole('button', { name: 'Close photo' })).toHaveFocus()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

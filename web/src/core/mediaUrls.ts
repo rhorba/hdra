@@ -12,6 +12,8 @@ export class MediaUrls {
   private readonly now: () => number
   private readonly held = new Map<string, MediaUrl>()
   private readonly inFlight = new Map<string, Promise<MediaUrl>>()
+  /** Bumped by clear(): an answer to a request sent before it is not kept. */
+  private generation = 0
 
   constructor(api: Pick<HdraApi, 'mediaUrl'>, now: () => number = Date.now) {
     this.api = api
@@ -24,19 +26,24 @@ export class MediaUrls {
     if (held && held.expiresAt - this.now() > URL_MARGIN_MS) return held.url
     let flight = this.inFlight.get(key)
     if (!flight) {
+      const generation = this.generation
       flight = this.api
         .mediaUrl(conversationId, mediaId, variant)
         .then((url) => {
-          this.held.set(key, url)
+          if (generation === this.generation) this.held.set(key, url)
           return url
         })
-        .finally(() => this.inFlight.delete(key))
+        .finally(() => {
+          if (generation === this.generation) this.inFlight.delete(key)
+        })
       this.inFlight.set(key, flight)
     }
     return (await flight).url
   }
 
   clear(): void {
+    this.generation++
     this.held.clear()
+    this.inFlight.clear()
   }
 }
