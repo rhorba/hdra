@@ -42,7 +42,10 @@ async function photoFile(page: Page): Promise<{ name: string; mimeType: string; 
 
 /** The newest bubble holding a photo with this alt text. */
 function lastPhoto(page: Page, alt: string): Locator {
-  return messages(page).getByRole('listitem').filter({ has: page.getByAltText(alt) }).last()
+  return messages(page)
+    .getByRole('listitem')
+    .filter({ has: page.getByAltText(alt) })
+    .last()
 }
 
 /** The image really decoded in the browser, not just an <img> with a src. */

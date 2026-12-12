@@ -495,3 +495,7 @@
 - MessageList: upload bubble (local preview, progressbar 0–100, retry/remove), queued and stored photos; ChatView wires uploads (useSyncExternalStore on a version counter) and a MediaSource (local preview first, else MediaUrls).
 - Fix found by tests: upload bubble vanished before the outbox row rendered → upload kept as `sent` for 5 s; chatItems hides uploads whose id is queued or stored.
 - Web: 173 tests green; coverage lines 98.61 / branches 94.31; tsc + oxlint clean.
+
+### [2026-12-12 12:50] [SHIP] — 4.1 web: photos (PR #19)
+- Summary: feature/4.1-media-web @ 2e74c2a pushed; PR https://github.com/rhorba/hdra/pull/19. CI watch started.
+- Status: complete (pending CI)

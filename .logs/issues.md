@@ -167,3 +167,9 @@
 - Security: pass — npm audit (prod) 0 vulnerabilities; no presigned URL persisted (Dexie holds id/mime/size/w/h only) or logged; UploadError never includes the URL; img src only server URLs or blob:; non-images refused, output always JPEG.
 - E2E: web/e2e/media.e2e.ts written; local run skipped (Nuzul stack holds 9092/6379; owner chose CI e2e). Result to be read from CI.
 - Status: pass
+
+### [2026-12-12 13:00] [VERIFY] — 4.1 web: CI lint fix (prettier on e2e/media.e2e.ts)
+- Cause: CI web job red — prettier --check flagged e2e/media.e2e.ts (local formatting pass covered src/ only).
+- Fix: formatting only (4+/1-), no logic change. Tests: unchanged since the 12:40 run (179 passed); oxlint clean; tsc -b (app + e2e) clean; prettier clean on every changed file (4 untouched e2e files flagged locally for CRLF only).
+- Security: no code change.
+- Status: pass
