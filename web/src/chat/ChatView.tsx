@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { HdraClient } from '../core/hdraClient'
 import { conversationTitle } from '../core/views'
 import { Composer } from './Composer'
+import type { MediaSource } from './ImageBubble'
 import { MessageList } from './MessageList'
 import { chatData } from './queries'
 import { useLiveQuery } from './useLiveQuery'
@@ -26,6 +27,14 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
   const data = live.state === 'ready' ? live.value : undefined
   const cursor = data?.cursor ?? 0
   const heading = useRef<HTMLHeadingElement>(null)
+  const uploads = useUploads(client, conversationId)
+  const media = useMemo<MediaSource>(
+    () => ({
+      url: (mediaId, variant) => client.mediaUrls.get(conversationId, mediaId, variant),
+      previewOf: (mediaId) => client.uploads.previewOf(mediaId),
+    }),
+    [client, conversationId],
+  )
 
   useEffect(() => {
     if (focusOnOpen) heading.current?.focus()
@@ -63,9 +72,30 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
         </p>
       )}
       {data && (
-        <MessageList data={data} me={client.me} onRetry={(id) => void client.outbox.retry(id)} />
+        <MessageList
+          data={data}
+          me={client.me}
+          onRetry={(id) => void client.outbox.retry(id)}
+          uploads={uploads}
+          media={media}
+          onRetryUpload={(id) => client.uploads.retry(id)}
+          onDismissUpload={(id) => client.uploads.dismiss(id)}
+        />
       )}
-      <Composer onSend={(body) => client.send(conversationId, body)} />
+      <Composer
+        onSend={(body) => client.send(conversationId, body)}
+        onSendImage={(file) => client.sendImage(conversationId, file)}
+      />
     </section>
   )
+}
+
+/** Story 4.1: this conversation's photos still uploading, re-read whenever one moves. */
+function useUploads(client: HdraClient, conversationId: string) {
+  const version = useSyncExternalStore(
+    (onChange) => client.uploads.onChange(onChange),
+    () => client.uploads.version,
+  )
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- version is the change signal
+  return useMemo(() => client.uploads.list(conversationId), [client, conversationId, version])
 }

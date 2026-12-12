@@ -78,7 +78,7 @@ function setup(put: PutFn = async (_t, _b, onProgress) => onProgress(1)) {
   }
   const urls = { create: vi.fn(() => 'blob:preview'), revoke: vi.fn() }
   const encode = vi.fn().mockResolvedValue({ blob: new Blob(['jpeg']), w: 800, h: 600 })
-  const uploads = new ImageUploads({ api, outbox, encode, put, urls, now: () => 7 })
+  const uploads = new ImageUploads({ api, outbox, encode, put, urls, now: () => 7, lingerMs: 0 })
   const changes = vi.fn()
   uploads.onChange(changes)
   return { api, outbox, urls, encode, uploads, changes }
@@ -87,6 +87,8 @@ function setup(put: PutFn = async (_t, _b, onProgress) => onProgress(1)) {
 describe('ImageUploads', () => {
   it('encodes, presigns a JPEG, uploads, then queues the IMAGE send under the upload id', async () => {
     const { api, outbox, uploads } = setup()
+    const states: Array<string | undefined> = []
+    uploads.onChange(() => states.push(uploads.list('conv')[0]?.state))
 
     const upload = await uploads.send('conv', new Blob(['raw'], { type: 'image/png' }))
     expect(upload).toMatchObject({
@@ -103,7 +105,9 @@ describe('ImageUploads', () => {
       { id: 'm1', mime: 'image/jpeg', size: 4, w: 800, h: 600 },
       'c1',
     )
+    // Kept as sent for a moment, so the list has no gap before the outbox row shows; then forgotten.
     await vi.waitFor(() => expect(uploads.list('conv')).toEqual([]))
+    expect(states).toEqual(['uploading', 'uploading', 'uploading', 'sent', undefined])
     expect(uploads.previewOf('m1')).toBe('blob:preview')
   })
 

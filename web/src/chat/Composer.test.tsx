@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { ImageError } from '../core/imageEncode'
 import { MAX_BODY_CHARS } from '../core/outbox'
 import { Composer } from './Composer'
 
@@ -41,5 +42,67 @@ describe('Composer', () => {
     fireEvent.click(send)
     await waitFor(() => expect(box).toHaveValue('keep me'))
     expect(screen.getByRole('alert')).toHaveTextContent('Could not queue the message')
+  })
+
+  describe('photos (4.1)', () => {
+    const png = (name = 'a.png') => new File(['x'], name, { type: 'image/png' })
+
+    function photoSetup(onSendImage = vi.fn().mockResolvedValue(undefined)) {
+      render(<Composer onSend={vi.fn().mockResolvedValue(undefined)} onSendImage={onSendImage} />)
+      return {
+        onSendImage,
+        box: screen.getByRole('textbox', { name: 'Message' }),
+        input: screen.getByTestId('photo-input') as HTMLInputElement,
+      }
+    }
+
+    it('no attach button without a photo handler, and pasting an image then does nothing special', () => {
+      setup()
+      expect(screen.queryByRole('button', { name: 'Attach photo' })).toBeNull()
+      const event = fireEvent.paste(screen.getByRole('textbox', { name: 'Message' }), {
+        clipboardData: { files: [png()] },
+      })
+      expect(event).toBe(true)
+    })
+
+    it('the attach button opens the picker; every picked file is sent and the input resets', () => {
+      const { onSendImage, input } = photoSetup()
+      const click = vi.spyOn(input, 'click')
+      fireEvent.click(screen.getByRole('button', { name: 'Attach photo' }))
+      expect(click).toHaveBeenCalled()
+
+      const files = [png('a.png'), png('b.png')]
+      fireEvent.change(input, { target: { files } })
+      expect(onSendImage.mock.calls.map((c) => c[0])).toEqual(files)
+      expect(input.value).toBe('')
+    })
+
+    it('a pasted image is sent as a photo; pasted text is left to the textarea', () => {
+      const { onSendImage, box } = photoSetup()
+      expect(fireEvent.paste(box, { clipboardData: { files: [] } })).toBe(true)
+      expect(onSendImage).not.toHaveBeenCalled()
+
+      const image = png()
+      const handled = fireEvent.paste(box, {
+        clipboardData: { files: [new File(['t'], 't.txt', { type: 'text/plain' }), image] },
+      })
+      expect(handled).toBe(false)
+      expect(onSendImage).toHaveBeenCalledWith(image)
+    })
+
+    it('shows why a photo cannot be sent, and a generic line for anything else', async () => {
+      const onSendImage = vi
+        .fn()
+        .mockRejectedValueOnce(new ImageError('This photo is too large.'))
+        .mockRejectedValueOnce(new Error('quota'))
+      const { input } = photoSetup(onSendImage)
+
+      fireEvent.change(input, { target: { files: [png()] } })
+      expect(await screen.findByRole('alert')).toHaveTextContent('This photo is too large.')
+      fireEvent.change(input, { target: { files: [png()] } })
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not send the photo. Try again.'),
+      )
+    })
   })
 })

@@ -488,3 +488,10 @@
 - protocol MediaRef + IMAGE send frame; StoredMessage/OutboxEntry.media (no Dexie version bump: unindexed field); outbox.enqueueImage/nextId; store + client keep media, body null; previewOf "Photo".
 - api.presign/mediaUrl; MediaUrls (memory-only, shared in-flight, 60 s refresh margin); imageEncode (createImageBitmap from-image, <=2048 px, white bg, JPEG 0.85, 5 MB check); ImageUploads (encode → presign → XHR PUT with progress → outbox.enqueueImage under the upload id; failed/retry/dismiss; local preview by media id).
 - Core: 17 files / 136 tests green; tsc + oxlint clean. Inline execution (no subagents) to keep cost down.
+
+### [2026-12-12 11:40] [EXECUTE] — 4.1 web Batch 2 (UI) done
+- Composer: attach button (SVG paperclip, hidden multi-file picker, input reset), paste of clipboard images; visible role=alert for ImageError, generic line otherwise.
+- ImageBubble: Photo (box from stored w/h via views.displaySize, 240×320 cap; thumb → full fallback on load error → "Photo unavailable"); PhotoViewer dialog (focus on close, Tab held, Escape/backdrop/close button; focus returns to the bubble explicitly — click does not focus buttons in Safari).
+- MessageList: upload bubble (local preview, progressbar 0–100, retry/remove), queued and stored photos; ChatView wires uploads (useSyncExternalStore on a version counter) and a MediaSource (local preview first, else MediaUrls).
+- Fix found by tests: upload bubble vanished before the outbox row rendered → upload kept as `sent` for 5 s; chatItems hides uploads whose id is queued or stored.
+- Web: 173 tests green; coverage lines 98.61 / branches 94.31; tsc + oxlint clean.

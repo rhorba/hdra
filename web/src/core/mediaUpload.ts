@@ -55,7 +55,8 @@ export interface Upload {
   h: number
   /** 0 to 1 */
   progress: number
-  state: 'uploading' | 'failed'
+  /** `sent`: queued in the outbox; kept briefly so the bubble has no gap before the outbox row shows. */
+  state: 'uploading' | 'failed' | 'sent'
   createdAt: number
 }
 
@@ -71,6 +72,8 @@ export interface ImageUploadsDeps {
   put?: PutFn
   urls?: ObjectUrls
   now?: () => number
+  /** How long a sent upload is kept after it is queued. */
+  lingerMs?: number
 }
 
 const MIME = 'image/jpeg'
@@ -87,9 +90,11 @@ export class ImageUploads {
   private readonly put: PutFn
   private readonly urls: ObjectUrls
   private readonly now: () => number
+  private readonly lingerMs: number
   private readonly uploads = new Map<string, { upload: Upload; blob: Blob }>()
   private readonly previews = new Map<string, string>()
   private readonly listeners = new Set<() => void>()
+  private changes = 0
 
   constructor(deps: ImageUploadsDeps) {
     this.api = deps.api
@@ -101,11 +106,17 @@ export class ImageUploads {
       revoke: (url) => URL.revokeObjectURL(url),
     }
     this.now = deps.now ?? Date.now
+    this.lingerMs = deps.lingerMs ?? 5_000
   }
 
   onChange(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Bumped on every change: a cheap snapshot for useSyncExternalStore. */
+  get version(): number {
+    return this.changes
   }
 
   /** The uploads of one conversation, oldest first. */
@@ -184,8 +195,13 @@ export class ImageUploads {
         { id: target.mediaId, mime: MIME, size: blob.size, w, h },
         id,
       )
-      this.uploads.delete(id)
-      this.emit()
+      // The list shows the queued (then stored) message over this one by id; forget it once that has rendered.
+      this.update(id, { state: 'sent', progress: 1 })
+      setTimeout(() => {
+        if (this.uploads.get(id)?.upload.state !== 'sent') return
+        this.uploads.delete(id)
+        this.emit()
+      }, this.lingerMs)
     } catch {
       this.update(id, { state: 'failed' })
     }
@@ -199,6 +215,7 @@ export class ImageUploads {
   }
 
   private emit(): void {
+    this.changes++
     for (const listener of this.listeners) listener()
   }
 }

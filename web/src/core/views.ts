@@ -1,5 +1,6 @@
 import type { ConversationView } from './api'
 import type { OutboxEntry, ReadStateRow, StoredMessage } from './db'
+import type { Upload } from './mediaUpload'
 
 /** UX journey 2: clock, ✓, ✓✓, blue ✓✓; a send the server refused is `failed`. */
 export type Tick = 'pending' | 'failed' | 'sent' | 'delivered' | 'read'
@@ -69,15 +70,20 @@ export function previewOf(message: StoredMessage | undefined, me: string): strin
   return message.senderId === me ? `You: ${text}` : text
 }
 
-/** A row of the message list: stored messages by seq, then my queued sends by when I wrote them. */
+/**
+ * A row of the message list: stored messages by seq, then my queued sends and photos still uploading, by when I wrote
+ * them. An upload and the queued send it becomes share a key, so the bubble stays in place when the outbox takes over.
+ */
 export type ChatItem =
   | { kind: 'stored'; key: string; message: StoredMessage; mine: boolean }
   | { kind: 'queued'; key: string; entry: OutboxEntry }
+  | { kind: 'upload'; key: string; upload: Upload }
 
 export function chatItems(
   messages: StoredMessage[],
   queued: OutboxEntry[],
   me: string,
+  uploads: Upload[] = [],
 ): ChatItem[] {
   const stored = [...messages]
     .sort((a, b) => a.seq - b.seq)
@@ -87,8 +93,34 @@ export function chatItems(
       message,
       mine: message.senderId === me,
     }))
-  const pending = [...queued]
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .map<ChatItem>((entry) => ({ kind: 'queued', key: `q${entry.clientMsgId}`, entry }))
+  // An upload already queued or stored shows as that message instead.
+  const taken = new Set([
+    ...queued.map((e) => e.clientMsgId),
+    ...messages.map((m) => m.clientMsgId).filter((id) => id !== null),
+  ])
+  const pending = [
+    ...queued.map((entry) => ({
+      at: entry.createdAt,
+      item: { kind: 'queued', key: `q${entry.clientMsgId}`, entry } as ChatItem,
+    })),
+    ...uploads
+      .filter((upload) => !taken.has(upload.id))
+      .map((upload) => ({
+        at: upload.createdAt,
+        item: { kind: 'upload', key: `q${upload.id}`, upload } as ChatItem,
+      })),
+  ]
+    .sort((a, b) => a.at - b.at)
+    .map((p) => p.item)
   return [...stored, ...pending]
+}
+
+/** UI doc: bubbles are at most 80% wide; a photo is also capped so a tall one does not fill the screen. */
+const MAX_W = 240
+const MAX_H = 320
+
+/** The box a w × h photo is shown in: known before it loads, so the list never jumps (story 4.1). */
+export function displaySize(w: number, h: number): { width: number; height: number } {
+  const scale = Math.min(1, MAX_W / w, MAX_H / h)
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) }
 }

@@ -183,4 +183,34 @@ describe('chatItems', () => {
     expect(items[0]).toMatchObject({ kind: 'stored', mine: true })
     expect(items[1]).toMatchObject({ kind: 'stored', mine: false })
   })
+
+  it('photos still uploading sit among the queued sends by time; one already queued or stored shows once (4.1)', () => {
+    const queued: OutboxEntry[] = [
+      { clientMsgId: 'a', conversationId: 'g', body: 'a', createdAt: 10, state: 'pending' },
+      { clientMsgId: 'up1', conversationId: 'g', body: '', createdAt: 30, state: 'pending' },
+    ]
+    const upload = (id: string, createdAt: number) => ({
+      id,
+      conversationId: 'g',
+      preview: 'blob:x',
+      w: 1,
+      h: 1,
+      progress: 0,
+      state: 'uploading' as const,
+      createdAt,
+    })
+    const stored = { ...msg(1, ME), clientMsgId: 'up0' }
+    const items = chatItems([stored], queued, ME, [
+      upload('up0', 1),
+      upload('up1', 5),
+      upload('up2', 20),
+    ])
+
+    expect(items.map((i) => [i.kind, i.key])).toEqual([
+      ['stored', 's1'],
+      ['queued', 'qa'],
+      ['upload', 'qup2'],
+      ['queued', 'qup1'],
+    ])
+  })
 })

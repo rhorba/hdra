@@ -170,7 +170,11 @@ export class FakeApi implements HdraApi {
     }
   }
 
-  async mediaUrl(conversationId: string, mediaId: string, variant: MediaVariant): Promise<MediaUrl> {
+  async mediaUrl(
+    conversationId: string,
+    mediaId: string,
+    variant: MediaVariant,
+  ): Promise<MediaUrl> {
     this.mediaCalls.push(`${conversationId}/${mediaId}/${variant}`)
     return { url: `https://s3.test/${mediaId}/${variant}`, expiresAt: Date.now() + 600_000 }
   }
