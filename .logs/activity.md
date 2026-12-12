@@ -509,3 +509,6 @@
 
 ### [2026-12-12 13:20] [CI] — PR #19 api rerun in progress
 - Local watcher was stopped by Claude Code (machine low on memory); not restarted. api job rerun in_progress on GitHub; web/e2e/security green.
+
+### [2026-12-12 13:35] [CI] - PR #19 merged (e256263); main CI green
+- Run 48956533231 on main: success (all jobs, incl. api after the 429 rerun on the PR). Story 4.1 complete (API #18 + web #19).
