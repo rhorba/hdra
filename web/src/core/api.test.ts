@@ -67,4 +67,24 @@ describe('restApi', () => {
     await expect(api.conversations()).rejects.toMatchObject({ status: 401 })
     expect(fetchImpl).not.toHaveBeenCalled()
   })
+
+  it('presigns an upload and asks for a media URL with the ids encoded (4.1)', async () => {
+    const target = { mediaId: 'm1', uploadUrl: 'u', method: 'PUT', headers: {}, expiresAt: 1 }
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json(target))
+      .mockResolvedValueOnce(json({ url: 'g', expiresAt: 2 }))
+    const api = restApi('', tokens, fetchImpl)
+
+    expect(await api.presign('c1', 'image/jpeg', 42)).toEqual(target)
+    expect(fetchImpl.mock.calls[0]).toEqual([
+      '/api/v1/media/presign',
+      expect.objectContaining({
+        method: 'POST',
+        body: '{"conversationId":"c1","mime":"image/jpeg","size":42}',
+      }),
+    ])
+    expect(await api.mediaUrl('c 1', 'm/1', 'thumb')).toEqual({ url: 'g', expiresAt: 2 })
+    expect(fetchImpl.mock.calls[1][0]).toBe('/api/v1/media/c%201/m%2F1?variant=thumb')
+  })
 })

@@ -1,0 +1,204 @@
+import type { HdraApi, UploadTarget } from './api'
+import { encodeImage, type EncodedImage } from './imageEncode'
+import type { OutboxQueue } from './outbox'
+
+/** The image's bytes go straight to the store; `onProgress` gets the fraction sent, 0 to 1. */
+export type PutFn = (
+  target: UploadTarget,
+  body: Blob,
+  onProgress: (fraction: number) => void,
+) => Promise<void>
+
+/** Minimal XMLHttpRequest surface (fetch has no upload progress). */
+export interface XhrLike {
+  open(method: string, url: string): void
+  setRequestHeader(name: string, value: string): void
+  send(body: Blob): void
+  status: number
+  upload: { onprogress: ((event: ProgressEvent) => void) | null }
+  onload: ((event: ProgressEvent) => void) | null
+  onerror: ((event: ProgressEvent) => void) | null
+  onabort: ((event: ProgressEvent) => void) | null
+}
+
+/** A failed upload; the message never carries the URL (a bearer credential). */
+export class UploadError extends Error {}
+
+export function xhrPut(createXhr: () => XhrLike = () => new XMLHttpRequest()): PutFn {
+  return (target, body, onProgress) =>
+    new Promise((resolve, reject) => {
+      const xhr = createXhr()
+      xhr.open(target.method, target.uploadUrl)
+      // Signed headers: sent exactly as presign gave them. Content-Length is the browser's and equals body.size.
+      for (const [name, value] of Object.entries(target.headers)) xhr.setRequestHeader(name, value)
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total)
+      }
+      xhr.onload = () =>
+        xhr.status >= 200 && xhr.status < 300
+          ? resolve()
+          : reject(new UploadError(`Upload refused: ${xhr.status}`))
+      xhr.onerror = () => reject(new UploadError('Upload failed'))
+      xhr.onabort = () => reject(new UploadError('Upload cancelled'))
+      xhr.send(body)
+    })
+}
+
+/** An image on its way: shown as a pending bubble from a local preview until the outbox takes it over. */
+export interface Upload {
+  /** Also the message's clientMsgId once it is queued. */
+  id: string
+  conversationId: string
+  /** An object URL of the encoded image; local to this tab. */
+  preview: string
+  w: number
+  h: number
+  /** 0 to 1 */
+  progress: number
+  state: 'uploading' | 'failed'
+  createdAt: number
+}
+
+export interface ObjectUrls {
+  create(blob: Blob): string
+  revoke(url: string): void
+}
+
+export interface ImageUploadsDeps {
+  api: Pick<HdraApi, 'presign'>
+  outbox: Pick<OutboxQueue, 'enqueueImage' | 'nextId'>
+  encode?: (file: Blob) => Promise<EncodedImage>
+  put?: PutFn
+  urls?: ObjectUrls
+  now?: () => number
+}
+
+const MIME = 'image/jpeg'
+
+/**
+ * Story 4.1: encode → presign → PUT with progress → queue the IMAGE send. Uploads live in memory only: a reload drops
+ * one that has not finished (no offline image outbox, YAGNI). Once uploaded, the send frame goes through the outbox and
+ * is retried like a text; the preview stays known by media id, so the sender's bubble never flickers to a download.
+ */
+export class ImageUploads {
+  private readonly api: ImageUploadsDeps['api']
+  private readonly outbox: ImageUploadsDeps['outbox']
+  private readonly encode: (file: Blob) => Promise<EncodedImage>
+  private readonly put: PutFn
+  private readonly urls: ObjectUrls
+  private readonly now: () => number
+  private readonly uploads = new Map<string, { upload: Upload; blob: Blob }>()
+  private readonly previews = new Map<string, string>()
+  private readonly listeners = new Set<() => void>()
+
+  constructor(deps: ImageUploadsDeps) {
+    this.api = deps.api
+    this.outbox = deps.outbox
+    this.encode = deps.encode ?? ((file) => encodeImage(file))
+    this.put = deps.put ?? xhrPut()
+    this.urls = deps.urls ?? {
+      create: (blob) => URL.createObjectURL(blob),
+      revoke: (url) => URL.revokeObjectURL(url),
+    }
+    this.now = deps.now ?? Date.now
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** The uploads of one conversation, oldest first. */
+  list(conversationId: string): Upload[] {
+    return [...this.uploads.values()]
+      .map((u) => u.upload)
+      .filter((u) => u.conversationId === conversationId)
+      .sort((a, b) => a.createdAt - b.createdAt)
+  }
+
+  /** A local preview for an image this tab sent, by media id. */
+  previewOf(mediaId: string): string | undefined {
+    return this.previews.get(mediaId)
+  }
+
+  /**
+   * Encodes and starts the upload. Rejects with an ImageError when the photo cannot be sent at all (nothing to show
+   * yet); an upload failure afterwards shows as a failed bubble instead, with retry.
+   */
+  async send(conversationId: string, file: Blob): Promise<Upload> {
+    const { blob, w, h } = await this.encode(file)
+    const upload: Upload = {
+      id: this.outbox.nextId(),
+      conversationId,
+      preview: this.urls.create(blob),
+      w,
+      h,
+      progress: 0,
+      state: 'uploading',
+      createdAt: this.now(),
+    }
+    this.uploads.set(upload.id, { upload, blob })
+    this.emit()
+    void this.run(upload.id)
+    return upload
+  }
+
+  /** "Not sent, tap to retry" for a failed upload: a new presign (the old URL may have expired), same message id. */
+  retry(id: string): void {
+    const held = this.uploads.get(id)
+    if (!held || held.upload.state !== 'failed') return
+    void this.run(id)
+  }
+
+  /** Drops a failed upload and its preview. */
+  dismiss(id: string): void {
+    const held = this.uploads.get(id)
+    if (!held || held.upload.state !== 'failed') return
+    this.uploads.delete(id)
+    this.urls.revoke(held.upload.preview)
+    this.emit()
+  }
+
+  /** Signing out: forget every preview. */
+  stop(): void {
+    for (const { upload } of this.uploads.values()) this.urls.revoke(upload.preview)
+    for (const url of this.previews.values()) this.urls.revoke(url)
+    this.uploads.clear()
+    this.previews.clear()
+    this.listeners.clear()
+  }
+
+  private async run(id: string): Promise<void> {
+    const held = this.uploads.get(id)
+    if (!held) return
+    const { blob } = held
+    this.update(id, { state: 'uploading', progress: 0 })
+    try {
+      const target = await this.api.presign(held.upload.conversationId, MIME, blob.size)
+      await this.put(target, blob, (progress) => this.update(id, { progress }))
+      if (!this.uploads.has(id)) return // signed out meanwhile
+      const { conversationId, preview, w, h } = held.upload
+      this.previews.set(target.mediaId, preview)
+      await this.outbox.enqueueImage(
+        conversationId,
+        { id: target.mediaId, mime: MIME, size: blob.size, w, h },
+        id,
+      )
+      this.uploads.delete(id)
+      this.emit()
+    } catch {
+      this.update(id, { state: 'failed' })
+    }
+  }
+
+  private update(id: string, change: Partial<Pick<Upload, 'progress' | 'state'>>): void {
+    const held = this.uploads.get(id)
+    if (!held) return
+    held.upload = { ...held.upload, ...change }
+    this.emit()
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) listener()
+  }
+}

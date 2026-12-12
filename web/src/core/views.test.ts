@@ -159,6 +159,15 @@ describe('titles, names and previews', () => {
     expect(previewOf(msg(1, ME, 'salam'), ME)).toBe('You: salam')
     expect(previewOf(msg(1, 'amina', null, true), ME)).toBe('Message unavailable')
     expect(previewOf(msg(1, 'amina', null), ME)).toBe('')
+    expect(
+      previewOf(
+        {
+          ...msg(1, ME, null),
+          media: { id: 'm1', mime: 'image/jpeg', size: 1234, w: 800, h: 600 },
+        },
+        ME,
+      ),
+    ).toBe('You: Photo')
   })
 })
 

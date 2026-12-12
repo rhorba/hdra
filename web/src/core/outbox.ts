@@ -1,5 +1,5 @@
 import type { HdraDb, OutboxEntry } from './db'
-import type { ClientFrame, ErrorCode } from './protocol'
+import type { ClientFrame, ErrorCode, MediaRef } from './protocol'
 
 /** The server's limits (system design §protocol): body 1–4000 chars, not blank. */
 export const MAX_BODY_CHARS = 4_000
@@ -36,16 +36,34 @@ export class OutboxQueue {
     if (body.trim() === '' || body.length > MAX_BODY_CHARS) {
       throw new RangeError(`A message is 1 to ${MAX_BODY_CHARS} characters and not blank`)
     }
+    return this.queue({ clientMsgId: this.newId(), conversationId, body })
+  }
+
+  /**
+   * Story 4.1: queues an image whose bytes are already uploaded as `media.id`. Only the send frame is retried; the
+   * upload itself is never queued (no offline image outbox, YAGNI).
+   */
+  enqueueImage(
+    conversationId: string,
+    media: MediaRef,
+    clientMsgId = this.newId(),
+  ): Promise<OutboxEntry> {
+    return this.queue({ clientMsgId, conversationId, body: '', media })
+  }
+
+  /** A fresh client message id, for a caller that needs it before the entry exists (an image still uploading). */
+  nextId(): string {
+    return this.newId()
+  }
+
+  private async queue(
+    fields: Pick<OutboxEntry, 'clientMsgId' | 'conversationId' | 'body' | 'media'>,
+  ) {
     // Strictly increasing, so messages go out in the order they were written even within one millisecond.
     const createdAt = Math.max(this.now(), this.lastCreated + 1)
     this.lastCreated = createdAt
-    const entry: OutboxEntry = {
-      clientMsgId: this.newId(),
-      conversationId,
-      body,
-      createdAt,
-      state: 'pending',
-    }
+    const entry: OutboxEntry = { ...fields, createdAt, state: 'pending' }
+    if (!entry.media) delete entry.media
     await this.db.outbox.put(entry)
     this.transmit(entry)
     return entry
@@ -108,10 +126,22 @@ export class OutboxQueue {
   }
 
   private transmit(entry: OutboxEntry): boolean {
+    const { clientMsgId, conversationId, media } = entry
+    if (media) {
+      return this.send({
+        type: 'send',
+        clientMsgId,
+        conversationId,
+        messageType: 'IMAGE',
+        mediaId: media.id,
+        w: media.w,
+        h: media.h,
+      })
+    }
     return this.send({
       type: 'send',
-      clientMsgId: entry.clientMsgId,
-      conversationId: entry.conversationId,
+      clientMsgId,
+      conversationId,
       messageType: 'TEXT',
       body: entry.body,
     })

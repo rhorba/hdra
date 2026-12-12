@@ -64,6 +64,17 @@ describe('MessageStore', () => {
     expect(two).toMatchObject({ body: null, unreadable: true })
   })
 
+  it('keeps the media of an image message from sync (4.1)', async () => {
+    const response = syncOf([{ id: CHAT, seqs: [1] }])
+    const media = { id: 'm1', mime: 'image/jpeg', size: 1234, w: 800, h: 600 }
+    response.conversations[0].messages[0] = { ...view(1), type: 'IMAGE', body: null, media }
+    const store = new MessageStore(db, vi.fn().mockResolvedValue(response), 'youssef')
+
+    await store.requestSync()
+
+    expect((await store.messages(CHAT))[0]).toMatchObject({ body: null, media })
+  })
+
   it('sends at most the cursors the server accepts', async () => {
     await db.cursors.bulkPut(
       Array.from({ length: MAX_CURSORS + 5 }, (_, i) => ({ conversationId: `c${i}`, seq: 1 })),

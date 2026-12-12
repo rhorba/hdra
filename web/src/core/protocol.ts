@@ -5,10 +5,28 @@
 
 export type ReceiptKind = 'DELIVERED' | 'READ'
 
+/** Story 4.1: the image a message points at, as the server stored it (`w`/`h` are the uploaded pixels). */
+export interface MediaRef {
+  id: string
+  mime: string
+  size: number
+  w: number
+  h: number
+}
+
 export type ClientFrame =
   | { type: 'auth'; accessToken: string; deviceId: string }
   | { type: 'ping' }
   | { type: 'send'; clientMsgId: string; conversationId: string; messageType: 'TEXT'; body: string }
+  | {
+      type: 'send'
+      clientMsgId: string
+      conversationId: string
+      messageType: 'IMAGE'
+      mediaId: string
+      w: number
+      h: number
+    }
   | { type: 'receipt'; conversationId: string; upToSeq: number; kind: ReceiptKind }
   | { type: 'typing'; conversationId: string }
 
@@ -30,6 +48,8 @@ export interface MsgFrame {
   messageType: string
   body: string
   serverTs: number
+  /** IMAGE only (story 4.1). */
+  media?: MediaRef
 }
 
 export type ServerFrame =
@@ -79,6 +99,8 @@ export interface MessageView {
   unreadable: boolean
   /** ISO instant */
   createdAt: string
+  /** IMAGE only (story 4.1). */
+  media?: MediaRef
 }
 
 export interface MemberCursor {

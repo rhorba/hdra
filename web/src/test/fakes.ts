@@ -1,4 +1,11 @@
-import type { ConversationView, HdraApi, UserSummary } from '../core/api'
+import type {
+  ConversationView,
+  HdraApi,
+  MediaUrl,
+  MediaVariant,
+  UploadTarget,
+  UserSummary,
+} from '../core/api'
 import type { WebSocketLike } from '../core/chatSocket'
 import type { MessageView, SyncResponse } from '../core/protocol'
 
@@ -113,6 +120,8 @@ export class FakeApi implements HdraApi {
   listCalls = 0
   searches: string[] = []
   started: string[] = []
+  presigns: Array<{ conversationId: string; mime: string; size: number }> = []
+  mediaCalls: string[] = []
   failNext: Error | null = null
 
   async conversations(): Promise<ConversationView[]> {
@@ -144,5 +153,25 @@ export class FakeApi implements HdraApi {
   async searchUsers(q: string): Promise<UserSummary[]> {
     this.searches.push(q)
     return this.users.filter((u) => u.name.toLowerCase().startsWith(q.trim().toLowerCase()))
+  }
+  async presign(conversationId: string, mime: string, size: number): Promise<UploadTarget> {
+    this.presigns.push({ conversationId, mime, size })
+    if (this.failNext) {
+      const error = this.failNext
+      this.failNext = null
+      throw error
+    }
+    return {
+      mediaId: `m${this.presigns.length}`,
+      uploadUrl: `https://s3.test/up/${this.presigns.length}`,
+      method: 'PUT',
+      headers: { 'Content-Type': mime },
+      expiresAt: Date.now() + 600_000,
+    }
+  }
+
+  async mediaUrl(conversationId: string, mediaId: string, variant: MediaVariant): Promise<MediaUrl> {
+    this.mediaCalls.push(`${conversationId}/${mediaId}/${variant}`)
+    return { url: `https://s3.test/${mediaId}/${variant}`, expiresAt: Date.now() + 600_000 }
   }
 }

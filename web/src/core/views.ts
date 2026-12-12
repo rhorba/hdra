@@ -61,7 +61,11 @@ export function nameOf(conversation: ConversationView | undefined, userId: strin
 /** One line for the list: the newest message, mine prefixed. */
 export function previewOf(message: StoredMessage | undefined, me: string): string {
   if (!message) return ''
-  const text = message.unreadable ? 'Message unavailable' : (message.body ?? '')
+  const text = message.unreadable
+    ? 'Message unavailable'
+    : message.media
+      ? 'Photo'
+      : (message.body ?? '')
   return message.senderId === me ? `You: ${text}` : text
 }
 

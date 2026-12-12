@@ -93,6 +93,31 @@ describe('HdraClient', () => {
     c.stop()
   })
 
+  it('an image ack and a live image keep their media and no body (4.1)', async () => {
+    const c = client()
+    const ws = await online(c)
+    const media = { id: 'm1', mime: 'image/jpeg', size: 1234, w: 800, h: 600 }
+    await c.outbox.enqueueImage(CHAT, media, 'img-1')
+    ws.receive({ type: 'ack', clientMsgId: 'img-1', seq: 1, serverTs: 10 })
+    ws.receive({
+      type: 'msg',
+      conversationId: CHAT,
+      seq: 2,
+      senderId: 'amina',
+      clientMsgId: 'x',
+      messageType: 'IMAGE',
+      body: '',
+      serverTs: 11,
+      media: { ...media, id: 'm2' },
+    })
+
+    await vi.waitFor(async () => expect(await c.store.messages(CHAT)).toHaveLength(2))
+    const [mine, theirs] = await c.store.messages(CHAT)
+    expect(mine).toMatchObject({ seq: 1, body: null, media })
+    expect(theirs).toMatchObject({ seq: 2, body: null, media: { id: 'm2' } })
+    c.stop()
+  })
+
   it('live messages, receipts and send errors reach the store and the outbox', async () => {
     const c = client()
     const ws = await online(c)

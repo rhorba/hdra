@@ -479,3 +479,12 @@
 ### [2026-12-11 21:55] [SHIP] - story 4.1 API (PR 1 of 2)
 - Summary: feature/4.1-media-upload pushed (3a929b7, 14b9d92, 8f2a5e4, c23008e, ed6a92a), PR #18 open, CI green.
 - Status: complete
+
+### [2026-12-12 10:10] [PLAN] — 4.1 PR 2 (web media) confirmed
+- Batch 1 core (protocol/Dexie media, api presign+view, imageEncode, mediaUpload), Batch 2 UI (composer attach/paste/progress, ImageBubble, tests), Batch 3 Playwright photo scenario + VERIFY + PR/CI. Owner: "yes".
+- HANDOFF: Orchestrator → Frontend Dev. Context: API contract live (PR #18). Need: Batch 1 core, test-first. Constraints: framework-free core, Dexie, no offline image outbox, URLs never persisted/logged.
+
+### [2026-12-12 10:50] [EXECUTE] — 4.1 web Batch 1 (core) done
+- protocol MediaRef + IMAGE send frame; StoredMessage/OutboxEntry.media (no Dexie version bump: unindexed field); outbox.enqueueImage/nextId; store + client keep media, body null; previewOf "Photo".
+- api.presign/mediaUrl; MediaUrls (memory-only, shared in-flight, 60 s refresh margin); imageEncode (createImageBitmap from-image, <=2048 px, white bg, JPEG 0.85, 5 MB check); ImageUploads (encode → presign → XHR PUT with progress → outbox.enqueueImage under the upload id; failed/retry/dismiss; local preview by media id).
+- Core: 17 files / 137 tests green; tsc + oxlint clean. Inline execution (no subagents) to keep cost down.

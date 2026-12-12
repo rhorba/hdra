@@ -4,6 +4,8 @@ import { ChatSocket, type SocketStatus } from './chatSocket'
 import type { ClientConfig } from './config'
 import { ConversationsRepo } from './conversations'
 import { HdraDb, deviceId } from './db'
+import { ImageUploads, type ImageUploadsDeps } from './mediaUpload'
+import { MediaUrls } from './mediaUrls'
 import { MessageStore } from './messageStore'
 import { OutboxQueue } from './outbox'
 import type { ServerFrame } from './protocol'
@@ -22,6 +24,8 @@ export interface ClientParts {
   store: MessageStore
   periodicSyncMs?: number
   receiptDelayMs?: number
+  /** Tests replace the browser encoder and the PUT. */
+  uploads?: Pick<ImageUploadsDeps, 'encode' | 'put' | 'urls'>
 }
 
 /**
@@ -37,6 +41,9 @@ export class HdraClient {
   readonly outbox: OutboxQueue
   readonly conversations: ConversationsRepo
   readonly receipts: ReceiptSender
+  /** Story 4.1: photos on their way, and the short-lived URLs to show stored ones. */
+  readonly uploads: ImageUploads
+  readonly mediaUrls: MediaUrls
   private readonly socket: ChatSocket
   private readonly periodicSyncMs: number
   private periodic: ReturnType<typeof setInterval> | null = null
@@ -51,6 +58,8 @@ export class HdraClient {
     this.store = parts.store
     this.periodicSyncMs = parts.periodicSyncMs ?? PERIODIC_SYNC_MS
     this.conversations = new ConversationsRepo(parts.db, parts.api)
+    this.uploads = new ImageUploads({ api: parts.api, outbox: parts.outbox, ...parts.uploads })
+    this.mediaUrls = new MediaUrls(parts.api)
     this.receipts = new ReceiptSender(parts.store, (frame) => parts.socket.send(frame), parts.me, {
       delayMs: parts.receiptDelayMs,
     })
@@ -94,6 +103,8 @@ export class HdraClient {
     this.periodic = null
     this.outbox.stop()
     this.receipts.stop()
+    this.uploads.stop()
+    this.mediaUrls.clear()
     this.socket.stop()
     for (const off of this.unsubscribe.splice(0)) off()
   }
@@ -106,6 +117,11 @@ export class HdraClient {
   /** Queued at once (survives a reload) and sent when the socket is up. */
   send(conversationId: string, body: string) {
     return this.outbox.enqueue(conversationId, body)
+  }
+
+  /** Story 4.1: re-encodes, uploads with progress, then queues the IMAGE send. */
+  sendImage(conversationId: string, file: Blob) {
+    return this.uploads.send(conversationId, file)
   }
 
   private async handle(frame: ServerFrame): Promise<void> {
@@ -125,9 +141,10 @@ export class HdraClient {
             seq: frame.seq,
             senderId: this.me,
             clientMsgId: entry.clientMsgId,
-            body: entry.body,
+            body: entry.media ? null : entry.body,
             unreadable: false,
             ts: frame.serverTs,
+            ...(entry.media ? { media: entry.media } : {}),
           })
         }
         return
@@ -141,9 +158,10 @@ export class HdraClient {
           seq: frame.seq,
           senderId: frame.senderId,
           clientMsgId: frame.clientMsgId,
-          body: frame.body,
+          body: frame.media ? null : frame.body,
           unreadable: false,
           ts: frame.serverTs,
+          ...(frame.media ? { media: frame.media } : {}),
         })
         return
       case 'receipt':

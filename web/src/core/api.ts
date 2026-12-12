@@ -38,10 +38,33 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Story 4.1: where to PUT one image. The URL is a bearer credential: never logged, never stored. `headers` must be sent
+ * as given (they are signed); `expiresAt` is epoch ms.
+ */
+export interface UploadTarget {
+  mediaId: string
+  uploadUrl: string
+  method: string
+  headers: Record<string, string>
+  expiresAt: number
+}
+
+/** Story 4.1: a short-lived GET URL for an image; `expiresAt` is epoch ms. */
+export interface MediaUrl {
+  url: string
+  expiresAt: number
+}
+
+/** `thumb` falls back to the full image on the server while the thumbnail is not made yet. */
+export type MediaVariant = 'full' | 'thumb'
+
 export interface HdraApi {
   conversations(): Promise<ConversationView[]>
   startDirect(peerId: string): Promise<ConversationView>
   searchUsers(q: string, signal?: AbortSignal): Promise<UserSummary[]>
+  presign(conversationId: string, mime: string, size: number): Promise<UploadTarget>
+  mediaUrl(conversationId: string, mediaId: string, variant: MediaVariant): Promise<MediaUrl>
 }
 
 export function restApi(
@@ -81,5 +104,14 @@ export function restApi(
           signal,
         })
       ).users,
+    presign: (conversationId, mime, size) =>
+      call('/api/v1/media/presign', {
+        method: 'POST',
+        body: JSON.stringify({ conversationId, mime, size }),
+      }),
+    mediaUrl: (conversationId, mediaId, variant) =>
+      call(
+        `/api/v1/media/${encodeURIComponent(conversationId)}/${encodeURIComponent(mediaId)}?variant=${variant}`,
+      ),
   }
 }
