@@ -4,7 +4,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
-import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
@@ -21,7 +20,6 @@ import org.springframework.stereotype.Component;
 class AesGcmBodyCipher implements BodyCipher {
 
     static final int KEY_VERSION = 1;
-    private static final int KEY_BYTES = 32;
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
@@ -30,7 +28,7 @@ class AesGcmBodyCipher implements BodyCipher {
     private final SecureRandom random = new SecureRandom();
 
     AesGcmBodyCipher(@Value("${hdra.crypto.master-key:}") String base64Key) {
-        this.key = new SecretKeySpec(decodeKey(base64Key), "AES");
+        this.key = new SecretKeySpec(MasterKeys.decodeKey(base64Key, "HDRA_MASTER_KEY"), "AES");
     }
 
     @Override
@@ -70,20 +68,5 @@ class AesGcmBodyCipher implements BodyCipher {
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Body could not be decrypted", e);
         }
-    }
-
-    /** Fails startup without a usable key; the message never echoes the configured value. */
-    private static byte[] decodeKey(String base64Key) {
-        byte[] bytes;
-        try {
-            bytes = base64Key == null ? new byte[0] : Base64.getDecoder().decode(base64Key.trim());
-        } catch (IllegalArgumentException e) {
-            bytes = new byte[0];
-        }
-        if (bytes.length != KEY_BYTES) {
-            throw new IllegalStateException(
-                    "HDRA_MASTER_KEY must be 32 random bytes, base64-encoded (generate: openssl rand -base64 32)");
-        }
-        return bytes;
     }
 }
