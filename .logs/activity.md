@@ -499,3 +499,49 @@
 ### [2026-12-12 12:50] [SHIP] — 4.1 web: photos (PR #19)
 - Summary: feature/4.1-media-web @ 2e74c2a pushed; PR https://github.com/rhorba/hdra/pull/19. CI watch started.
 - Status: complete (pending CI)
+
+### [2026-12-12 13:02] [SHIP] — 4.1 web: CI lint fix pushed to PR #19
+- Summary: feature/4.1-media-web, prettier fix on e2e/media.e2e.ts; first CI run red on web lint only.
+- Status: complete (pending CI)
+
+### [2026-12-12 13:10] [CI] — PR #19 run 48954935148
+- web ✅, e2e ✅ (9 passed incl. media.e2e.ts photo scenario, 3.4 s), security ✅, api ❌ Maven Central HTTP 429 resolving spring-boot-maven-plugin (transient, no api change in this PR) → rerun --failed.
+
+### [2026-12-12 13:20] [CI] — PR #19 api rerun in progress
+- Local watcher was stopped by Claude Code (machine low on memory); not restarted. api job rerun in_progress on GitHub; web/e2e/security green.
+
+### [2026-12-12 13:35] [CI] - PR #19 merged (e256263); main CI green
+- Run 48956533231 on main: success (all jobs, incl. api after the 429 rerun on the PR). Story 4.1 complete (API #18 + web #19).
+
+### [2026-12-13 10:20] [PLAN] — 4.2 envelope encryption: 3 batches proposed, awaiting confirmation
+
+### [2026-12-13 10:25] [EXECUTE] — Batch 1 started (plan confirmed by owner); dispatching cts:implementer
+
+### [2026-12-13 14:20] [EXECUTE] — Batch 1 spec review PASS; follow-up: conversationId → ObjectId sent to implementer
+
+### [2026-12-13 14:45] [EXECUTE] — Batch 1 done (storage + key wrapping)
+- Spec review PASS; quality review PASS (0 critical/high). Committed on feature/4.2-envelope-encryption.
+- Carried into Batch 2: M1 canonicalise conversationId in KeyWrapper AAD; M2 empty-after-duplicate is transient (bounded majority re-read); L3 WrappedDataKey null-safe equals; L5 rewrapAll must stop on no progress; L6 wrap rejects non-32-byte DEK.
+
+### [2026-12-13 14:55] [EXECUTE] — Batch 2 started (owner: yes); dispatching cts:implementer
+
+### [2026-12-13 15:10] [EXECUTE] — Batch 2 reviews: spec PASS, quality PASS (0 critical/high; 2 medium, 4 low)
+- Sent all six findings back to implementer: rewrap reports remaining + scheduled re-run while previous key set (rolling-deploy stranding); key-lookup failures → ISE (one bad body never hides the page); per-key try in rewrap; coalesced DEK loads; rotate puts new latest; honest log on lost rotation race.
+
+### [2026-12-13 15:40] [EXECUTE] — Batch 2 done: review fixes in (68 unit, EnvelopeEncryptionIT 6/6, Modularity 2/2); committed. Batch 3 (docs) inline next.
+
+### [2026-12-13 15:55] [EXECUTE] — Batch 3 docs: database §2/§3.4, security §5 (rotation runbook + v1 limit), devops env, system design. Committed.
+- HANDOFF: Orchestrator → Tester. Context: 4.2 code + docs committed (213bf37, 933c5a8, docs). Need: full api verify (-Xmx1g), coverage ≥80%, security check. Constraints: run once; clean Testcontainers after.
+
+### [2026-12-13 16:05] [SHIP] — Story 4.2 pushed, PR #20 opened
+- Summary: feature/4.2-envelope-encryption @ 6620adc → https://github.com/rhorba/hdra/pull/20
+- Status: complete (CI pending)
+
+### [2026-12-13 16:10] [QUICK] — Housekeeping: deleted merged branch and stray stackdump
+- Specialist: devops-devsecops
+- Understand: owner asked to delete feature/4.1-media-web (local + origin) and api/src/test/java/ma/hdra/bash.exe.stackdump
+- Approach: confirmed PR #19 MERGED and branch had no non-log diff vs main, then deleted
+- Result: branch removed locally and on origin; stackdump (git-ignored) removed
+- Verify: git/gh output
+
+### [2026-12-13 16:15] [CI] — PR #20 green: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web — all pass

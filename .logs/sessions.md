@@ -129,3 +129,16 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-12 10:00] SESSION_START
 - Resumed from 2026-12-11 SESSION_END. PR #18 merged to main. Working on 4.1 PR 2 (web) on feature/4.1-media-web.
+
+### [2026-12-12 13:20] SESSION_END
+- Done: story 4.1 PR 2 (web) shipped as PR #19: image encode (<=2048 px JPEG 0.85, EXIF applied, metadata stripped), presign + XHR PUT with progress/timeout/abort, IMAGE via outbox, media in store/sync/live, photo bubble (sized from w/h, thumb→full fallback), portal viewer, attach + paste, retry/remove. Quality review PASS; 6 findings fixed. 179 tests, web lines 98.66%. CI: web, e2e (photo scenario passed), security green; api failed on Maven Central 429 (transient) → rerun in progress.
+- Next: PR #19 merged 2026-12-12 (main green); start story 4.2 (envelope encryption + key versioning).
+- Local state: main is 2 commits ahead of origin (logs only, da0574a + e415d60) — they ride with the 4.2 branch; feature/4.1-media-web still exists locally and on origin (deletion was blocked, owner may delete). Nuzul compose stack running (not ours); Hdra compose stopped. Memory pressure stopped a background watcher — avoid long background watchers.
+
+### [2026-12-13 10:00] SESSION_START
+- Resumed from 2026-12-12 SESSION_END. Owner: "lets cook" → continue with story 4.2 (envelope encryption + key versioning). Branch feature/4.2-envelope-encryption from main (carries 2 log commits).
+
+### [2026-12-13 16:15] SESSION_END
+- Done: story 4.2 (BALANCED) shipped as PR #20, CI green. Per-conversation DEKs (keyVersion ≥ 2) in conversationKeys (M009, ObjectId conversationId), wrapped by master key (kekId fingerprint, AAD binds conversation+version); v1 bodies readable (current then previous master key); KeyRotation.rotate + rewrap from HDRA_MASTER_KEY_PREVIOUS at startup and every 10 min reporting remaining; Caffeine caches. Spec + quality review per batch, all findings fixed. 279 unit + 252 IT, api lines 96.46%. Docs: database §2/§3.4, security §5 runbook, devops env. Housekeeping: feature/4.1-media-web deleted (local + origin), stray stackdump removed.
+- Next: owner merges PR #20; then story 4.3 (Bucket4j limits + socket caps).
+- Known limit: v1 bodies unreadable once the old master key is removed (documented); no endpoint calls rotate() yet.

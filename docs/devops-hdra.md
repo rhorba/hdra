@@ -31,6 +31,7 @@ KAFKA_BOOTSTRAP
 OIDC_ISSUER_URI, OIDC_AUDIENCE
 HDRA_NODE_ID (pod name via downward API)
 HDRA_MASTER_KEY (base64 32 bytes)
+HDRA_MASTER_KEY_PREVIOUS (optional, base64 32 bytes; only during a master key rotation, see security doc §5)
 S3_BUCKET, S3_REGION, S3_ENDPOINT, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 CDN_BASE_URL, CDN_KEY_PAIR_ID, CDN_PRIVATE_KEY
 AI_PROVIDER (anthropic|openai|ollama), AI_API_KEY, AI_MODEL

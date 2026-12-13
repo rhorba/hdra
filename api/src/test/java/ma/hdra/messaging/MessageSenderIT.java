@@ -85,7 +85,7 @@ class MessageSenderIT {
         assertThat(doc.getString("senderId")).isEqualTo("ms-a");
         assertThat(doc.getString("senderDeviceId")).isEqualTo("laptop");
         assertThat(doc.getString("type")).isEqualTo("TEXT");
-        assertThat(doc.getInteger("keyVersion")).isEqualTo(1);
+        assertThat(doc.getInteger("keyVersion")).isEqualTo(2);
         assertThat(doc.containsKey("body")).isFalse();
         // The seq update also bumps updatedAt, which orders the conversation list.
         assertThat(conversation(conversationId).getDate("updatedAt").toInstant())

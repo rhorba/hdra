@@ -173,3 +173,8 @@
 - Fix: formatting only (4+/1-), no logic change. Tests: unchanged since the 12:40 run (179 passed); oxlint clean; tsc -b (app + e2e) clean; prettier clean on every changed file (4 untouched e2e files flagged locally for CRLF only).
 - Security: no code change.
 - Status: pass
+
+### [2026-12-13 16:00] [VERIFY] — Story 4.2 envelope encryption + key versioning
+- Tests: full api verify (-Xmx1g) exit 0: 279 unit + 252 IT passed / 0 failed / 0 skipped (incl. CrossNodeDelivery, LiveDelivery, MessagePublish, OfflineSync, EnvelopeEncryptionIT, SchemaIntegrityIT, ModularityTest); spotless clean
+- Security: pass — spec + quality reviews per batch (0 critical/high; all medium/low fixed); logs/exceptions carry ids, versions, kekIds, counts only; AAD binds conversation (+version for wrapped keys); known limit (v1 bodies after old master key removal) documented in security §5 runbook
+- Status: pass

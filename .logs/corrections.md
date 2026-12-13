@@ -33,3 +33,6 @@
 
 ### [2026-12-11 19:00] 4.1 Batch 3 - pixel cap per format
 - Plan said one 40 MP cap with subsampled decode. Review showed TwelveMonkeys VP8L ignores subsampling for memory and progressive JPEG buffers coefficients natively. Changed to PNG 40 / JPEG 24 / WebP 16 MP, Errors mapped to FAILED.
+
+### [2026-12-13 14:55] [CORRECTION] — 4.2 plan: Task 3.1 (EnvelopeEncryptionIT) pulled into Batch 2
+- Same implementer context, avoids a second cold start. Also added: on ApplicationReadyEvent, rewrapAll runs once when HDRA_MASTER_KEY_PREVIOUS is set (no endpoint needed to rotate the master key).

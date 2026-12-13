@@ -54,6 +54,8 @@ hdra:
   crypto:
     # Story 1.4: AES-256-GCM key for message bodies (database doc §3.4). No default: startup fails without it.
     master-key: ${HDRA_MASTER_KEY:}
+    # Story 4.2: the master key being rotated out; it still unwraps the data keys it wrapped. Empty when not rotating.
+    master-key-previous: ${HDRA_MASTER_KEY_PREVIOUS:}
   gateway:
     # Story 1.3. Browser origins allowed to open /ws (comma-separated).
     allowed-origins: ${APP_CORS_ORIGIN:http://localhost:5173}

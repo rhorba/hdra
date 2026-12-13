@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import ma.hdra.TestcontainersConfiguration;
 import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +38,7 @@ class SchemaIntegrityIT {
     @BeforeEach
     void emptyCollections() {
         // deleteMany, not drop: dropping would also drop the validators and indexes under test.
-        for (var c : List.of("messages", "conversations", "devices")) {
+        for (var c : List.of("messages", "conversations", "devices", "conversationKeys")) {
             mongo.getCollection(c).deleteMany(new Document());
         }
     }
@@ -272,6 +273,52 @@ class SchemaIntegrityIT {
         assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
     }
 
+    // --- conversationKeys (M009, story 4.2) -------------------------------------------------------------------------
+
+    @Test
+    void acceptsAWellFormedConversationKey() {
+        assertThatCode(() -> mongo.insert(conversationKey(), "conversationKeys"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsAConversationKeyMissingARequiredField() {
+        for (var field : List.of("conversationId", "version", "wrappedDataKey", "kekId", "createdAt")) {
+            var key = conversationKey();
+            key.remove(field);
+
+            assertThatThrownBy(() -> mongo.insert(key, "conversationKeys"))
+                    .as(field)
+                    .hasMessageContaining(VALIDATION_FAILED);
+        }
+    }
+
+    @Test
+    void rejectsAConversationKeyWithABadValue() {
+        var bad = List.of(
+                conversationKey().append("version", 1),
+                conversationKey().append("version", 0L),
+                conversationKey().append("version", "2"),
+                conversationKey().append("wrappedDataKey", "AAEC"),
+                conversationKey().append("conversationId", "c1"),
+                conversationKey().append("conversationId", 7),
+                conversationKey().append("kekId", 7),
+                conversationKey().append("createdAt", "2026-12-13"));
+        for (var key : bad) {
+            assertThatThrownBy(() -> mongo.insert(key, "conversationKeys"))
+                    .as("%s", key)
+                    .hasMessageContaining(VALIDATION_FAILED);
+        }
+    }
+
+    @Test
+    void rejectsASecondConversationKeyWithTheSameVersion() {
+        var first = mongo.insert(conversationKey(), "conversationKeys");
+        var again = conversationKey().append("conversationId", first.get("conversationId"));
+
+        assertThatThrownBy(() -> mongo.insert(again, "conversationKeys")).isInstanceOf(DuplicateKeyException.class);
+    }
+
     // --- indexes --------------------------------------------------------------------------------------------------
 
     @Test
@@ -281,6 +328,7 @@ class SchemaIntegrityIT {
                         "conversationId_seq_unique", "conversationId_senderId_clientMsgId_unique", "deletedAt_partial");
         assertThat(indexNames("conversations")).contains("members.userId_updatedAt", "directKey_unique_sparse");
         assertThat(indexNames("devices")).contains("userId");
+        assertThat(indexNames("conversationKeys")).contains("conversationId_version_unique", "kekId");
     }
 
     // --- helpers --------------------------------------------------------------------------------------------------
@@ -298,6 +346,14 @@ class SchemaIntegrityIT {
                 .append("type", "TEXT")
                 .append("bodyEnc", new byte[] {1, 2, 3})
                 .append("keyVersion", 1)
+                .append("createdAt", new Date());
+    }
+
+    private static Document conversationKey() {
+        return new Document("conversationId", new ObjectId())
+                .append("version", 2)
+                .append("wrappedDataKey", new byte[] {1, 2, 3})
+                .append("kekId", "0123456789abcdef")
                 .append("createdAt", new Date());
     }
 
