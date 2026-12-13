@@ -532,3 +532,16 @@
 
 ### [2026-12-13 15:55] [EXECUTE] — Batch 3 docs: database §2/§3.4, security §5 (rotation runbook + v1 limit), devops env, system design. Committed.
 - HANDOFF: Orchestrator → Tester. Context: 4.2 code + docs committed (213bf37, 933c5a8, docs). Need: full api verify (-Xmx1g), coverage ≥80%, security check. Constraints: run once; clean Testcontainers after.
+
+### [2026-12-13 16:05] [SHIP] — Story 4.2 pushed, PR #20 opened
+- Summary: feature/4.2-envelope-encryption @ 6620adc → https://github.com/rhorba/hdra/pull/20
+- Status: complete (CI pending)
+
+### [2026-12-13 16:10] [QUICK] — Housekeeping: deleted merged branch and stray stackdump
+- Specialist: devops-devsecops
+- Understand: owner asked to delete feature/4.1-media-web (local + origin) and api/src/test/java/ma/hdra/bash.exe.stackdump
+- Approach: confirmed PR #19 MERGED and branch had no non-log diff vs main, then deleted
+- Result: branch removed locally and on origin; stackdump (git-ignored) removed
+- Verify: git/gh output
+
+### [2026-12-13 16:15] [CI] — PR #20 green: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web — all pass
