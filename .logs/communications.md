@@ -83,3 +83,8 @@
 ### [2026-12-13 10:00] [UNDERSTAND] — Story 4.2 envelope encryption
 - Track: Standard (one story, but security + new collection/migration → never Quick; Security Engineer leads, DBA + Backend engaged).
 - Seam: BodyCipher (seal/open, keyVersion) used by Send/History/Sync/MessageBodies; AesGcmBodyCipher = v1 under HDRA_MASTER_KEY. DB doc §3.4: v≥2 = per-conversation data keys, v1 stays readable.
+
+### [2026-12-13 16:30] [UNDERSTAND] — Story 4.3 Bucket4j limits + socket caps
+- Track: Standard (security/DoS controls, gateway + REST, Redis). Security Engineer leads; Backend + DevOps engaged.
+- Exists: SendRateLimiter (per-node Bucket4j, burst 20, refill 1/200ms), 16 KB frame cap, 5 s auth deadline, route:{userId} Redis hash (deviceId→nodeId, per-field TTL). Missing vs docs: global (Redis) buckets, 120/min sustained, 5 sockets/user, per-user REST limits (security doc: directory search deferred to 4.3). Summary 10/day belongs to 5.2.
+- Env vars: none new (REDIS_URL exists); limits in application.yml.

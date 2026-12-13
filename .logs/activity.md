@@ -545,3 +545,15 @@
 - Verify: git/gh output
 
 ### [2026-12-13 16:15] [CI] — PR #20 green: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web — all pass
+
+### [2026-12-13 16:50] [PLAN] — 4.3: 4 batches proposed, awaiting confirmation
+
+### [2026-12-13 16:55] [EXECUTE] — 4.3 Batch 1 started (plan confirmed); dispatching cts:implementer
+
+### [2026-12-13 17:40] [EXECUTE] — 4.3 Batch 1 reviews: spec PASS, quality PASS (0 critical/high; 5 medium, 5 low)
+- Sent back: non-blocking async connect with separate 2 s connect timeout (no monitor across I/O on JDK 21), rediss/SSL bundle handling + URI branch tests, implicit config replacement on live keys, Decision.retryAfterSeconds rounding up, 3-failure/5 s circuit breaker, richer WARN + recovery INFO. Lows 6/9/10 → security doc notes in Batch 4.
+
+### [2026-12-13 18:30] [EXECUTE] — 4.3 Batch 1 done: all review fixes in (RateLimiterTest 15, Properties 4, Config 6, RedisIT 7, GatewayIT 20, RedisDownIT 2, Modularity 2); committed. Batch 2 next.
+
+### [2026-12-13 18:45] [EXECUTE] — 4.3 Batch 2 interrupted
+- Implementer stopped mid-task (account usage limit). Partial, unreviewed work (RateLimited annotation, RateLimitInterceptor, RateLimitWebConfig, controller annotations, tests, application.yml limits) saved in git stash "4.3 batch 2 WIP". Not committed.

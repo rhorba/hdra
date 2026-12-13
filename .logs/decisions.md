@@ -108,3 +108,12 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-12-13 14:20] [DECISION] — conversationKeys.conversationId stored as ObjectId
 - Spec review of Batch 1 PASSed but flagged string vs ObjectId inconsistency with messages/conversations. Chose ObjectId (validator enforces type; no stray non-hex ids). Port keeps String hex; AAD binds the hex string.
+
+### [2026-12-13 16:35] [BRAINSTORM] — 4.3 options presented (green/yellow/red); awaiting owner pick
+
+### [2026-12-13 16:45] [DECISION] — 4.3 approach: BALANCED; Redis outage → fail-open to per-node buckets
+- Owner picked 🟡; fail-open taken as recommended (terse approval rule). Bucket4j Lettuce proxy keyed hdra:rl:{scope}:{userId} with expiry; send 20 burst + 120/min; REST interceptor by route class → 429 + Retry-After ProblemDetail; 5 sockets/user via atomic Lua on route:{userId}, 4429 close; reconnecting device never refused. Out: per-IP, runtime-tunable limits, dashboards, k6.
+- HANDOFF: Security Engineer → Scrum Master. Need: batched plan. Constraints: WS error frame unchanged (client already retries RATE_LIMITED); no new env vars.
+
+### [2026-12-13 18:05] [DECISION] — Rate-limit config changes on live keys: explicit per-scope version (option A)
+- Bucket4j 8.14 replaces a stored config only when the requested version is higher, so a hash of (burst, perMinute) would apply changes only by chance. Chose hdra.rate-limits.<scope>.version (default 1, bump with any change); higher version wins during rolling deploys. Rejected: hash (B), fingerprint in key (C: fresh burst for everyone).
