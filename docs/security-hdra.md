@@ -27,7 +27,16 @@ Keycloak realm `hdra`, SPA code flow + PKCE, tokens in memory. The WebSocket use
 Membership is the only permission model, plus group `ADMIN` for member management and the platform role for flags and moderation.
 
 ## 5. Data protection
-TLS (Traefik + Let's Encrypt); WSS only. AES-256-GCM per-conversation data keys, wrapped by `HDRA_MASTER_KEY` (later AWS KMS).
+TLS (Traefik + Let's Encrypt); WSS only. AES-256-GCM per-conversation data keys (story 4.2), wrapped by `HDRA_MASTER_KEY` (later AWS KMS); see `database-hdra.md` §3.4.
+Key material, wrapped keys, plaintext and ciphertext never appear in logs or error messages: ids, versions, `kekId`s and counts only.
+
+**Master key rotation runbook**
+1. Generate a new key (`openssl rand -base64 32`). Deploy with `HDRA_MASTER_KEY=<new>` and `HDRA_MASTER_KEY_PREVIOUS=<old>`.
+2. While a previous key is set, every node re-wraps data keys from the old key to the new one at startup and every 10 minutes, logging `rewrapped`, `failed` and `remaining`. Message bodies are not re-encrypted.
+3. Remove `HDRA_MASTER_KEY_PREVIOUS` only after every node runs the new config and a run reports `remaining=0` and `failed=0`.
+4. Known limit: `keyVersion: 1` bodies (sent before story 4.2) are sealed under the master key itself; once the old key is removed, version-1 bodies sealed under it no longer open. Re-encrypting them is a later story if needed.
+
+A conversation's data key is rotated with `KeyRotation.rotate` (no endpoint yet): new bodies use the next version, older ones still open.
 Personal data: `users` stores each user's display name and email from their token (story 3.0). The email is never returned by the API; it is kept for later notification features and is overwritten when the token's claim changes.
 Opting a group into AI summaries sends message text to the configured provider. The UI states this when the feature is enabled.
 

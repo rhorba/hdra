@@ -59,7 +59,7 @@ messages      { _id, conversationId, seq, senderId, senderDeviceId, clientMsgId,
 devices       { _id: deviceId, userId, name, lastSeenAt, cursors: { <conversationId>: seq } }
 users         { _id: token subject, name, nameLower, email, createdAt, updatedAt }   -- story 3.0 directory
   idx: { nameLower: 1, _id: 1 }                          -- name prefix search
-userKeys / conversationKeys { conversationId, version, wrappedDataKey }   -- envelope encryption
+conversationKeys { conversationId, version, wrappedDataKey, kekId, createdAt }   -- envelope encryption (story 4.2)
 featureFlags  { _id: name, enabled, percent, allowUsers[] }
 ```
 
@@ -200,11 +200,12 @@ Bucket4j on Redis: 20 messages/s burst and 120/min per user; 5 sockets per user;
 
 ### Encryption
 TLS end to end. Bodies are encrypted at rest with **envelope encryption**: each conversation has an AES-256-GCM data key, wrapped by a master key (env in v1; **AWS KMS** in the extension), and `keyVersion` allows rotation.
+Rotating a data key adds a version (old bodies keep theirs); rotating the master key re-wraps data keys only (security doc §5).
 A DB dump alone reveals no message text.
 
 ### Sharding and cleanup (designed; demo is a single replica set)
 Shard `messages` by hashed `conversationId`, so a conversation's history stays on one shard and history queries hit one shard. A hot giant group is the limit, and the 256-member cap bounds it.
-Nightly Spring Batch jobs hard-delete soft-deleted messages after 30 days, remove orphan media with no message after 24 h, and re-wrap keys on rotation.
+Nightly Spring Batch jobs hard-delete soft-deleted messages after 30 days, remove orphan media with no message after 24 h. Key re-wrap on master rotation runs in-process (story 4.2) while `HDRA_MASTER_KEY_PREVIOUS` is set.
 
 ### Observability
 OpenTelemetry traces span WebSocket frame → Mongo → Kafka → fan-out → push, with `traceId` carried in the Kafka headers.

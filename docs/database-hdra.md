@@ -11,6 +11,8 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 - `messages`: `conversationId`, `seq` (long ≥ 1), `senderId`, `clientMsgId`, `type` enum, `createdAt` required.
   IMAGE messages (story 4.1, M008) store a sealed empty body and a `media` object: `key` (`media/{conversationId}/{mediaId}`, never sent to clients), `mime` (jpeg|png|webp) and `size` (≥ 1) from the store's HEAD, `w`/`h` (int ≥ 1), `status`, all required; `thumbKey` (string) optional, absent until a thumbnail exists.
   `status` lifecycle: `PENDING` on insert → `READY` (thumbnail at `{key}-thumb`, `w`/`h` replaced by the displayed size: the image header's, swapped for EXIF orientations 5–8) or `FAILED` (object missing, larger than 5 MB, malformed media id, not a readable JPEG/PNG/WebP, over its format's pixel cap, or a decoder Error). One conditional `$set` filtered on `media.status: PENDING`, by `{conversationId, seq}`, so READY and FAILED are final and a replayed event is a no-op. A thumbnail that hits only transient store errors stays PENDING; clients then show the full image.
+- `conversationKeys` (story 4.2, M009): `conversationId` (ObjectId), `version` (int/long ≥ 2), `wrappedDataKey` (binData), `kekId` (string: first 8 bytes of SHA-256 of the master key that wrapped it, hex), `createdAt`, all required.
+  Versions are created by insert only; a duplicate `{conversationId, version}` means another node won, and the loser re-reads with majority read concern. The only update is a re-wrap, conditional on the expected `kekId`.
 - `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
   Member changes are a compare-and-set on `membersVersion` (absent = 0) with a pipeline update, so fields other modules keep on a member (receipt cursors) survive.
   Conversations only gain user ids present in `users` (story 3.0); the check is in the service, not the validator.
@@ -23,6 +25,8 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 | `messages {deletedAt:1}` partial (exists) | Cleanup job |
 | `conversations {"members.userId":1, updatedAt:-1}` | Conversation list, sync |
 | `conversations {directKey:1}` UNIQUE sparse | One DIRECT conversation per pair (`directKey` = sorted userIds) |
+| `conversationKeys {conversationId:1, version:1}` UNIQUE | One data key per conversation version; latest = highest version |
+| `conversationKeys {kekId:1}` | Re-wrap pass finds keys still under the previous master key |
 | `devices {userId:1}` | Fan-out lookup fallback |
 | `users {nameLower:1, _id:1}` | Directory name prefix search: an anchored, quoted regex becomes an index range (story 3.0, M007) |
 
@@ -34,7 +38,9 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
    mark messages read before they exist; READ raises `lastReadSeq` and `lastDeliveredSeq` together (read implies delivered). `updatedAt` is not
    touched (a read must not reorder the conversation list). Only a receipt that moved a cursor is fanned out.
 4. **Bodies are stored encrypted** (`bodyEnc`, `keyVersion`); plaintext is never written, including in logs.
-   Interim (story 1.4): AES-256-GCM under `HDRA_MASTER_KEY` directly, `keyVersion: 1`, conversation id as AAD, layout IV(12) ‖ ciphertext ‖ tag. Story 4.2 introduces per-conversation data keys as `keyVersion ≥ 2`; version-1 bodies stay readable.
+   All bodies: AES-256-GCM, conversation id as AAD, layout IV(12) ‖ ciphertext ‖ tag.
+   `keyVersion: 1` (story 1.4): sealed under `HDRA_MASTER_KEY` directly; still readable (current master key, then `HDRA_MASTER_KEY_PREVIOUS`).
+   `keyVersion ≥ 2` (story 4.2): sealed under the conversation's data key of that version in `conversationKeys`, wrapped by the master key with AAD `hdra-dek|conversationId|version`. New bodies always use the latest version; every version stays readable, so a data key is never deleted.
 5. Gaps in seq are legal. Code must never assume `seq` is contiguous.
 6. **History and sync return only `seq > joinedSeq`** of the caller's member entry, so a member never reads what was sent before they joined (story 1.5). Sync (3.1) reads the caller's conversations through `members.userId_updatedAt`, projecting only `lastSeq` and each member's `joinedSeq` and cursors, then reads messages forward on `{conversationId, seq}`.
 
