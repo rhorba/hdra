@@ -8,6 +8,8 @@ import static org.mockito.Mockito.doThrow;
 import java.time.Duration;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.shared.ratelimit.RateLimiter;
+import ma.hdra.shared.ratelimit.UnreachableRateLimitRedis;
 import ma.hdra.support.KnownUsers;
 import ma.hdra.support.StubJwt;
 import ma.hdra.support.WsClient;
@@ -21,9 +23,12 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/** Story 2.1: with Redis unreachable, live pushes degrade but the socket keeps working (system design §failures). */
+/**
+ * Story 2.1: with Redis unreachable, live pushes degrade but the socket keeps working (system design §failures). Story
+ * 4.3: the send limit fails open onto this node's buckets too.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({TestcontainersConfiguration.class, StubJwt.class})
+@Import({TestcontainersConfiguration.class, StubJwt.class, UnreachableRateLimitRedis.class})
 class GatewayRedisDownIT {
 
     @LocalServerPort
@@ -47,6 +52,9 @@ class GatewayRedisDownIT {
     @Autowired
     MongoTemplate mongo;
 
+    @Autowired
+    RateLimiter rateLimiter;
+
     @Test
     void authPingAndSendStillWorkAndCloseIsClean() throws Exception {
         var conversationId = conversations
@@ -60,6 +68,8 @@ class GatewayRedisDownIT {
         phone.send("{\"type\":\"send\",\"clientMsgId\":\"m-1\",\"conversationId\":\"" + conversationId
                 + "\",\"messageType\":\"TEXT\",\"body\":\"still works\"}");
         assertThat(phone.next()).contains("\"ack\"").contains("m-1");
+        // Story 4.3: the send limit failed open onto this node's bucket.
+        assertThat(rateLimiter.fallbacks()).isPositive();
 
         phone.close();
     }

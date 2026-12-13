@@ -64,12 +64,7 @@ class GatewayHandlerSendTest {
                 mock(RouteTable.class),
                 mock(UserDirectory.class),
                 new GatewayProperties(
-                        List.of(),
-                        Duration.ofSeconds(5),
-                        Duration.ofSeconds(60),
-                        20,
-                        Duration.ofMillis(200),
-                        Duration.ofSeconds(60)));
+                        List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), Duration.ofSeconds(60)));
         handler.afterConnectionEstablished(session);
         handler.handleTextMessage(
                 session, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"t0k\",\"deviceId\":\"phone\"}"));

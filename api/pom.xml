@@ -71,10 +71,16 @@
 			<artifactId>spring-modulith-starter-core</artifactId>
 		</dependency>
 
-		<!-- Story 1.4: per-user send bucket on this node; story 4.3 adds the Redis-backed variant. -->
+		<!-- Story 1.4: token buckets; story 4.3 keeps them in Redis (Lettuce from spring-boot-starter-data-redis)
+		     so a user's allowance is global across nodes. -->
 		<dependency>
 			<groupId>com.bucket4j</groupId>
 			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>${bucket4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-lettuce</artifactId>
 			<version>${bucket4j.version}</version>
 		</dependency>
 
