@@ -1,19 +1,16 @@
 package ma.hdra.messaging.adapter.crypto;
 
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
 import ma.hdra.messaging.application.ConversationKeyStore.WrappedDataKey;
+import org.bson.types.ObjectId;
 import org.springframework.stereotype.Component;
 
 /**
- * Story 4.2: wraps per-conversation data keys under the master key with AES-256-GCM. Layout: 12-byte random IV, then
- * ciphertext and 16-byte tag. The AAD is {@code "hdra-dek|" + conversationId + "|" + version}, so a wrapped key copied
- * to another conversation or version does not unwrap.
+ * Story 4.2: wraps per-conversation data keys under the master key with AES-256-GCM ({@link AesGcm} layout). The AAD
+ * is {@code "hdra-dek|" + conversationId + "|" + version}, with the id in canonical lowercase hex, so a wrapped key
+ * copied to another conversation or version does not unwrap.
  */
 @Component
 class KeyWrapper {
@@ -39,10 +36,6 @@ class KeyWrapper {
         }
     }
 
-    private static final int IV_BYTES = 12;
-    private static final int TAG_BITS = 128;
-    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
-
     private final MasterKeys keys;
     private final SecureRandom random = new SecureRandom();
 
@@ -57,23 +50,13 @@ class KeyWrapper {
         return dek;
     }
 
+    /** @throws IllegalArgumentException when {@code dek} is not an AES-256 key or the id is not a conversation id */
     WrappedResult wrap(String conversationId, int version, byte[] dek) {
-        var iv = new byte[IV_BYTES];
-        random.nextBytes(iv);
-        try {
-            var cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.ENCRYPT_MODE, keys.current(), new GCMParameterSpec(TAG_BITS, iv));
-            cipher.updateAAD(aad(conversationId, version));
-            var sealed = cipher.doFinal(dek);
-            return new WrappedResult(
-                    ByteBuffer.allocate(IV_BYTES + sealed.length)
-                            .put(iv)
-                            .put(sealed)
-                            .array(),
-                    keys.currentKekId());
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Data key wrapping failed", e);
+        if (dek == null || dek.length != MasterKeys.KEY_BYTES) {
+            throw new IllegalArgumentException("A data key must be " + MasterKeys.KEY_BYTES + " bytes");
         }
+        return new WrappedResult(
+                AesGcm.seal(keys.current(), aad(conversationId, version), dek, "Data key"), keys.currentKekId());
     }
 
     /**
@@ -83,22 +66,12 @@ class KeyWrapper {
     byte[] unwrap(WrappedDataKey stored) {
         var master = keys.byKekId(stored.kekId())
                 .orElseThrow(() -> new IllegalStateException("Unknown master key " + stored.kekId()));
-        var wrapped = stored.wrapped();
-        // Shorter than IV + tag cannot be a wrapping, and would make the JCE throw IllegalArgumentException.
-        if (wrapped == null || wrapped.length < IV_BYTES + TAG_BITS / 8) {
-            throw new IllegalStateException("Wrapped data key is too short");
-        }
-        try {
-            var cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.DECRYPT_MODE, master, new GCMParameterSpec(TAG_BITS, wrapped, 0, IV_BYTES));
-            cipher.updateAAD(aad(stored.conversationId(), stored.version()));
-            return cipher.doFinal(wrapped, IV_BYTES, wrapped.length - IV_BYTES);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Data key could not be unwrapped", e);
-        }
+        return AesGcm.open(
+                master, aad(stored.conversationId(), stored.version()), stored.wrapped(), "Wrapped data key");
     }
 
     private static byte[] aad(String conversationId, int version) {
-        return ("hdra-dek|" + conversationId + "|" + version).getBytes(StandardCharsets.UTF_8);
+        var canonical = new ObjectId(conversationId).toHexString();
+        return ("hdra-dek|" + canonical + "|" + version).getBytes(StandardCharsets.UTF_8);
     }
 }

@@ -3,6 +3,7 @@ package ma.hdra.messaging.application;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -19,19 +20,15 @@ public interface ConversationKeyStore {
         public boolean equals(Object other) {
             return other instanceof WrappedDataKey that
                     && version == that.version
-                    && conversationId.equals(that.conversationId)
+                    && Objects.equals(conversationId, that.conversationId)
                     && Arrays.equals(wrapped, that.wrapped)
-                    && kekId.equals(that.kekId)
-                    && createdAt.equals(that.createdAt);
+                    && Objects.equals(kekId, that.kekId)
+                    && Objects.equals(createdAt, that.createdAt);
         }
 
         @Override
         public int hashCode() {
-            var hash = conversationId.hashCode();
-            hash = 31 * hash + version;
-            hash = 31 * hash + Arrays.hashCode(wrapped);
-            hash = 31 * hash + kekId.hashCode();
-            return 31 * hash + createdAt.hashCode();
+            return 31 * Objects.hash(conversationId, version, kekId, createdAt) + Arrays.hashCode(wrapped);
         }
 
         @Override

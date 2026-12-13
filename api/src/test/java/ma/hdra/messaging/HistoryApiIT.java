@@ -290,7 +290,7 @@ class HistoryApiIT {
             assertThat(line)
                     .contains("conversationId=" + family)
                     .contains("seq=1")
-                    .contains("keyVersion=1");
+                    .contains("keyVersion=2");
             assertThat(line).doesNotContain("the secret words");
             assertThat(line).doesNotContain(Arrays.toString(ciphertext));
             assertThat(event.getThrowableProxy()).isNull();
@@ -312,7 +312,7 @@ class HistoryApiIT {
     @Test
     void aKeyVersionStoredAsInt64StillOpens() throws Exception {
         send("amina", "m-1", "written by hand");
-        setBody(family, 1, new Document("$set", new Document("keyVersion", 1L)));
+        setBody(family, 1, new Document("$set", new Document("keyVersion", 2L)));
 
         history("youssef", family, "").andExpect(jsonPath("$.messages[0].body").value("written by hand"));
     }

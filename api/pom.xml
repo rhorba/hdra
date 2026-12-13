@@ -78,6 +78,12 @@
 			<version>${bucket4j.version}</version>
 		</dependency>
 
+		<!-- Story 4.2: per-node caches of unwrapped data keys and each conversation's latest key version. -->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
+
 		<!-- Story 4.1 / ADR-8: the S3 API (SeaweedFS locally, AWS S3 in prod). The JDK URL connection client replaces
 		     the SDK's default sync (Apache HttpClient 5) and async (Netty) clients, both excluded below. -->
 		<dependency>

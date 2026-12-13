@@ -56,6 +56,11 @@ class MasterKeys {
         return currentKekId;
     }
 
+    /** The kekId of the key being rotated out; empty when no rotation is in progress. */
+    Optional<String> previousKekId() {
+        return Optional.ofNullable(previousKekId);
+    }
+
     /** The current or previous key with this kekId; empty for any other (a key that was rotated out). */
     Optional<SecretKey> byKekId(String kekId) {
         if (currentKekId.equals(kekId)) {
