@@ -79,3 +79,7 @@
 - Contract: POST /api/v1/media/presign {conversationId,mime,size} -> {mediaId,uploadUrl,method,headers,expiresAt}; send frame messageType IMAGE + mediaId,w,h (no body); msg frame/sync carry media {id,mime,size,w,h}; GET /api/v1/media/{cid}/{mid}?variant= -> {url,expiresAt}.
 - Env: none new for web (Vite proxy already covers /api; uploads go to S3_PUBLIC_ENDPOINT URL from presign).
 - BRAINSTORM: decided 2026-12-11 (Balanced, decisions.md) — web half reused, no new options.
+
+### [2026-12-13 10:00] [UNDERSTAND] — Story 4.2 envelope encryption
+- Track: Standard (one story, but security + new collection/migration → never Quick; Security Engineer leads, DBA + Backend engaged).
+- Seam: BodyCipher (seal/open, keyVersion) used by Send/History/Sync/MessageBodies; AesGcmBodyCipher = v1 under HDRA_MASTER_KEY. DB doc §3.4: v≥2 = per-conversation data keys, v1 stays readable.

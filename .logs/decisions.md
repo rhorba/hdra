@@ -99,3 +99,12 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Rejected: no thumbnail consumer (drops story scope); live media-ready frame, offline image outbox, server re-encode (YAGNI).
 - Env (local defaults approved): S3_ENDPOINT, S3_PUBLIC_ENDPOINT, S3_REGION=us-east-1, S3_BUCKET=hdra-media, S3_ACCESS_KEY=hdra, S3_SECRET_KEY=hdra-local-secret.
 
+
+### [2026-12-13 10:05] [BRAINSTORM] — 4.2 options presented (green / yellow / red); awaiting owner pick
+
+### [2026-12-13 10:15] [DECISION] — 4.2 approach: BALANCED
+- Per-conversation DEK (AES-256) wrapped by master key (AES-GCM, AAD binds conversationId+version), stored in conversationKeys {conversationId, version, wrappedDataKey, kekId}; DEK versions ≥2 with rotate(); master-key rotation via HDRA_MASTER_KEY_PREVIOUS + rewrap pass (bodies never re-encrypted); v1 bodies stay readable. KMS, v1 backfill, admin endpoint: out of scope (YAGNI).
+- HANDOFF: Security Engineer → Scrum Master. Context: approach picked. Need: batched plan. Constraints: BodyCipher seam unchanged for callers; no plaintext/keys in logs.
+
+### [2026-12-13 14:20] [DECISION] — conversationKeys.conversationId stored as ObjectId
+- Spec review of Batch 1 PASSed but flagged string vs ObjectId inconsistency with messages/conversations. Chose ObjectId (validator enforces type; no stray non-hex ids). Port keeps String hex; AAD binds the hex string.

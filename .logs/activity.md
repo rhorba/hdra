@@ -512,3 +512,23 @@
 
 ### [2026-12-12 13:35] [CI] - PR #19 merged (e256263); main CI green
 - Run 48956533231 on main: success (all jobs, incl. api after the 429 rerun on the PR). Story 4.1 complete (API #18 + web #19).
+
+### [2026-12-13 10:20] [PLAN] — 4.2 envelope encryption: 3 batches proposed, awaiting confirmation
+
+### [2026-12-13 10:25] [EXECUTE] — Batch 1 started (plan confirmed by owner); dispatching cts:implementer
+
+### [2026-12-13 14:20] [EXECUTE] — Batch 1 spec review PASS; follow-up: conversationId → ObjectId sent to implementer
+
+### [2026-12-13 14:45] [EXECUTE] — Batch 1 done (storage + key wrapping)
+- Spec review PASS; quality review PASS (0 critical/high). Committed on feature/4.2-envelope-encryption.
+- Carried into Batch 2: M1 canonicalise conversationId in KeyWrapper AAD; M2 empty-after-duplicate is transient (bounded majority re-read); L3 WrappedDataKey null-safe equals; L5 rewrapAll must stop on no progress; L6 wrap rejects non-32-byte DEK.
+
+### [2026-12-13 14:55] [EXECUTE] — Batch 2 started (owner: yes); dispatching cts:implementer
+
+### [2026-12-13 15:10] [EXECUTE] — Batch 2 reviews: spec PASS, quality PASS (0 critical/high; 2 medium, 4 low)
+- Sent all six findings back to implementer: rewrap reports remaining + scheduled re-run while previous key set (rolling-deploy stranding); key-lookup failures → ISE (one bad body never hides the page); per-key try in rewrap; coalesced DEK loads; rotate puts new latest; honest log on lost rotation race.
+
+### [2026-12-13 15:40] [EXECUTE] — Batch 2 done: review fixes in (68 unit, EnvelopeEncryptionIT 6/6, Modularity 2/2); committed. Batch 3 (docs) inline next.
+
+### [2026-12-13 15:55] [EXECUTE] — Batch 3 docs: database §2/§3.4, security §5 (rotation runbook + v1 limit), devops env, system design. Committed.
+- HANDOFF: Orchestrator → Tester. Context: 4.2 code + docs committed (213bf37, 933c5a8, docs). Need: full api verify (-Xmx1g), coverage ≥80%, security check. Constraints: run once; clean Testcontainers after.

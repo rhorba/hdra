@@ -134,3 +134,6 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 4.1 PR 2 (web) shipped as PR #19: image encode (<=2048 px JPEG 0.85, EXIF applied, metadata stripped), presign + XHR PUT with progress/timeout/abort, IMAGE via outbox, media in store/sync/live, photo bubble (sized from w/h, thumb→full fallback), portal viewer, attach + paste, retry/remove. Quality review PASS; 6 findings fixed. 179 tests, web lines 98.66%. CI: web, e2e (photo scenario passed), security green; api failed on Maven Central 429 (transient) → rerun in progress.
 - Next: PR #19 merged 2026-12-12 (main green); start story 4.2 (envelope encryption + key versioning).
 - Local state: main is 2 commits ahead of origin (logs only, da0574a + e415d60) — they ride with the 4.2 branch; feature/4.1-media-web still exists locally and on origin (deletion was blocked, owner may delete). Nuzul compose stack running (not ours); Hdra compose stopped. Memory pressure stopped a background watcher — avoid long background watchers.
+
+### [2026-12-13 10:00] SESSION_START
+- Resumed from 2026-12-12 SESSION_END. Owner: "lets cook" → continue with story 4.2 (envelope encryption + key versioning). Branch feature/4.2-envelope-encryption from main (carries 2 log commits).
