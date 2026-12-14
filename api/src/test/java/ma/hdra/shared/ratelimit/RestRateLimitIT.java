@@ -137,6 +137,7 @@ class RestRateLimitIT {
                         "ConversationController#create", "write",
                         "ConversationController#changeMembers", "write",
                         "ConversationController#messages", "read",
+                        "ConversationController#deleteMessage", "write",
                         "ConversationController#list", "read",
                         "SyncController#sync", "read",
                         "PresenceController#presence", "read"));

@@ -162,6 +162,37 @@ class SchemaIntegrityIT {
         assertThatThrownBy(() -> mongo.insert(image, "messages")).hasMessageContaining(VALIDATION_FAILED);
     }
 
+    // --- messages: delete for everyone (M010, story 4.4) -----------------------------------------------------------
+
+    @Test
+    void acceptsADeleteEventAndATombstone() {
+        var event = new Document("conversationId", "c1")
+                .append("seq", 2L)
+                .append("senderId", "amina")
+                .append("clientMsgId", "delete:1")
+                .append("type", "DELETE")
+                .append("targetSeq", 1L)
+                .append("createdAt", new Date());
+        var tombstone = message("c1", 1, "amina", "m-1").append("deletedAt", new Date());
+        tombstone.remove("bodyEnc");
+        tombstone.remove("keyVersion");
+
+        assertThatCode(() -> mongo.insert(tombstone, "messages")).doesNotThrowAnyException();
+        assertThatCode(() -> mongo.insert(event, "messages")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsABadTargetSeqOrDeletedAt() {
+        for (var bad : List.of(
+                message("c1", 1, "amina", "m-1").append("targetSeq", 0L),
+                message("c1", 1, "amina", "m-1").append("targetSeq", "1"),
+                message("c1", 1, "amina", "m-1").append("deletedAt", "yesterday"))) {
+            assertThatThrownBy(() -> mongo.insert(bad, "messages"))
+                    .as("%s", bad)
+                    .hasMessageContaining(VALIDATION_FAILED);
+        }
+    }
+
     // --- conversations --------------------------------------------------------------------------------------------
 
     @Test

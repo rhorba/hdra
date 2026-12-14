@@ -592,3 +592,20 @@
 
 ### [2026-12-14 15:00] [CI] — PR #21 run 49272101101 (re-run): GREEN
 - All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.
+
+### [2026-12-14 15:40] [PLAN] — 4.4: 4 batches confirmed (API+tx; fan-out/sync/history; web; docs+ship)
+
+### [2026-12-14 15:40] [EXECUTE] — 4.4 Batch 1 started; dispatching cts:implementer
+
+### [2026-12-14 16:10] [EXECUTE] — 4.4 Batch 1 implemented; spec review dispatched
+- Implementer: unit 111 + IT 137 green (DeleteMessageIT 13). Deviations: Testcontainers Mongo now .withReplicaSet() (was standalone; comment said otherwise); M010 validator migration (DELETE, targetSeq, deletedAt). Tx via ClientSession.withTransaction (driver retries). Noticed: client can squat clientMsgId "delete:<seq>" and block own delete (500); late-joiner gets 403 not 404; withTransaction retries up to 120 s.
+
+### [2026-12-14 16:45] [EXECUTE] — 4.4 Batch 1: spec FAIL round 1 (reserved clientMsgId) → fixed, re-review dispatched
+- Fix: shared prefix constant "delete:" rejected on send (INVALID, before findAck); dedupe-index collision in delete tx → 409 EVENT_KEY_TAKEN with rollback. Unit 48 + IT 35 green (DeleteMessageIT 15).
+
+### [2026-12-14 17:15] [EXECUTE] — 4.4 Batch 1: spec PASS (round 2), quality PASS (0 crit/high; 1 medium, 5 low); fixes sent back
+- M1 deleted image viewable → option A (owner): best-effort S3 delete of full + thumb after commit via MediaObjects SPI. L2 late joiner pre-join seq → 404. L3 bound tx retry (maxCommitTime + short retry → 503). L4 Kafka ciphertext retention, L6 validator looseness → Batch 4 docs. L5 events lack meaning → Batch 2 before merge.
+
+### [2026-12-14 17:55] [EXECUTE] — 4.4 Batch 1 done: quality re-review PASS (0 crit/high, 4 low); committed
+- Fixes in: S3 discard of full + thumb after commit (option A), late joiner → 404, manual bounded tx retry (4 attempts, maxCommitTime 2 s, BUSY → 503). Unit 93 + IT 56 green (DeleteMessageIT 18).
+- Open lows for next session: (1) exhausted UnknownTransactionCommitResult → raw 500 (map to BUSY/503); (3) unit test for retry/commit-retry branches with mocked ClientSession; (4) Retry-After on 503 (optional); (2) thumb written after discard → 5.3 sweep must cover thumbKeyOf orphans (doc).

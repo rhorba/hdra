@@ -88,3 +88,6 @@
 - Track: Standard (security/DoS controls, gateway + REST, Redis). Security Engineer leads; Backend + DevOps engaged.
 - Exists: SendRateLimiter (per-node Bucket4j, burst 20, refill 1/200ms), 16 KB frame cap, 5 s auth deadline, route:{userId} Redis hash (deviceId→nodeId, per-field TTL). Missing vs docs: global (Redis) buckets, 120/min sustained, 5 sockets/user, per-user REST limits (security doc: directory search deferred to 4.3). Summary 10/day belongs to 5.2.
 - Env vars: none new (REDIS_URL exists); limits in application.yml.
+
+### [2026-12-14 15:20] [UNDERSTAND] — 4.4 Soft delete for everyone
+- Feature, existing codebase, medium. Track: Standard (API + WS protocol + web + data). Spec source: system design `DELETE /messages/{id}` (sender only, within 1 h), messages.deletedAt + partial index exist, 5.3 job hard-deletes after 30 days. No new env vars.

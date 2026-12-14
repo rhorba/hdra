@@ -19,11 +19,14 @@ import org.testcontainers.utility.MountableFile;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
-    /** MongoDBContainer starts a single-node replica set (rs0), as compose does. */
+    /**
+     * A single-node replica set, as compose runs. Testcontainers 2 starts a standalone mongod unless asked, and a
+     * standalone has no transactions (story 4.4 needs them).
+     */
     @Bean
     @ServiceConnection
     MongoDBContainer mongoContainer() {
-        return new MongoDBContainer(DockerImageName.parse("mongo:7.0"));
+        return new MongoDBContainer(DockerImageName.parse("mongo:7.0")).withReplicaSet();
     }
 
     @Bean

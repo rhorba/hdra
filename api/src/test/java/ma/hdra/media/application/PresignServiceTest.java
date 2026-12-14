@@ -51,6 +51,11 @@ class PresignServiceTest {
         public void put(String key, byte[] bytes, String contentType) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public void delete(String key) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     final MediaProperties properties = new MediaProperties(

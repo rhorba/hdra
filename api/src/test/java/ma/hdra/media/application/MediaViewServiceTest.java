@@ -53,6 +53,11 @@ class MediaViewServiceTest {
         public void put(String key, byte[] bytes, String contentType) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public void delete(String key) {
+            throw new UnsupportedOperationException();
+        }
     };
     final ConversationMembers members =
             (conversationId, seq) -> conversationId.equalsIgnoreCase(CONVERSATION) ? List.of("amina") : List.of();

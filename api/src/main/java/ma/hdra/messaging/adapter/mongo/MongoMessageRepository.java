@@ -1,9 +1,13 @@
 package ma.hdra.messaging.adapter.mongo;
 
+import com.mongodb.ClientSessionOptions;
 import com.mongodb.ErrorCategory;
+import com.mongodb.MongoException;
 import com.mongodb.MongoWriteException;
 import com.mongodb.ReadConcern;
+import com.mongodb.TransactionOptions;
 import com.mongodb.WriteConcern;
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.ReturnDocument;
@@ -14,9 +18,13 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import ma.hdra.messaging.MessageSender;
 import ma.hdra.messaging.MessageSender.Result.Ack;
 import ma.hdra.messaging.application.MessageRepository;
+import ma.hdra.messaging.application.MessageRepository.DeleteOutcome;
+import ma.hdra.messaging.application.MessageRepository.DeleteResult;
 import ma.hdra.messaging.domain.Message;
 import ma.hdra.messaging.domain.MessageMedia;
 import ma.hdra.messaging.domain.MessageType;
@@ -129,7 +137,14 @@ class MongoMessageRepository implements MessageRepository {
                 bodyEnc(d),
                 keyVersion(d),
                 d.getDate("createdAt").toInstant(),
-                media(d.get("media", Document.class)));
+                media(d.get("media", Document.class)),
+                targetSeq(d),
+                d.getDate("deletedAt") == null ? null : d.getDate("deletedAt").toInstant());
+    }
+
+    private static Long targetSeq(Document d) {
+        var target = d.get("targetSeq", Number.class);
+        return target == null ? null : target.longValue();
     }
 
     /** M008 requires every field but {@code thumbKey} whenever {@code media} is present. */
@@ -228,5 +243,185 @@ class MongoMessageRepository implements MessageRepository {
             // The original may be applied but not yet majority-committed, so look again briefly before giving up.
             return awaitOriginalAck(message).orElseThrow(() -> e);
         }
+    }
+
+    @Override
+    public Optional<Message> find(String conversationId, long seq) {
+        // The unique {conversationId, seq} index (M003).
+        var doc = mongo.getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId)).append("seq", seq))
+                .first();
+        return Optional.ofNullable(doc).map(d -> toMessage(conversationId, d));
+    }
+
+    /**
+     * Majority commit, as every other message write ({@link #DURABLE}); operations inside carry no write concern. The
+     * commit may take at most {@code maxCommitTime} on the server.
+     */
+    static final TransactionOptions DELETE_TRANSACTION = TransactionOptions.builder()
+            .writeConcern(DURABLE)
+            .maxCommitTime(2L, TimeUnit.SECONDS)
+            .build();
+
+    /** Whole transaction attempts before giving up as BUSY: at most ~140 ms of backoff between them. */
+    static final int DELETE_ATTEMPTS = 4;
+
+    /** The pause after attempt n is {@code n * DELETE_BACKOFF_MS}, plus jitter, so racers do not collide in step. */
+    static final long DELETE_BACKOFF_MS = 15;
+
+    /** Commit attempts on UnknownTransactionCommitResult (a commit that may or may not have happened). */
+    static final int COMMIT_ATTEMPTS = 2;
+
+    /** M003's name for the unique {conversationId, senderId, clientMsgId} index. */
+    static final String DEDUPE_INDEX = "conversationId_senderId_clientMsgId_unique";
+
+    /** Thrown inside the transaction to abort it: the tombstone already written there is rolled back. */
+    private static final class NotMember extends RuntimeException {
+        NotMember() {
+            super(null, null, false, false);
+        }
+    }
+
+    /**
+     * Story 4.4, the first multi-document transaction (database doc §3.1 still holds: the seq comes from {@code $inc}).
+     * The session comes from the template's factory and is passed to each driver call explicitly; no Spring
+     * transaction manager is involved.
+     *
+     * <p>The retry loop is ours, not {@link ClientSession#withTransaction}'s: that one retries for up to 120 s, which
+     * would hold the HTTP request as long. Here a TransientTransactionError (a WriteConflict with a concurrent delete or
+     * send) reruns the whole transaction at most {@link #DELETE_ATTEMPTS} times with a short backoff, then answers
+     * BUSY; an UnknownTransactionCommitResult retries the commit {@link #COMMIT_ATTEMPTS} times; any other failure
+     * aborts and is thrown.
+     *
+     * <p>The conditional tombstone comes first and is the race guard: of two concurrent deletes, the second hits a
+     * WriteConflict on the message, is retried, then matches nothing and writes nothing. It returns the message as it
+     * was, so an image's store key survives the {@code $unset} for the caller to discard after the commit. The unique
+     * dedupe index on the event's {@code clientMsgId} ({@code delete:<targetSeq>}) refuses a second event even so.
+     * Sends may not use that prefix, but a message stored before it was reserved can hold the key: that duplicate
+     * aborts the transaction and answers EVENT_KEY_TAKEN. Any other duplicate (a document already at the claimed seq,
+     * which only a write outside {@code $inc} can cause) aborts it too and is thrown.
+     */
+    @Override
+    public DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant now) {
+        try (var session = mongo.getMongoDatabaseFactory()
+                .getSession(ClientSessionOptions.builder().build())) {
+            for (int attempt = 1; ; attempt++) {
+                session.startTransaction(DELETE_TRANSACTION);
+                try {
+                    var result = deleteInTransaction(session, conversationId, targetSeq, senderId, now);
+                    commit(session);
+                    return result;
+                } catch (MongoException e) {
+                    abortQuietly(session);
+                    if (!e.hasErrorLabel(MongoException.TRANSIENT_TRANSACTION_ERROR_LABEL)) {
+                        throw e;
+                    }
+                    if (attempt == DELETE_ATTEMPTS) {
+                        return DeleteResult.of(DeleteOutcome.BUSY);
+                    }
+                    pause(attempt);
+                } catch (RuntimeException e) {
+                    abortQuietly(session);
+                    throw e;
+                }
+            }
+        } catch (NotMember e) {
+            return DeleteResult.of(DeleteOutcome.NOT_MEMBER);
+        } catch (MongoWriteException e) {
+            if (e.getError().getCategory() == ErrorCategory.DUPLICATE_KEY
+                    && e.getError().getMessage().contains(DEDUPE_INDEX)) {
+                return DeleteResult.of(DeleteOutcome.EVENT_KEY_TAKEN);
+            }
+            throw e;
+        }
+    }
+
+    private static void commit(ClientSession session) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                session.commitTransaction();
+                return;
+            } catch (MongoException e) {
+                if (attempt == COMMIT_ATTEMPTS
+                        || !e.hasErrorLabel(MongoException.UNKNOWN_TRANSACTION_COMMIT_RESULT_LABEL)) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /** The server may already have aborted it (a WriteConflict does); nothing to add to the original failure. */
+    private static void abortQuietly(ClientSession session) {
+        if (session.hasActiveTransaction()) {
+            try {
+                session.abortTransaction();
+            } catch (MongoException ignored) {
+                // the transaction is gone either way
+            }
+        }
+    }
+
+    private static void pause(int attempt) {
+        try {
+            Thread.sleep(
+                    attempt * DELETE_BACKOFF_MS + ThreadLocalRandom.current().nextLong(DELETE_BACKOFF_MS));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted between delete attempts", interrupted);
+        }
+    }
+
+    private DeleteResult deleteInTransaction(
+            ClientSession session, String conversationId, long targetSeq, String senderId, Instant now) {
+        var id = new ObjectId(conversationId);
+        var at = Date.from(now);
+        // keyVersion goes with the body: nothing reads it once there is no ciphertext.
+        var original = mongo.getCollection("messages")
+                .findOneAndUpdate(
+                        session,
+                        new Document("conversationId", id)
+                                .append("seq", targetSeq)
+                                .append("senderId", senderId)
+                                .append("type", new Document("$in", List.of("TEXT", "IMAGE")))
+                                .append("deletedAt", new Document("$exists", false)),
+                        new Document("$set", new Document("deletedAt", at))
+                                .append(
+                                        "$unset",
+                                        new Document("bodyEnc", "")
+                                                .append("keyVersion", "")
+                                                .append("media", "")),
+                        new FindOneAndUpdateOptions()
+                                .returnDocument(ReturnDocument.BEFORE)
+                                .projection(Projections.include("media.key")));
+        if (original == null) {
+            return DeleteResult.of(DeleteOutcome.ALREADY_DELETED);
+        }
+        var conversation = mongo.getCollection("conversations")
+                .findOneAndUpdate(
+                        session,
+                        new Document("_id", id).append("members.userId", senderId),
+                        new Document("$inc", new Document("lastSeq", 1L)).append("$set", new Document("updatedAt", at)),
+                        new FindOneAndUpdateOptions()
+                                .returnDocument(ReturnDocument.AFTER)
+                                .projection(Projections.include("lastSeq")));
+        if (conversation == null) {
+            throw new NotMember();
+        }
+        mongo.getCollection("messages")
+                .insertOne(
+                        session,
+                        new Document("conversationId", id)
+                                .append(
+                                        "seq",
+                                        conversation
+                                                .get("lastSeq", Number.class)
+                                                .longValue())
+                                .append("senderId", senderId)
+                                .append("clientMsgId", MessageSender.RESERVED_CLIENT_MSG_ID_PREFIX + targetSeq)
+                                .append("type", MessageType.DELETE.name())
+                                .append("targetSeq", targetSeq)
+                                .append("createdAt", at));
+        var media = original.get("media", Document.class);
+        return new DeleteResult(DeleteOutcome.DELETED, media == null ? null : media.getString("key"));
     }
 }

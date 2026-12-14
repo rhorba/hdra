@@ -89,7 +89,10 @@ public class MessageHistoryService {
     static Entry read(BodyCipher cipher, Message m) {
         String body = null;
         try {
-            body = cipher.open(m.conversationId(), m.bodyEnc(), m.keyVersion());
+            // Story 4.4: a DELETE event or a tombstone has no body; it reads as unreadable, without a warning.
+            if (!m.hasNoBody()) {
+                body = cipher.open(m.conversationId(), m.bodyEnc(), m.keyVersion());
+            }
         } catch (IllegalStateException unreadable) {
             // One bad body must not hide the rest of the conversation. Ids only: never the ciphertext or plaintext.
             log.warn(

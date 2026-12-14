@@ -319,6 +319,16 @@ class SyncServiceTest {
         public boolean failMedia(String conversationId, long seq) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Optional<Message> find(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant now) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     static final class FakeCipher implements BodyCipher {

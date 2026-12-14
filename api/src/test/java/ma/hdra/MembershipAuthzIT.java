@@ -2,6 +2,7 @@ package ma.hdra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,6 +63,7 @@ class MembershipAuthzIT {
     /** Routes and frames with a membership case below. */
     static final Set<String> MEMBER_ONLY = Set.of(
             "GET /api/v1/conversations/{id}/messages",
+            "DELETE /api/v1/conversations/{id}/messages/{seq}",
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
             "POST /api/v1/sync",
@@ -144,6 +146,18 @@ class MembershipAuthzIT {
         givenAGroupWithAMessage();
 
         refusedAlikeOverRest(a -> get("/api/v1/conversations/" + a.conversationId() + "/messages"));
+    }
+
+    @Test
+    void deletingAMessageIsRefusedAlikeAndNothingIsDeleted() throws Exception {
+        givenAGroupWithAMessage();
+
+        // Story 4.4: message 1 exists, so an outsider's 404 cannot mean "no such seq".
+        refusedAlikeOverRest(a -> delete("/api/v1/conversations/" + a.conversationId() + "/messages/1"));
+        var message = mongo.getCollection("messages")
+                .find(new Document("conversationId", new ObjectId(conversationId)).append("seq", 1L))
+                .first();
+        assertThat(message).doesNotContainKey("deletedAt").containsKey("bodyEnc");
     }
 
     @Test

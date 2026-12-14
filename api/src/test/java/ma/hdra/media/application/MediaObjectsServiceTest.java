@@ -22,6 +22,7 @@ class MediaObjectsServiceTest {
 
     final Map<String, MediaStore.StoredObject> objects = new HashMap<>();
     final List<String> heads = new ArrayList<>();
+    final List<String> deletes = new ArrayList<>();
     final MediaStore store = new MediaStore() {
         @Override
         public Presigned presignPut(String key, String mime, long size, Duration ttl) {
@@ -48,8 +49,21 @@ class MediaObjectsServiceTest {
         public void put(String key, byte[] bytes, String contentType) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public void delete(String key) {
+            deletes.add(key);
+        }
     };
     final MediaObjectsService service = new MediaObjectsService(store, MediaTestProperties.DEFAULTS);
+
+    /** Story 4.4: the image and its thumbnail by layout name, whether or not a thumbnail was ever made. */
+    @Test
+    void discardDeletesTheImageAndItsThumbnail() {
+        service.discard(KEY);
+
+        assertThat(deletes).containsExactly(KEY, KEY + "-thumb");
+    }
 
     @Test
     void anAllowedObjectWithinTheLimitIsAttachedWithWhatTheStoreReports() {
@@ -125,6 +139,11 @@ class MediaObjectsServiceTest {
 
                     @Override
                     public void put(String key, byte[] bytes, String contentType) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public void delete(String key) {
                         throw new UnsupportedOperationException();
                     }
                 },

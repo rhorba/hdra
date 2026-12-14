@@ -53,7 +53,10 @@ class SendMessageService implements MessageSender {
     @Override
     public Result send(
             String senderId, String senderDeviceId, String rawConversationId, String clientMsgId, Content content) {
-        if (!isText(clientMsgId, MAX_CLIENT_MSG_ID_CHARS) || senderDeviceId == null || !isValid(content)) {
+        if (!isText(clientMsgId, MAX_CLIENT_MSG_ID_CHARS)
+                || clientMsgId.startsWith(RESERVED_CLIENT_MSG_ID_PREFIX)
+                || senderDeviceId == null
+                || !isValid(content)) {
             return new Result.Rejected(Reason.INVALID);
         }
         if (rawConversationId == null || !ObjectId.isValid(rawConversationId)) {

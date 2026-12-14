@@ -79,4 +79,55 @@ class MessageHistoryServiceTest {
 
         assertThat(MessageHistoryService.read(cipher, text).media()).isNull();
     }
+
+    /** Story 4.4, until batch 2 gives them their own shape: no body to open, so the cipher is never asked. */
+    @Test
+    void aDeleteEventAndATombstonePassThroughWithoutABody() {
+        BodyCipher refusing = new BodyCipher() {
+            @Override
+            public Sealed seal(String conversationId, String plaintext) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String open(String conversationId, byte[] bodyEnc, int keyVersion) {
+                throw new AssertionError("no body to open");
+            }
+        };
+        var event = new Message(
+                "65a1b2c3d4e5f6a7b8c9d0e1",
+                6,
+                "amina",
+                null,
+                "delete:5",
+                MessageType.DELETE,
+                new byte[0],
+                0,
+                Instant.EPOCH,
+                null,
+                5L,
+                null);
+        var tombstone = new Message(
+                "65a1b2c3d4e5f6a7b8c9d0e1",
+                5,
+                "amina",
+                "phone",
+                "m-5",
+                MessageType.TEXT,
+                new byte[0],
+                0,
+                Instant.EPOCH,
+                null,
+                null,
+                Instant.EPOCH.plusSeconds(60));
+
+        for (var message : java.util.List.of(event, tombstone)) {
+            var entry = MessageHistoryService.read(refusing, message);
+            assertThat(entry.seq()).isEqualTo(message.seq());
+            assertThat(entry.type()).isEqualTo(message.type());
+            assertThat(entry.body()).isNull();
+            assertThat(entry.unreadable()).isTrue();
+            assertThat(entry.media()).isNull();
+        }
+    }
 }

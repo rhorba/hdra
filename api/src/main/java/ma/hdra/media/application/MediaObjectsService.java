@@ -30,4 +30,11 @@ class MediaObjectsService implements MediaObjects {
                 .filter(o -> o.size() >= 1 && o.size() <= properties.maxBytes())
                 .map(o -> new Attached(key, o.contentType(), o.size()));
     }
+
+    /** The thumbnail by its layout name, recorded on the message or not: the job may have written it but not said so. */
+    @Override
+    public void discard(String key) {
+        store.delete(key);
+        store.delete(MediaKeys.thumbKeyOf(key));
+    }
 }

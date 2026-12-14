@@ -109,6 +109,11 @@ class S3MediaStore implements MediaStore {
         s3.putObject(r -> r.bucket(bucket).key(key).contentType(contentType), RequestBody.fromBytes(bytes));
     }
 
+    @Override
+    public void delete(String key) {
+        s3.deleteObject(r -> r.bucket(bucket).key(key));
+    }
+
     /** Local and test stores only ({@code hdra.media.create-bucket}); prod buckets come from Terraform (story 6.2). */
     void ensureBucket() {
         try {

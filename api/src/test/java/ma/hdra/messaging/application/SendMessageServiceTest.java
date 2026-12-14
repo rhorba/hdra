@@ -38,7 +38,12 @@ class SendMessageServiceTest {
     final ConversationMembers conversationMembers = (conversationId, seq) -> members;
     final List<String> verified = new ArrayList<>();
     Optional<MediaObjects.Attached> stored = Optional.of(new MediaObjects.Attached(KEY, "image/png", 2048));
-    MediaObjects media = (conversationId, mediaId) -> {
+    /** What the store answers {@link MediaObjects#verify}; sends never discard. */
+    interface Verify {
+        Optional<MediaObjects.Attached> verify(String conversationId, String mediaId);
+    }
+
+    Verify media = (conversationId, mediaId) -> {
         verified.add(conversationId + "/" + mediaId);
         return stored;
     };
@@ -57,7 +62,18 @@ class SendMessageServiceTest {
     };
 
     SendMessageService service() {
-        return new SendMessageService(messages, cipher, publisher, conversationMembers, (c, m) -> media.verify(c, m));
+        var objects = new MediaObjects() {
+            @Override
+            public Optional<Attached> verify(String conversationId, String mediaId) {
+                return media.verify(conversationId, mediaId);
+            }
+
+            @Override
+            public void discard(String key) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        return new SendMessageService(messages, cipher, publisher, conversationMembers, objects);
     }
 
     @Test
@@ -75,6 +91,30 @@ class SendMessageServiceTest {
             assertThat(event.keyVersion()).isEqualTo(1);
             assertThat(event.createdAt()).isEqualTo(ack.serverTs());
         });
+    }
+
+    /** Story 4.4: {@code delete:<seq>} is the DELETE event's key, so a client can neither take it nor be acked by it. */
+    @Test
+    void aClientMsgIdWithTheReservedDeletePrefixIsInvalidBeforeAnythingElse() {
+        messages.existing = Optional.of(new Result.Ack(7, Instant.EPOCH)); // as if the DELETE event matched
+
+        for (var reserved : List.of("delete:5", "delete:", "delete:anything")) {
+            assertThat(service().send("amina", "phone", CONVERSATION, reserved, new Content.Text("salam")))
+                    .as(reserved)
+                    .isEqualTo(new Result.Rejected(Reason.INVALID));
+        }
+        assertThat(messages.nextSeqCalls).isZero();
+        assertThat(messages.inserted).isEmpty();
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void clientMsgIdsThatOnlyLookLikeTheReservedPrefixAreAccepted() {
+        for (var allowed : List.of("deleted-5", "Delete:5", "m-delete:5", "0b6e9a52-4f0e-4f7e-9a51-1b2c3d4e5f60")) {
+            assertThat(service().send("amina", "phone", CONVERSATION, allowed, new Content.Text("salam")))
+                    .as(allowed)
+                    .isInstanceOf(Result.Ack.class);
+        }
     }
 
     @Test
@@ -291,6 +331,16 @@ class SendMessageServiceTest {
 
         @Override
         public boolean failMedia(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Message> find(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant now) {
             throw new UnsupportedOperationException();
         }
     }

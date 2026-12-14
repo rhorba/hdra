@@ -159,3 +159,11 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 4.3 complete. Batch 2 (REST @RateLimited classes, 429 + Retry-After) 51bcc72; Batch 3 (5 live devices/user via Lua claim on route:{userId}, 4429, web banner) be7d833; Batch 4 docs (security §7, database §5, system design). Full verify: api 317 unit + 270 IT, 96.53%; web 183, 98.66%. PR #21 open, CI green (Trivy job re-run after Maven Central 429).
 - Next: owner reviews/merges PR #21; then 4.4 Soft delete for everyone.
 - Notes: Batch 1 quality lows 6/9/10 were never itemised in logs; §7 reconstructs them, so owner should skim §7. Nuzul test runs can leave Testcontainers behind and starve Hdra's verify.
+
+### [2026-12-14 15:20] SESSION_START
+- PR #21 (4.3) merged. Owner: "continue" → story 4.4 soft delete for everyone, branch feature/4.4-soft-delete from main c122394.
+
+### [2026-12-14 18:00] SESSION_END
+- Done: PR #21 (4.3) merged. 4.4 BALANCED chosen (delete as seq'd DELETE event); plan 4 batches confirmed. Batch 1 committed on feature/4.4-soft-delete: DELETE /api/v1/conversations/{id}/messages/{seq} (write class), one Mongo tx (tombstone + $inc + event), reserved "delete:" clientMsgId, M010 validator, Testcontainers Mongo replica set, S3 discard after commit (owner option A), late joiner 404, bounded retry → 503. Spec + quality PASS.
+- Next: Batch 1 open lows 1/3/4 (small, do first); Batch 2 (Kafka publish of DELETE event, live msg frame with targetSeq to all members' devices incl. sender's others, sync returns events + tombstones with deleted flag, history hides events; offline-device convergence IT); Batch 3 web; Batch 4 docs (incl. Kafka ciphertext retention, validator looseness, 5.3 thumb orphans, system-design route path), full verify -Xmx1g, PR + CI.
+- Not pushed (no VERIFY for 4.4). Do not merge Batch 1 alone: clients would show events/tombstones as unreadable.
