@@ -25,7 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Story 2.1: with Redis unreachable, live pushes degrade but the socket keeps working (system design §failures). Story
- * 4.3: the send limit fails open onto this node's buckets too.
+ * 4.3: the send limit fails open onto this node's buckets too, and the device cap lets the socket in.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfiguration.class, StubJwt.class, UnreachableRateLimitRedis.class})
@@ -45,6 +45,7 @@ class GatewayRedisDownIT {
         // Story 3.0: only users who have signed in can be put in a conversation.
         KnownUsers.register(mongo, "rd-amina", "rd-youssef");
         var down = new RedisConnectionFailureException("redis down");
+        doThrow(down).when(routes).claim(any(), any());
         doThrow(down).when(routes).assign(any(), any());
         doThrow(down).when(routes).release(any(), any());
     }
@@ -61,6 +62,7 @@ class GatewayRedisDownIT {
                 .startDirect("rd-amina", "rd-youssef")
                 .conversation()
                 .id();
+        // Story 4.3: the device cap cannot be checked, so the claim fails open and the socket is authenticated.
         var phone = WsClient.authenticated(port, "rd-amina", "phone");
 
         phone.send("{\"type\":\"ping\"}");

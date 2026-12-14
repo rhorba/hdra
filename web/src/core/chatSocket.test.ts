@@ -136,6 +136,74 @@ describe('ChatSocket', () => {
     expect(FakeSocket.all).toHaveLength(1)
   })
 
+  it('on 4429 (too many devices) says so and retries from the longest backoff until a slot frees', async () => {
+    const { socket, statuses } = setup(['t1', 't2', 't3', 't4'])
+    socket.start()
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+    FakeSocket.latest().open()
+
+    FakeSocket.latest().drop(4429)
+    expect(statuses.at(-1)).toBe('tooManyConnections')
+    // random() = 0: half of the 30 s ceiling, not half of 1 s.
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(FakeSocket.all).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2))
+    // Still too many while the retry is in flight: no flicker back to "connecting".
+    expect(socket.status).toBe('tooManyConnections')
+
+    FakeSocket.latest().open()
+    FakeSocket.latest().drop(4429)
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(FakeSocket.all).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1)
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(3))
+
+    const third = FakeSocket.latest()
+    third.open()
+    third.receive({ type: 'authenticated', userId: 'u1' })
+    expect(statuses).toEqual(['connecting', 'tooManyConnections', 'online'])
+
+    // Back online, the backoff starts over: a later drop retries after half a second.
+    third.drop(1006)
+    expect(statuses.at(-1)).toBe('offline')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(FakeSocket.all).toHaveLength(4)
+  })
+
+  it('stop() during a 4429 wait cancels the retry and leaves the socket offline', async () => {
+    const { socket, statuses } = setup(['t1', 't2'])
+    socket.start()
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+    FakeSocket.latest().drop(4429)
+    expect(statuses.at(-1)).toBe('tooManyConnections')
+
+    socket.stop()
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(FakeSocket.all).toHaveLength(1)
+    expect(socket.status).toBe('offline')
+  })
+
+  it('jitters the 4429 retry between half and all of the longest backoff', async () => {
+    const socket = new ChatSocket({
+      url: 'ws://x/ws',
+      tokens: { getAccessToken: async () => 't' },
+      deviceId: 'd',
+      createSocket: (url) => new FakeSocket(url),
+      random: () => 0.999,
+      backoffMaxMs: 10_000,
+    })
+    socket.start()
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(1))
+    FakeSocket.latest().drop(4429)
+
+    await vi.advanceTimersByTimeAsync(9_990)
+    expect(FakeSocket.all).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.waitFor(() => expect(FakeSocket.all).toHaveLength(2))
+  })
+
   it('without a token it is signed out and opens nothing', async () => {
     const { socket, statuses } = setup([null])
     socket.start()

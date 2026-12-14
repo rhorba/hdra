@@ -101,7 +101,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | C↔S | `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
-**4409** replaced by a newer socket from the same device · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
+**4409** replaced by a newer socket from the same device · **4429** too many connections: the user already has 5 live devices (story 4.3; `hdra.gateway.max-sockets-per-user`), so retry slowly until one closes · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
 
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·

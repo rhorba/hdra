@@ -566,3 +566,15 @@
 
 ### [2026-12-14 11:05] [EXECUTE] — 4.3 Batch 2 done: quality PASS (0 critical/high, 3 low); committed
 - Fixed lows 2 (@RateLimited only effective under /api/**, Javadoc) and 3 (hand-written 429 body kept in step with ProblemDetail, comment). Low 1 (JWT without sub passes unlimited; unreachable with Keycloak) → Batch 4 security doc notes. Batch 3 next.
+
+### [2026-12-14 11:20] [EXECUTE] — 4.3 Batch 3 started (owner OK); dispatched cts:implementer
+- Brief: atomic Lua check-and-claim on route:{userId} at auth (cap hdra.gateway.max-sockets-per-user=5; existing device never refused; pings uncapped; Redis error fails open), 4429 close before register/authenticated; web CloseCode 4429 → status tooManyConnections, backoff from max, banner; close-code line in system design.
+
+### [2026-12-14 11:40] [EXECUTE] — 4.3 Batch 3 implemented; spec review dispatched
+- Implementer: API unit 10 + IT 37 green (RouteTableRedisIT 5 new, GatewayIT +1, RedisDownIT fail-open), web 182 green, tsc/oxlint clean. Deviation: HLEN counts lazily-expired fields on Redis 7.4 → confirm with #HKEYS at cap (database doc §5 to fix in Batch 4). Added: release just-claimed route if auth deadline fired mid-claim.
+
+### [2026-12-14 12:15] [EXECUTE] — 4.3 Batch 3: spec review PASS (round 2); quality review dispatched
+- Round 1 FAIL on 2 test gaps only (cap ≥1 check; mid-claim release branch). Implementer added GatewayPropertiesTest (4) + GatewayHandlerAuthTest (3, incl. WARN has no user id); mutation check confirmed. Unit 12/12. Extra mid-claim release accepted as in scope.
+
+### [2026-12-14 12:50] [EXECUTE] — 4.3 Batch 3 done: quality PASS (0 critical/high, 5 low); committed
+- Fixed lows 1 (re-assign route after register: older socket of same device closing mid-claim could release the new route), 3 (users.record after successful claim), 5 (web test: stop() during 4429 wait). Lows 2 (mid-claim close may drop another node's route until next ping) and 4 (cap counts devices, not sockets) → Batch 4 docs. API unit 12 + IT 37 green; web chatSocket 17 green.

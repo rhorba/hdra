@@ -44,6 +44,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     static final CloseStatus TRY_AGAIN_LATER = new CloseStatus(4503, "try again later");
 
     static final CloseStatus REPLACED = new CloseStatus(4409, "replaced by a newer connection");
+    /** Story 4.3: the user already has the maximum of other live devices; the client retries with backoff. */
+    static final CloseStatus TOO_MANY_CONNECTIONS = new CloseStatus(4429, "too many connections");
 
     private static final Logger log = LoggerFactory.getLogger(GatewayHandler.class);
     private static final int SEND_TIME_LIMIT_MS = 10_000;
@@ -175,11 +177,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         }
         // Outside the lock: a Redis round trip must not hold up this socket's timers.
         if (userId != null && registry.session(userId, deviceId).isEmpty()) {
-            try {
-                routes.release(userId, deviceId);
-            } catch (RuntimeException e) {
-                log.warn("route release failed: {}", e.getClass().getSimpleName());
-            }
+            releaseRoute(userId, deviceId);
         }
         log.debug("socket closed code={}", status.getCode());
     }
@@ -279,35 +277,81 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             close(conn.socket, UNAUTHENTICATED);
             return;
         }
-        // Story 3.0: a user who only ever connects is still findable; best effort, never fails the auth.
+        if (!claimRoute(userId, auth.deviceId())) {
+            conn.lock.lock();
+            try {
+                // Marked now, so the auth-deadline timer does not close it a second time.
+                conn.closed = true;
+                conn.timer.cancel(false);
+            } finally {
+                conn.lock.unlock();
+            }
+            close(conn.socket, TOO_MANY_CONNECTIONS);
+            return;
+        }
+        // Story 3.0: a user who only ever connects is still findable; best effort, never fails the auth. After the
+        // claim, so a refused device retrying every 15-30 s costs no write.
         users.record(jwt);
 
-        Optional<WebSocketSession> replaced;
+        Optional<WebSocketSession> replaced = Optional.empty();
+        boolean registered = false;
         conn.lock.lock();
         try {
-            if (conn.closed) {
-                return;
+            if (!conn.closed) {
+                conn.timer.cancel(false);
+                conn.userId = userId;
+                conn.deviceId = auth.deviceId();
+                replaced = registry.register(userId, auth.deviceId(), conn.socket);
+                registered = true;
+                conn.timer =
+                        schedule(Duration.between(Instant.now(), expiresAt), () -> close(conn.socket, TOKEN_EXPIRED));
             }
-            conn.timer.cancel(false);
-            conn.userId = userId;
-            conn.deviceId = auth.deviceId();
-            replaced = registry.register(userId, auth.deviceId(), conn.socket);
-            conn.timer = schedule(Duration.between(Instant.now(), expiresAt), () -> close(conn.socket, TOKEN_EXPIRED));
         } finally {
             conn.lock.unlock();
         }
+        if (!registered) {
+            // Closed (auth deadline) while the route was being claimed: give the slot back unless another socket here
+            // holds the device.
+            if (registry.session(userId, auth.deviceId()).isEmpty()) {
+                releaseRoute(userId, auth.deviceId());
+            }
+            return;
+        }
         replaced.ifPresent(old -> close(old, REPLACED));
-        // Answer first; a push missed before the route exists is covered by the sync every client runs on connect.
         send(conn, new ServerFrame.Authenticated(userId));
+        // The claim ran before registering, so an older socket of this device closing in between found no session here
+        // and released the route; claim it again now that this socket is registered (uncapped: the device holds it).
         assignRoute(conn);
     }
 
-    /** Story 2.1: auth and every ping (re)claim this device's route; Redis trouble degrades pushes, never the socket. */
+    /**
+     * Story 4.3: auth claims this device's route under the per-user device cap, before the socket is registered.
+     * Fail-open: with Redis in trouble the cap cannot be checked, and pushes degrade as on any route failure, but the
+     * socket is let in.
+     */
+    private boolean claimRoute(String userId, String deviceId) {
+        try {
+            return routes.claim(userId, deviceId);
+        } catch (RuntimeException e) {
+            log.warn("route claim failed: {}", e.getClass().getSimpleName());
+            return true;
+        }
+    }
+
+    /** Story 2.1: every ping refreshes this device's route, never capped; Redis trouble degrades pushes only. */
     private void assignRoute(Connection conn) {
         try {
             routes.assign(userIdOf(conn), deviceIdOf(conn));
         } catch (RuntimeException e) {
             log.warn("route assign failed: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    private void releaseRoute(String userId, String deviceId) {
+        try {
+            routes.release(userId, deviceId);
+        } catch (RuntimeException e) {
+            log.warn("route release failed: {}", e.getClass().getSimpleName());
         }
     }
 

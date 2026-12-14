@@ -224,6 +224,42 @@ class GatewayIT {
         second.close();
     }
 
+    // ---- story 4.3: device cap ----
+
+    @Test
+    void aSixthDeviceIsClosedWith4429AndAKnownDeviceStillReconnects() throws Exception {
+        var devices = new java.util.ArrayList<TestClient>();
+        for (int i = 1; i <= 5; i++) {
+            devices.add(authenticated("cap-amal", "d" + i));
+        }
+
+        var sixth = connect();
+        sixth.send("{\"type\":\"auth\",\"accessToken\":\"user:cap-amal\",\"deviceId\":\"d6\"}");
+
+        var status = sixth.closeStatus();
+        assertThat(status.getCode()).isEqualTo(4429);
+        assertThat(status.getReason()).isEqualTo("too many connections");
+        assertThat(sixth.received).isEmpty();
+        assertThat(registry.session("cap-amal", "d6")).isEmpty();
+        assertThat(redis.opsForHash().hasKey(RouteTable.key("cap-amal"), "d6")).isFalse();
+
+        // A device already routed is never refused at the cap: d3 reconnects, its old socket is replaced (4409).
+        var again = authenticated("cap-amal", "d3");
+        assertThat(devices.get(2).closeStatus().getCode()).isEqualTo(4409);
+        again.send("{\"type\":\"ping\"}");
+        assertThat(again.next()).isEqualTo("{\"type\":\"pong\"}");
+
+        // Closing a device frees its slot for a new one.
+        devices.getFirst().close();
+        awaitTrue(() -> !redis.opsForHash().hasKey(RouteTable.key("cap-amal"), "d1"));
+        var newcomer = authenticated("cap-amal", "d6");
+        newcomer.close();
+        again.close();
+        for (var device : devices.subList(1, 5)) {
+            device.close();
+        }
+    }
+
     @Test
     void acceptsFramesAboveTheContainerDefaultUpToSixteenKilobytes() throws Exception {
         var client = authenticated("gina", "web-1");

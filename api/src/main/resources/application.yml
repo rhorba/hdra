@@ -63,6 +63,8 @@ hdra:
     idle-timeout: 60s
     # Story 2.1: a device's route:{userId} entry lives this long without a ping (clients ping every 25 s).
     route-ttl: 60s
+    # Story 4.3: live devices (sockets) one user may have across all nodes; a further device is closed with 4429.
+    max-sockets-per-user: 5
   # Story 4.3: per-user limits in Redis, global across nodes (security doc). burst = requests at once, per-minute =
   # sustained rate refilled evenly (120/min = 2/s). While Redis is down each node limits on its own.
   rate-limits:
