@@ -9,6 +9,7 @@ import ma.hdra.media.application.MediaRuleException;
 import ma.hdra.media.application.MediaStore;
 import ma.hdra.media.application.MediaViewService;
 import ma.hdra.media.application.PresignService;
+import ma.hdra.shared.ratelimit.RateLimited;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -87,6 +88,7 @@ class MediaController {
         return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }
 
+    @RateLimited("presign")
     @PostMapping("/api/v1/media/presign")
     PresignView presign(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PresignRequest request) {
         return PresignView.of(
@@ -94,6 +96,7 @@ class MediaController {
     }
 
     /** Ids are checked by the service: a malformed conversation id must get the same 404 as a non-member. */
+    @RateLimited("read")
     @GetMapping("/api/v1/media/{conversationId}/{mediaId}")
     MediaUrlView view(
             @AuthenticationPrincipal Jwt jwt,

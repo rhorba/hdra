@@ -1,6 +1,7 @@
 package ma.hdra.users.adapter.web;
 
 import java.util.List;
+import ma.hdra.shared.ratelimit.RateLimited;
 import ma.hdra.users.application.UserDirectoryService;
 import ma.hdra.users.application.UserSearchException;
 import ma.hdra.users.domain.UserSummary;
@@ -33,6 +34,7 @@ class UsersController {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
+    @RateLimited("search")
     @GetMapping("/api/v1/users")
     UsersView search(
             @AuthenticationPrincipal Jwt jwt,

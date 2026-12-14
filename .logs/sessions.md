@@ -151,3 +151,6 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - In progress: Batch 2 (REST limits: @RateLimited search/presign/write/read → 429 + Retry-After, completeness test, startup scope validation). Implementer hit the usage limit mid-task; partial unreviewed code in `git stash` ("4.3 batch 2 WIP"). Next session: `git stash pop`, then resume/redo Batch 2 from the brief, run its targeted tests, spec + quality review.
 - Then: Batch 3 (5 sockets/user via Lua on route:{userId}, 4429 close, web handling), Batch 4 (docs incl. quality-review notes 6/9/10, version-bump rule; full verify -Xmx1g; PR + CI).
 - Branch not pushed yet (no VERIFY for 4.3).
+
+### [2026-12-14 10:00] SESSION_START
+- Resumed 4.3 Batch 2 from stash (popped). Owner: "lets cook" → continue.

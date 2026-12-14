@@ -1,0 +1,19 @@
+# Tests only (loaded after classpath:application.yml, so it wins; inline @SpringBootTest properties win over it).
+# Story 4.3: integration tests reuse a few user ids for many REST calls within a minute, across test classes that share
+# one context and one Redis, so the REST classes are raised far out of reach here. Production numbers stay in
+# src/main/resources/application.yml; RestRateLimitIT sets its own small limits to exercise the 429 path. The send limit
+# is not touched.
+hdra:
+  rate-limits:
+    search:
+      burst: 100000
+      per-minute: 100000
+    presign:
+      burst: 100000
+      per-minute: 100000
+    write:
+      burst: 100000
+      per-minute: 100000
+    read:
+      burst: 100000
+      per-minute: 100000

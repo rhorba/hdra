@@ -557,3 +557,12 @@
 
 ### [2026-12-13 18:45] [EXECUTE] — 4.3 Batch 2 interrupted
 - Implementer stopped mid-task (account usage limit). Partial, unreviewed work (RateLimited annotation, RateLimitInterceptor, RateLimitWebConfig, controller annotations, tests, application.yml limits) saved in git stash "4.3 batch 2 WIP". Not committed.
+
+### [2026-12-14 10:20] [EXECUTE] — 4.3 Batch 2 resumed from stash
+- WIP complete on inspection (all 6 /api controllers classified, interceptor, startup scope check, completeness test, IT). Fixed RateLimitWebConfigTest (startup failure has no wrapped cause; "known" matched "UnknownScope"). Unit: 34/34 green. ITs blocked: Docker Desktop not running. Spec review dispatched.
+
+### [2026-12-14 10:45] [EXECUTE] — 4.3 Batch 2: ITs green, spec review closed, quality review dispatched
+- Docker Desktop started (owner OK). Spec review: no code defects; FAIL only pending RestRateLimitIT + 2 test gaps. Closed gaps: assert $.type; new IT eachRouteIsInItsClass pins all 9 handlers to their class. Unit 34/34, IT 12/12 (RestRateLimitIT 5, RateLimiterRedisIT 7) → spec criteria met.
+
+### [2026-12-14 11:05] [EXECUTE] — 4.3 Batch 2 done: quality PASS (0 critical/high, 3 low); committed
+- Fixed lows 2 (@RateLimited only effective under /api/**, Javadoc) and 3 (hand-written 429 body kept in step with ProblemDetail, comment). Low 1 (JWT without sub passes unlimited; unreachable with Keycloak) → Batch 4 security doc notes. Batch 3 next.

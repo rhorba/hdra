@@ -114,6 +114,11 @@ public class RateLimiter implements DisposableBean {
                 : new Decision(false, Duration.ofNanos(Math.max(1, probe.getNanosToWaitForRefill())));
     }
 
+    /** Whether {@code hdra.rate-limits.<scope>} is configured. */
+    boolean hasScope(String scope) {
+        return scopes.containsKey(scope);
+    }
+
     /** How many checks were judged on this node because Redis failed or was being skipped. */
     public long fallbacks() {
         return (long) fallbacks.count();
