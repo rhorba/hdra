@@ -582,3 +582,13 @@
 ### [2026-12-14 13:15] [EXECUTE] — 4.3 Batch 4 started (owner OK): docs done; full verify waiting
 - Docs: security §2 DoS/directory rows + new §7 Rate limits (classes, version-bump rule, fail-open incl. device cap, device-vs-socket naming, cross-node mid-claim route loss, known gaps: sub-less JWT, /api-only annotation, no per-IP, receipts/typing unlimited, hand-written 429 body); database §5 (claim script, HLEN vs HKEYS, hdra:rl key); system design limits line. Batch 1 quality lows 6/9/10 were not itemised in the logs; covered by the §7 notes as reconstructed.
 - Full verify deferred: a Nuzul `mvn verify` (not ours) is running with 35 Testcontainers and ~1.8 GB RAM free; waiting for it to exit before running Hdra verify -Xmx1g.
+
+### [2026-12-14 14:30] [SHIP] — 4.3 rate limits + device cap pushed, PR #21 opened
+- Summary: feature/4.3-rate-limits pushed (7e6d7b8, 51bcc72, be7d833 + docs commit); PR https://github.com/rhorba/hdra/pull/21. VERIFY pass, coverage api 96.53% / web 98.66%.
+- Status: complete pending CI (monitoring)
+
+### [2026-12-14 14:45] [CI] — PR #21 run 49272101101: RED (transient)
+- security — Trivy job failed before scanning: Maven Central answered 429 fetching spring-boot-starter-parent 4.1.2 in the cache-warm step. api verify + SonarCloud, e2e, images + Trivy, web all green. Re-ran failed job.
+
+### [2026-12-14 15:00] [CI] — PR #21 run 49272101101 (re-run): GREEN
+- All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.

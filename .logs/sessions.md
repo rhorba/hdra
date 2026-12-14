@@ -154,3 +154,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-14 10:00] SESSION_START
 - Resumed 4.3 Batch 2 from stash (popped). Owner: "lets cook" → continue.
+
+### [2026-12-14 15:00] SESSION_END
+- Done: story 4.3 complete. Batch 2 (REST @RateLimited classes, 429 + Retry-After) 51bcc72; Batch 3 (5 live devices/user via Lua claim on route:{userId}, 4429, web banner) be7d833; Batch 4 docs (security §7, database §5, system design). Full verify: api 317 unit + 270 IT, 96.53%; web 183, 98.66%. PR #21 open, CI green (Trivy job re-run after Maven Central 429).
+- Next: owner reviews/merges PR #21; then 4.4 Soft delete for everyone.
+- Notes: Batch 1 quality lows 6/9/10 were never itemised in logs; §7 reconstructs them, so owner should skim §7. Nuzul test runs can leave Testcontainers behind and starve Hdra's verify.
