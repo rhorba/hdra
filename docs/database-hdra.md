@@ -48,9 +48,9 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases · a member added at `lastSeq` N has `joinedSeq` N · the backfill gives pre-1.5 members `joinedSeq` 0.
 
 ## 5. Redis keys
-`route:{userId}` hash deviceId → nodeId, **per-field** TTL 60 s (`HEXPIRE`, Redis ≥ 7.4) set on auth and refreshed on every ping;
+`route:{userId}` hash deviceId → nodeId, **per-field** TTL 60 s (`HEXPIRE`, Redis ≥ 7.4) set on auth and refreshed on every ping; at auth one Lua script admits the device only if it is already a field or the user has fewer than 5 live devices (story 4.3). `HLEN` still counts fields that expired but were not yet deleted, so at the cap the script confirms with `HKEYS`, which skips them;
 removed on close only if the field still names this node (Lua compare-and-delete), so a reconnect on another node survives the old close ·
 presence (story 2.3) has no key of its own: a user is online while `route:{userId}` holds a device ·
 `lastseen:{userId}` epoch ms, set in the same script as every route assign (auth, ping) and on close, TTL 30 days ·
-`rl:{userId}:{bucket}` · channel `hdra:node:{nodeId}` (typing travels it too: no `hdra:typing` channel)
+`hdra:rl:{class}:{userId}` Bucket4j state, expires once the bucket would be full again (story 4.3) · channel `hdra:node:{nodeId}` (typing travels it too: no `hdra:typing` channel)
 (pub/sub ignores the DB index, so channels are prefixed: Redis is shared with Nuzul). Payloads on `hdra:node:*` carry ciphertext only (story 2.1).

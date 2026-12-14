@@ -196,7 +196,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 | AI provider down or slow | A circuit breaker returns "summary unavailable"; chat itself is unaffected |
 
 ### Rate limiting and abuse
-Bucket4j on Redis: 20 messages/s burst and 120/min per user; 5 sockets per user; 10 summaries/day per user; presign limited to 5 MB `image/*`.
+Bucket4j on Redis, per user and global: 20 messages burst and 120/min; REST by route class (search, presign, write, read; security doc §7); 5 live devices per user (4429); 10 summaries/day per user; presign limited to 5 MB `image/*`.
 
 ### Encryption
 TLS end to end. Bodies are encrypted at rest with **envelope encryption**: each conversation has an AES-256-GCM data key, wrapped by a master key (env in v1; **AWS KMS** in the extension), and `keyVersion` allows rotation.

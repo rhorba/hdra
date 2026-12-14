@@ -578,3 +578,7 @@
 
 ### [2026-12-14 12:50] [EXECUTE] — 4.3 Batch 3 done: quality PASS (0 critical/high, 5 low); committed
 - Fixed lows 1 (re-assign route after register: older socket of same device closing mid-claim could release the new route), 3 (users.record after successful claim), 5 (web test: stop() during 4429 wait). Lows 2 (mid-claim close may drop another node's route until next ping) and 4 (cap counts devices, not sockets) → Batch 4 docs. API unit 12 + IT 37 green; web chatSocket 17 green.
+
+### [2026-12-14 13:15] [EXECUTE] — 4.3 Batch 4 started (owner OK): docs done; full verify waiting
+- Docs: security §2 DoS/directory rows + new §7 Rate limits (classes, version-bump rule, fail-open incl. device cap, device-vs-socket naming, cross-node mid-claim route loss, known gaps: sub-less JWT, /api-only annotation, no per-IP, receipts/typing unlimited, hand-written 429 body); database §5 (claim script, HLEN vs HKEYS, hdra:rl key); system design limits line. Batch 1 quality lows 6/9/10 were not itemised in the logs; covered by the §7 notes as reconstructed.
+- Full verify deferred: a Nuzul `mvn verify` (not ours) is running with 35 Testcontainers and ~1.8 GB RAM free; waiting for it to exit before running Hdra verify -Xmx1g.
