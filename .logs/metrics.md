@@ -26,3 +26,4 @@
 - [2026-12-12] Coverage: 98.66% — web lines (vitest v8; statements 97.12, branches 94.27, functions 93.83), story 4.1 PR 2
 - [2026-12-12] Coverage: 98.66% — unchanged (formatting-only fix of e2e/media.e2e.ts)
 - [2026-12-13] Coverage: 96.46% — api lines (JaCoCo merged unit + IT; instructions 97.79%), story 4.2, 279 unit + 252 IT
+- [2026-12-14] Coverage: 96.53% — api lines (JaCoCo merged unit + IT; instructions 97.76%), story 4.3, 317 unit + 270 IT; web lines 98.66% (183 tests)

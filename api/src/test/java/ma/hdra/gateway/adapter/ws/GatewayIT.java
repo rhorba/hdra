@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import ma.hdra.TestcontainersConfiguration;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.shared.ratelimit.RateLimiter;
 import ma.hdra.support.KnownUsers;
 import org.bson.Document;
 import org.bson.types.ObjectId;
@@ -26,6 +27,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -41,7 +43,10 @@ import tools.jackson.databind.json.JsonMapper;
 /** Story 1.3: /ws protocol, auth deadline, token expiry, frame validation (test strategy §WebSocket). */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"hdra.gateway.auth-deadline=1s", "hdra.gateway.send-burst=5", "hdra.gateway.send-refill-every=1h"
+        properties = {
+            "hdra.gateway.auth-deadline=1s",
+            "hdra.rate-limits.send.burst=5",
+            "hdra.rate-limits.send.per-minute=1"
         })
 @Import({TestcontainersConfiguration.class, GatewayIT.StubJwt.class})
 class GatewayIT {
@@ -85,7 +90,10 @@ class GatewayIT {
     GatewayHandler handler;
 
     @Autowired
-    SendRateLimiter rateLimiter;
+    StringRedisTemplate redis;
+
+    @Autowired
+    RateLimiter rateLimiter;
 
     @Autowired
     ConversationService conversations;
@@ -216,6 +224,42 @@ class GatewayIT {
         second.close();
     }
 
+    // ---- story 4.3: device cap ----
+
+    @Test
+    void aSixthDeviceIsClosedWith4429AndAKnownDeviceStillReconnects() throws Exception {
+        var devices = new java.util.ArrayList<TestClient>();
+        for (int i = 1; i <= 5; i++) {
+            devices.add(authenticated("cap-amal", "d" + i));
+        }
+
+        var sixth = connect();
+        sixth.send("{\"type\":\"auth\",\"accessToken\":\"user:cap-amal\",\"deviceId\":\"d6\"}");
+
+        var status = sixth.closeStatus();
+        assertThat(status.getCode()).isEqualTo(4429);
+        assertThat(status.getReason()).isEqualTo("too many connections");
+        assertThat(sixth.received).isEmpty();
+        assertThat(registry.session("cap-amal", "d6")).isEmpty();
+        assertThat(redis.opsForHash().hasKey(RouteTable.key("cap-amal"), "d6")).isFalse();
+
+        // A device already routed is never refused at the cap: d3 reconnects, its old socket is replaced (4409).
+        var again = authenticated("cap-amal", "d3");
+        assertThat(devices.get(2).closeStatus().getCode()).isEqualTo(4409);
+        again.send("{\"type\":\"ping\"}");
+        assertThat(again.next()).isEqualTo("{\"type\":\"pong\"}");
+
+        // Closing a device frees its slot for a new one.
+        devices.getFirst().close();
+        awaitTrue(() -> !redis.opsForHash().hasKey(RouteTable.key("cap-amal"), "d1"));
+        var newcomer = authenticated("cap-amal", "d6");
+        newcomer.close();
+        again.close();
+        for (var device : devices.subList(1, 5)) {
+            device.close();
+        }
+    }
+
     @Test
     void acceptsFramesAboveTheContainerDefaultUpToSixteenKilobytes() throws Exception {
         var client = authenticated("gina", "web-1");
@@ -302,6 +346,13 @@ class GatewayIT {
     void aBurstAboveTheBucketIsRateLimitedAndAReconnectDoesNotResetIt() throws Exception {
         var conversationId =
                 conversations.startDirect("rl-a", "rl-b").conversation().id();
+        // The limiter connects to Redis in the background at startup: wait until a check lands there.
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        while (!redis.hasKey("hdra:rl:send:rl-warm")) {
+            assertThat(System.nanoTime() - deadline).as("limiter reaches Redis").isNegative();
+            rateLimiter.tryAcquire("send", "rl-warm");
+            Thread.sleep(100);
+        }
         var client = authenticated("rl-a", "web-1");
 
         for (int i = 0; i < 10; i++) {
@@ -318,15 +369,14 @@ class GatewayIT {
                 limited++;
             }
         }
-        // Burst 5, refill one per hour in this test: exactly the burst gets through.
+        // Burst 5, refill one a minute in this test: exactly the burst gets through.
         assertThat(acks).isEqualTo(5);
         assertThat(limited).isEqualTo(5);
 
-        // Closing every socket and reconnecting does not buy a fresh burst, even after a sweep.
+        // Story 4.3: the bucket lives in Redis, so closing every socket and reconnecting does not buy a fresh burst.
         client.close();
         awaitTrue(() -> registry.sessionsOf("rl-a").isEmpty());
-        rateLimiter.sweep();
-        assertThat(rateLimiter.isTracked("rl-a")).isTrue();
+        assertThat(redis.hasKey("hdra:rl:send:rl-a")).isTrue();
         var again = authenticated("rl-a", "web-1");
         again.send(sendFrame("m-after", conversationId, "still limited"));
         assertThat(error(again.next())).containsExactly("m-after", "RATE_LIMITED");

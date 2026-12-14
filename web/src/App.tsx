@@ -7,6 +7,7 @@ const STATUS_TEXT: Record<SocketStatus, string> = {
   online: 'Online',
   offline: 'Offline',
   replaced: 'Open in another tab',
+  tooManyConnections: 'Too many devices',
   signedOut: 'Signed out',
 }
 

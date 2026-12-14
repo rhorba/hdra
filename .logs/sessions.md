@@ -142,3 +142,20 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 4.2 (BALANCED) shipped as PR #20, CI green. Per-conversation DEKs (keyVersion ≥ 2) in conversationKeys (M009, ObjectId conversationId), wrapped by master key (kekId fingerprint, AAD binds conversation+version); v1 bodies readable (current then previous master key); KeyRotation.rotate + rewrap from HDRA_MASTER_KEY_PREVIOUS at startup and every 10 min reporting remaining; Caffeine caches. Spec + quality review per batch, all findings fixed. 279 unit + 252 IT, api lines 96.46%. Docs: database §2/§3.4, security §5 runbook, devops env. Housekeeping: feature/4.1-media-web deleted (local + origin), stray stackdump removed.
 - Next: owner merges PR #20; then story 4.3 (Bucket4j limits + socket caps).
 - Known limit: v1 bodies unreadable once the old master key is removed (documented); no endpoint calls rotate() yet.
+
+### [2026-12-13 16:30] SESSION_START
+- Owner merged PR #20 ("merged go ahead"). Main at 2c05595; feature/4.2 branch deleted local + origin. Starting story 4.3 on feature/4.3-rate-limits.
+
+### [2026-12-13 18:45] SESSION_END
+- Done: 4.2 merged (PR #20). 4.3 BALANCED approved (fail-open). Batch 1 committed on feature/4.3-rate-limits (7e6d7b8): shared Redis Bucket4j limiter (shared.ratelimit, hdra:rl:{scope}:{userId}, fail-open + circuit breaker, background connect, rediss/SSL, versioned config), send limit 20 burst / 120 per min global; spec + quality PASS, all findings fixed.
+- In progress: Batch 2 (REST limits: @RateLimited search/presign/write/read → 429 + Retry-After, completeness test, startup scope validation). Implementer hit the usage limit mid-task; partial unreviewed code in `git stash` ("4.3 batch 2 WIP"). Next session: `git stash pop`, then resume/redo Batch 2 from the brief, run its targeted tests, spec + quality review.
+- Then: Batch 3 (5 sockets/user via Lua on route:{userId}, 4429 close, web handling), Batch 4 (docs incl. quality-review notes 6/9/10, version-bump rule; full verify -Xmx1g; PR + CI).
+- Branch not pushed yet (no VERIFY for 4.3).
+
+### [2026-12-14 10:00] SESSION_START
+- Resumed 4.3 Batch 2 from stash (popped). Owner: "lets cook" → continue.
+
+### [2026-12-14 15:00] SESSION_END
+- Done: story 4.3 complete. Batch 2 (REST @RateLimited classes, 429 + Retry-After) 51bcc72; Batch 3 (5 live devices/user via Lua claim on route:{userId}, 4429, web banner) be7d833; Batch 4 docs (security §7, database §5, system design). Full verify: api 317 unit + 270 IT, 96.53%; web 183, 98.66%. PR #21 open, CI green (Trivy job re-run after Maven Central 429).
+- Next: owner reviews/merges PR #21; then 4.4 Soft delete for everyone.
+- Notes: Batch 1 quality lows 6/9/10 were never itemised in logs; §7 reconstructs them, so owner should skim §7. Nuzul test runs can leave Testcontainers behind and starve Hdra's verify.

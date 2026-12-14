@@ -19,6 +19,7 @@ import ma.hdra.messaging.domain.ConversationType;
 import ma.hdra.messaging.domain.Member;
 import ma.hdra.messaging.domain.MemberRole;
 import ma.hdra.messaging.domain.MessageType;
+import ma.hdra.shared.ratelimit.RateLimited;
 import ma.hdra.users.UserDirectory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -139,6 +140,7 @@ class ConversationController {
     }
 
     /** 201 for a new conversation; 200 when the DIRECT conversation already existed. */
+    @RateLimited("write")
     @PostMapping
     ResponseEntity<ConversationView> create(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateConversationRequest request) {
@@ -153,6 +155,7 @@ class ConversationController {
     }
 
     /** ADMINs add/remove members; any member may remove themselves to leave. Returns the updated conversation. */
+    @RateLimited("write")
     @PatchMapping("/{id}/members")
     ConversationView changeMembers(
             @AuthenticationPrincipal Jwt jwt,
@@ -162,6 +165,7 @@ class ConversationController {
     }
 
     /** Story 1.5: newest first, only what was sent after the caller joined; non-member 404. */
+    @RateLimited("read")
     @GetMapping("/{id}/messages")
     MessagePageView messages(
             @AuthenticationPrincipal Jwt jwt,
@@ -171,6 +175,7 @@ class ConversationController {
         return MessagePageView.of(history.page(jwt.getSubject(), id, beforeSeq, limit));
     }
 
+    @RateLimited("read")
     @GetMapping
     List<ConversationView> list(
             @AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit) {

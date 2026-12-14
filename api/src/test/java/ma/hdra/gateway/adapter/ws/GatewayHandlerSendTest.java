@@ -37,6 +37,7 @@ class GatewayHandlerSendTest {
     final MessageSender sender = mock(MessageSender.class);
     final SendRateLimiter rateLimiter = mock(SendRateLimiter.class);
     final WebSocketSession session = mock(WebSocketSession.class);
+    final RouteTable routes = mock(RouteTable.class);
     GatewayHandler handler;
 
     @BeforeEach
@@ -53,6 +54,7 @@ class GatewayHandlerSendTest {
         when(rateLimiter.tryAcquire("amina")).thenReturn(true);
         when(session.getId()).thenReturn("s-1");
         when(session.isOpen()).thenReturn(true);
+        when(routes.claim("amina", "phone")).thenReturn(true);
         handler = new GatewayHandler(
                 new FrameCodec(Validation.buildDefaultValidatorFactory().getValidator()),
                 mock(SessionRegistry.class),
@@ -61,15 +63,10 @@ class GatewayHandlerSendTest {
                 mock(ReceiptRecorder.class),
                 mock(TypingRelay.class),
                 rateLimiter,
-                mock(RouteTable.class),
+                routes,
                 mock(UserDirectory.class),
                 new GatewayProperties(
-                        List.of(),
-                        Duration.ofSeconds(5),
-                        Duration.ofSeconds(60),
-                        20,
-                        Duration.ofMillis(200),
-                        Duration.ofSeconds(60)));
+                        List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), Duration.ofSeconds(60), 5));
         handler.afterConnectionEstablished(session);
         handler.handleTextMessage(
                 session, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"t0k\",\"deviceId\":\"phone\"}"));

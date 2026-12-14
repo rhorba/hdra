@@ -101,7 +101,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | C↔S | `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
-**4409** replaced by a newer socket from the same device · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
+**4409** replaced by a newer socket from the same device · **4429** too many connections: the user already has 5 live devices (story 4.3; `hdra.gateway.max-sockets-per-user`), so retry slowly until one closes · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
 
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
@@ -196,7 +196,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 | AI provider down or slow | A circuit breaker returns "summary unavailable"; chat itself is unaffected |
 
 ### Rate limiting and abuse
-Bucket4j on Redis: 20 messages/s burst and 120/min per user; 5 sockets per user; 10 summaries/day per user; presign limited to 5 MB `image/*`.
+Bucket4j on Redis, per user and global: 20 messages burst and 120/min; REST by route class (search, presign, write, read; security doc §7); 5 live devices per user (4429); 10 summaries/day per user; presign limited to 5 MB `image/*`.
 
 ### Encryption
 TLS end to end. Bodies are encrypted at rest with **envelope encryption**: each conversation has an AES-256-GCM data key, wrapped by a master key (env in v1; **AWS KMS** in the extension), and `keyVersion` allows rotation.

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import ma.hdra.gateway.PresenceLookup;
 import ma.hdra.messaging.ConversationMembers;
+import ma.hdra.shared.ratelimit.RateLimited;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -44,6 +45,7 @@ class PresenceController {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Presence is unavailable right now.");
     }
 
+    @RateLimited("read")
     @GetMapping("/api/v1/conversations/{id}/presence")
     PresenceView presence(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         var me = jwt.getSubject();

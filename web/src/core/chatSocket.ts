@@ -1,8 +1,12 @@
 import type { TokenSource } from './auth'
 import { CloseCode, parseServerFrame, type ClientFrame, type ServerFrame } from './protocol'
 
-/** `replaced`: another tab or window took over this device's socket (4409); it stays stopped. */
-export type SocketStatus = 'connecting' | 'online' | 'offline' | 'replaced' | 'signedOut'
+/**
+ * `replaced`: another tab or window took over this device's socket (4409); it stays stopped.
+ * `tooManyConnections`: the user is on the maximum number of devices (4429); it keeps retrying slowly.
+ */
+export type SocketStatus =
+  'connecting' | 'online' | 'offline' | 'replaced' | 'tooManyConnections' | 'signedOut'
 
 /** The part of the browser WebSocket used here, so tests can stand in for it. */
 export interface WebSocketLike {
@@ -30,7 +34,8 @@ export interface ChatSocketOptions {
 /**
  * ADR-5 ChatSocket: one authenticated socket per device, kept open with a ping every 25 s, reconnected with
  * exponential backoff and jitter. Close 4401 (token expired or rejected) reconnects with a fresh token, since the
- * server never sends `reauth`; 4409 means a newer socket for this device exists, so this one gives way.
+ * server never sends `reauth`; 4409 means a newer socket for this device exists, so this one gives way; 4429 means
+ * the user has too many devices connected, so it retries at the longest backoff until another device closes.
  */
 export class ChatSocket {
   private readonly options: Required<ChatSocketOptions>
@@ -95,7 +100,8 @@ export class ChatSocket {
   }
 
   private async connect(): Promise<void> {
-    this.setStatus('connecting')
+    // Retrying after 4429 stays "too many" until a slot frees, rather than flickering through "connecting".
+    if (this.current !== 'tooManyConnections') this.setStatus('connecting')
     let token: string | null
     let socket: WebSocketLike
     try {
@@ -146,10 +152,17 @@ export class ChatSocket {
       this.setStatus('replaced')
       return
     }
-    this.setStatus('offline')
     const { backoffBaseMs, backoffMaxMs, random } = this.options
-    const ceiling = Math.min(backoffMaxMs, backoffBaseMs * 2 ** this.attempts)
-    this.attempts++
+    let ceiling: number
+    if (code === CloseCode.TOO_MANY_CONNECTIONS) {
+      // Another device has to close first, which is rarely quick: no point knocking every second.
+      this.setStatus('tooManyConnections')
+      ceiling = backoffMaxMs
+    } else {
+      this.setStatus('offline')
+      ceiling = Math.min(backoffMaxMs, backoffBaseMs * 2 ** this.attempts)
+      this.attempts++
+    }
     // Equal jitter: at least half the ceiling, so a node restart does not bring every client back at once.
     const delay = ceiling / 2 + (random() * ceiling) / 2
     this.reconnectTimer = setTimeout(() => {

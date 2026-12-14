@@ -178,3 +178,8 @@
 - Tests: full api verify (-Xmx1g) exit 0: 279 unit + 252 IT passed / 0 failed / 0 skipped (incl. CrossNodeDelivery, LiveDelivery, MessagePublish, OfflineSync, EnvelopeEncryptionIT, SchemaIntegrityIT, ModularityTest); spotless clean
 - Security: pass — spec + quality reviews per batch (0 critical/high; all medium/low fixed); logs/exceptions carry ids, versions, kekIds, counts only; AAD binds conversation (+version for wrapped keys); known limit (v1 bodies after old master key removal) documented in security §5 runbook
 - Status: pass
+
+### [2026-12-14 14:20] [VERIFY] — Story 4.3 rate limits + socket cap (Batches 1-3 + docs)
+- Tests: api 317 unit + 270 IT passed, 0 failed (full verify, -Xmx1g); web 183 passed, tsc/oxlint/prettier clean
+- Security: pass — spec + quality reviews PASS on all three batches (0 critical/high); no user id in logs/429 bodies/close reasons (tested); fail-open documented (security §7); known gaps listed there
+- Status: pass

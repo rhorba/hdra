@@ -86,6 +86,24 @@ describe('App shell', () => {
     expect(screen.queryByText(/messages will send/)).not.toBeInTheDocument()
   })
 
+  it('on too many devices says so plainly, then clears once back online', async () => {
+    const { client, emit } = fakeClient('online')
+    renderApp(auth('u1'), vi.fn().mockResolvedValue(client as unknown as HdraClient))
+    await screen.findByRole('status')
+
+    act(() => emit('tooManyConnections'))
+    expect(screen.getByRole('status')).toHaveTextContent('Too many devices')
+    expect(
+      screen.getByText(
+        "You're connected on too many devices. Close one and we'll reconnect automatically.",
+      ),
+    ).toBeInTheDocument()
+
+    act(() => emit('online'))
+    expect(screen.getByRole('status')).toHaveTextContent('Online')
+    expect(screen.queryByText(/too many devices/)).not.toBeInTheDocument()
+  })
+
   it('when the session cannot be renewed, goes back to the sign-in screen', async () => {
     const { client, emit } = fakeClient('online')
     renderApp(auth('u1'), vi.fn().mockResolvedValue(client as unknown as HdraClient))

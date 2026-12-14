@@ -61,11 +61,36 @@ hdra:
     allowed-origins: ${APP_CORS_ORIGIN:http://localhost:5173}
     auth-deadline: 5s
     idle-timeout: 60s
-    # Story 1.4: per-user send bucket on this node (Redis-backed in 4.3).
-    send-burst: 20
-    send-refill-every: 200ms
     # Story 2.1: a device's route:{userId} entry lives this long without a ping (clients ping every 25 s).
     route-ttl: 60s
+    # Story 4.3: live devices (sockets) one user may have across all nodes; a further device is closed with 4429.
+    max-sockets-per-user: 5
+  # Story 4.3: per-user limits in Redis, global across nodes (security doc). burst = requests at once, per-minute =
+  # sustained rate refilled evenly (120/min = 2/s). While Redis is down each node limits on its own.
+  rate-limits:
+    send:
+      burst: 20
+      per-minute: 120
+      # Bump version when changing burst/per-minute, so buckets already in Redis take the new limit.
+      version: 1
+    # REST routes, per user, by the class each handler's @RateLimited names. search: the directory, kept low against
+    # scraping (security doc §1).
+    search:
+      burst: 10
+      per-minute: 60
+      version: 1
+    presign:
+      burst: 10
+      per-minute: 30
+      version: 1
+    write:
+      burst: 10
+      per-minute: 30
+      version: 1
+    read:
+      burst: 60
+      per-minute: 600
+      version: 1
   media:
     # Story 4.1 / ADR-8. Blank endpoints mean AWS S3 defaults, so a deploy that forgets S3_ENDPOINT still talks to AWS,
     # never localhost. In compose the API uses http://seaweedfs:8333 and presigns for localhost. Credentials come from

@@ -545,3 +545,50 @@
 - Verify: git/gh output
 
 ### [2026-12-13 16:15] [CI] — PR #20 green: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web — all pass
+
+### [2026-12-13 16:50] [PLAN] — 4.3: 4 batches proposed, awaiting confirmation
+
+### [2026-12-13 16:55] [EXECUTE] — 4.3 Batch 1 started (plan confirmed); dispatching cts:implementer
+
+### [2026-12-13 17:40] [EXECUTE] — 4.3 Batch 1 reviews: spec PASS, quality PASS (0 critical/high; 5 medium, 5 low)
+- Sent back: non-blocking async connect with separate 2 s connect timeout (no monitor across I/O on JDK 21), rediss/SSL bundle handling + URI branch tests, implicit config replacement on live keys, Decision.retryAfterSeconds rounding up, 3-failure/5 s circuit breaker, richer WARN + recovery INFO. Lows 6/9/10 → security doc notes in Batch 4.
+
+### [2026-12-13 18:30] [EXECUTE] — 4.3 Batch 1 done: all review fixes in (RateLimiterTest 15, Properties 4, Config 6, RedisIT 7, GatewayIT 20, RedisDownIT 2, Modularity 2); committed. Batch 2 next.
+
+### [2026-12-13 18:45] [EXECUTE] — 4.3 Batch 2 interrupted
+- Implementer stopped mid-task (account usage limit). Partial, unreviewed work (RateLimited annotation, RateLimitInterceptor, RateLimitWebConfig, controller annotations, tests, application.yml limits) saved in git stash "4.3 batch 2 WIP". Not committed.
+
+### [2026-12-14 10:20] [EXECUTE] — 4.3 Batch 2 resumed from stash
+- WIP complete on inspection (all 6 /api controllers classified, interceptor, startup scope check, completeness test, IT). Fixed RateLimitWebConfigTest (startup failure has no wrapped cause; "known" matched "UnknownScope"). Unit: 34/34 green. ITs blocked: Docker Desktop not running. Spec review dispatched.
+
+### [2026-12-14 10:45] [EXECUTE] — 4.3 Batch 2: ITs green, spec review closed, quality review dispatched
+- Docker Desktop started (owner OK). Spec review: no code defects; FAIL only pending RestRateLimitIT + 2 test gaps. Closed gaps: assert $.type; new IT eachRouteIsInItsClass pins all 9 handlers to their class. Unit 34/34, IT 12/12 (RestRateLimitIT 5, RateLimiterRedisIT 7) → spec criteria met.
+
+### [2026-12-14 11:05] [EXECUTE] — 4.3 Batch 2 done: quality PASS (0 critical/high, 3 low); committed
+- Fixed lows 2 (@RateLimited only effective under /api/**, Javadoc) and 3 (hand-written 429 body kept in step with ProblemDetail, comment). Low 1 (JWT without sub passes unlimited; unreachable with Keycloak) → Batch 4 security doc notes. Batch 3 next.
+
+### [2026-12-14 11:20] [EXECUTE] — 4.3 Batch 3 started (owner OK); dispatched cts:implementer
+- Brief: atomic Lua check-and-claim on route:{userId} at auth (cap hdra.gateway.max-sockets-per-user=5; existing device never refused; pings uncapped; Redis error fails open), 4429 close before register/authenticated; web CloseCode 4429 → status tooManyConnections, backoff from max, banner; close-code line in system design.
+
+### [2026-12-14 11:40] [EXECUTE] — 4.3 Batch 3 implemented; spec review dispatched
+- Implementer: API unit 10 + IT 37 green (RouteTableRedisIT 5 new, GatewayIT +1, RedisDownIT fail-open), web 182 green, tsc/oxlint clean. Deviation: HLEN counts lazily-expired fields on Redis 7.4 → confirm with #HKEYS at cap (database doc §5 to fix in Batch 4). Added: release just-claimed route if auth deadline fired mid-claim.
+
+### [2026-12-14 12:15] [EXECUTE] — 4.3 Batch 3: spec review PASS (round 2); quality review dispatched
+- Round 1 FAIL on 2 test gaps only (cap ≥1 check; mid-claim release branch). Implementer added GatewayPropertiesTest (4) + GatewayHandlerAuthTest (3, incl. WARN has no user id); mutation check confirmed. Unit 12/12. Extra mid-claim release accepted as in scope.
+
+### [2026-12-14 12:50] [EXECUTE] — 4.3 Batch 3 done: quality PASS (0 critical/high, 5 low); committed
+- Fixed lows 1 (re-assign route after register: older socket of same device closing mid-claim could release the new route), 3 (users.record after successful claim), 5 (web test: stop() during 4429 wait). Lows 2 (mid-claim close may drop another node's route until next ping) and 4 (cap counts devices, not sockets) → Batch 4 docs. API unit 12 + IT 37 green; web chatSocket 17 green.
+
+### [2026-12-14 13:15] [EXECUTE] — 4.3 Batch 4 started (owner OK): docs done; full verify waiting
+- Docs: security §2 DoS/directory rows + new §7 Rate limits (classes, version-bump rule, fail-open incl. device cap, device-vs-socket naming, cross-node mid-claim route loss, known gaps: sub-less JWT, /api-only annotation, no per-IP, receipts/typing unlimited, hand-written 429 body); database §5 (claim script, HLEN vs HKEYS, hdra:rl key); system design limits line. Batch 1 quality lows 6/9/10 were not itemised in the logs; covered by the §7 notes as reconstructed.
+- Full verify deferred: a Nuzul `mvn verify` (not ours) is running with 35 Testcontainers and ~1.8 GB RAM free; waiting for it to exit before running Hdra verify -Xmx1g.
+
+### [2026-12-14 14:30] [SHIP] — 4.3 rate limits + device cap pushed, PR #21 opened
+- Summary: feature/4.3-rate-limits pushed (7e6d7b8, 51bcc72, be7d833 + docs commit); PR https://github.com/rhorba/hdra/pull/21. VERIFY pass, coverage api 96.53% / web 98.66%.
+- Status: complete pending CI (monitoring)
+
+### [2026-12-14 14:45] [CI] — PR #21 run 49272101101: RED (transient)
+- security — Trivy job failed before scanning: Maven Central answered 429 fetching spring-boot-starter-parent 4.1.2 in the cache-warm step. api verify + SonarCloud, e2e, images + Trivy, web all green. Re-ran failed job.
+
+### [2026-12-14 15:00] [CI] — PR #21 run 49272101101 (re-run): GREEN
+- All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.

@@ -78,3 +78,7 @@
 
 ### [2026-12-11] [RISK] - 4.1 thumbnail residuals (accepted lows)
 - catch(Error) in ThumbnailService also turns LinkageError/heap-pressure OOM into permanent FAILED (clients fall back to full image). EXIF orientation applied to JPEG only (WebP EXIF ignored). CMYK/YCCK JPEGs end FAILED (needs imageio-jpeg). A later joiner can view pre-join media if they know its UUID (unguessable). Old nodes push IMAGE msg without media during rollout (sync heals). Thumb view makes up to two HEADs.
+
+### [2026-12-14] [RISK] — Closed by story 4.3; residual gaps
+- Closed: send limits per node (now global in Redis), directory scraping without REST limits, presign not rate-limited.
+- Residual (security §7): Redis outage → per-node limits and no device cap (fail-open by decision); no per-IP handshake limit; receipt/typing frames have no per-user limit; JWT without sub unlimited on REST (unreachable with Keycloak).

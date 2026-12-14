@@ -84,6 +84,8 @@ export const CloseCode = {
   UNAUTHENTICATED: 4401,
   /** A newer socket from the same device took over: do not fight it. */
   REPLACED: 4409,
+  /** Story 4.3: the user already has the maximum of live devices: retry slowly, another may close. */
+  TOO_MANY_CONNECTIONS: 4429,
   /** Tokens cannot be verified right now: retry with backoff. */
   TRY_LATER: 4503,
 } as const

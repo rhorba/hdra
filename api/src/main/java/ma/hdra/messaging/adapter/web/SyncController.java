@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import ma.hdra.messaging.adapter.web.ConversationController.MessageView;
 import ma.hdra.messaging.application.SyncService;
+import ma.hdra.shared.ratelimit.RateLimited;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +53,7 @@ class SyncController {
         this.sync = sync;
     }
 
+    @RateLimited("read")
     @PostMapping("/api/v1/sync")
     SyncView sync(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SyncRequest request) {
         var result = sync.sync(jwt.getSubject(), request.cursors() == null ? Map.of() : request.cursors());
