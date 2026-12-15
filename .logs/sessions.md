@@ -170,3 +170,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-15 10:00] SESSION_START
 - Resumed 4.4 (owner: "lets cook" = continue). Batch 1 open lows first, then Batch 2.
+
+### [2026-12-15 15:45] SESSION_END
+- Done: 4.4 Batch 1 lows (061c73c: unknown commit → 503 + Retry-After, retry loop unit-tested). Batch 2 (60feeb9): DELETE event published + fanned out to all devices incl. deleter's; sync returns events + tombstones (deleted flag); history hides events in query; pre-4.4 events + unknown fields tolerated. Batch 3 web (dddb3d2): delete action with confirm, order-independent deletes in one Dexie tx, tombstone rendering, events excluded from preview/unread. All spec + quality reviews PASS. Owner decision: late-joiner events ignored client-side (option A), leak documented in Batch 4.
+- Next: Batch 4 (awaiting owner OK incl. push + PR): web lows (in-memory holes/gaps not rolled back on tx abort; focus during "Deleting…"); docs (security: late-joiner leak, dropped live pushes on rolling deploy / commit-then-transient retry, Kafka ciphertext retention, validator looseness; database: tx + Dexie v3 index; system design: route + event flow; 5.3 thumb orphans); .gitattributes eol=lf; full verify (api -Xmx1g, web coverage --maxWorkers=2), PR + CI.
+- Not pushed (no VERIFY for 4.4). Do not merge before Batch 4. Docker Desktop was started this session.
