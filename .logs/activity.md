@@ -612,3 +612,18 @@
 
 ### [2026-12-15 10:15] [EXECUTE] — 4.4 Batch 1 open lows 1/3/4 closed; committed
 - L1: commit result still unknown after COMMIT_ATTEMPTS → BUSY (503), not raw 500 (retry safe: second delete writes nothing). L3: retry loop extracted to static inTransaction(session, work); DeleteTransactionLoopTest 11 (mocked ClientSession, every branch). L4: ConversationErrors adds Retry-After: 1 on 503; ConversationErrorsTest 2. Unit 30/30 green; DeleteMessageIT deferred to Batch 4 full verify (Docker Desktop not running). L2 (thumb orphans) stays a Batch 4 doc note.
+
+### [2026-12-15 10:30] [EXECUTE] — 4.4 Batch 2 started (owner: yes, Docker Desktop started); dispatching cts:implementer
+- Brief: publish DELETE event to hdra.chat.messages after commit (MessageStored + targetSeq), fan-out msg frame with targetSeq to all members' devices incl. sender's other devices, sync returns events + tombstones (deleted flag), history hides events and shows tombstones as deleted; offline-device convergence IT.
+
+### [2026-12-15 11:05] [EXECUTE] — 4.4 Batch 2 implemented; spec review dispatched
+- Implementer: unit 367/367; DeleteFanoutIT 3, DeleteMessageIT 19, MembershipAuthzIT 11 green; GatewayIT 1 timeout under machine load (Nuzul k6 running), 21/21 alone. Deviations: DeleteResult carries eventSeq only; MessageView.deleted always present. Noticed: no server preview; lastSeq-based unread counts would count events; mixed-version rollout drops live DELETE (sync repairs), unknown-field tolerance unverified.
+
+### [2026-12-15 11:40] [EXECUTE] — 4.4 Batch 2: spec FAIL round 1 (1 finding) → sent back
+- Reviewer re-ran 9 unit classes + DeleteFanoutIT 3/3 + DeleteMessageIT 19/19 green; all criteria met except 5(d): old-JSON compatibility only unit-tested with a default JsonMapper. Sent back: IT with the injected Spring mapper (pre-4.4 TEXT event reaches a device) + unknown-field tolerance check (rolling-deploy risk).
+
+### [2026-12-15 12:10] [EXECUTE] — 4.4 Batch 2: spec PASS (round 2); quality review dispatched
+- Implementer added DeleteFanoutIT tests: pre-4.4 TEXT event (no targetSeq) via real topic + Spring mapper reaches a device; consumers' mapper tolerates unknown fields (rolling-deploy concern closed; old node still drops live DELETE push, sync repairs → Batch 4 doc). DeleteFanoutIT 5/5, MessageStoredTest 9/9.
+
+### [2026-12-15 12:40] [EXECUTE] — 4.4 Batch 2 done: quality PASS (0 crit/high, 4 low); committed
+- Fixed L2 (history tombstone body asserted null, not just empty); DeleteMessageIT 19/19. Open: L1 member who joined between target and event receives DELETE for a message they never saw (small leak) → recommend Batch 3 client ignores unknown targets + Batch 4 doc; L3 commit-then-transient retry returns ALREADY_DELETED, live push lost, sync repairs → Batch 4 doc; L4 merge gate: no merge before Batch 3 (current web shows events/tombstones as empty bubbles).

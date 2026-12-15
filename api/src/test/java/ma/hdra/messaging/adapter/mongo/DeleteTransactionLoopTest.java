@@ -24,7 +24,7 @@ class DeleteTransactionLoopTest {
 
     final ClientSession session = mock(ClientSession.class);
     final AtomicInteger runs = new AtomicInteger();
-    final DeleteResult deleted = new DeleteResult(DeleteOutcome.DELETED, "media/key");
+    final DeleteResult deleted = new DeleteResult(DeleteOutcome.DELETED, "media/key", 9);
 
     Supplier<DeleteResult> work() {
         return () -> {

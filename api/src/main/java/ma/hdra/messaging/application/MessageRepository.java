@@ -24,6 +24,9 @@ public interface MessageRepository {
     /**
      * At most {@code limit} messages with {@code afterSeq < seq < beforeSeq}, highest seq first. Seq may have gaps
      * (database doc §3.5): a page is whatever exists in the range, never "the next N numbers".
+     *
+     * <p>Story 4.4: DELETE events are left out, in the query itself, so a page is still {@code limit} long when there
+     * are that many other messages in the range; history never shows the events, only the tombstones they made.
      */
     List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit);
 
@@ -52,12 +55,14 @@ public interface MessageRepository {
 
     /**
      * {@code mediaKey}: the store key the deleted IMAGE pointed at, read from the message inside the transaction before
-     * the tombstone dropped it. Set only for DELETED, and only when the message had media.
+     * the tombstone dropped it. Set only for DELETED, and only when the message had media. {@code eventSeq}: the seq
+     * the DELETE event was stored under, for DELETED only (0 otherwise); the rest of the event is what the caller
+     * passed in, and {@link DeleteMessageService} publishes it.
      */
-    record DeleteResult(DeleteOutcome outcome, String mediaKey) {
+    record DeleteResult(DeleteOutcome outcome, String mediaKey, long eventSeq) {
 
         public static DeleteResult of(DeleteOutcome outcome) {
-            return new DeleteResult(outcome, null);
+            return new DeleteResult(outcome, null, 0);
         }
     }
 

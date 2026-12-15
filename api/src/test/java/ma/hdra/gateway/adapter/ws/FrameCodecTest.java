@@ -86,15 +86,26 @@ class FrameCodecTest {
 
     @Test
     void encodesAMsgWithMediaAndOmitsItForText() {
-        var text = new ServerFrame.Msg("c", 1, "u", "m", "TEXT", "hi", 5, null);
+        var text = new ServerFrame.Msg("c", 1, "u", "m", "TEXT", "hi", 5, null, null);
         var image = new ServerFrame.Msg(
-                "c", 2, "u", "m", "IMAGE", "", 5, new MessageStored.Media(MEDIA_ID, "image/png", 2048, 640, 480));
+                "c", 2, "u", "m", "IMAGE", "", 5, new MessageStored.Media(MEDIA_ID, "image/png", 2048, 640, 480), null);
 
-        assertThat(codec.encode(text)).doesNotContain("media");
+        assertThat(codec.encode(text)).doesNotContain("media").doesNotContain("targetSeq");
         assertThat(codec.encode(image))
                 .contains("\"body\":\"\"")
                 .contains("\"media\":{\"id\":\"" + MEDIA_ID
                         + "\",\"mime\":\"image/png\",\"size\":2048,\"w\":640,\"h\":480}");
+    }
+
+    @Test
+    void encodesADeleteEventWithItsTargetAndAnEmptyBody() {
+        var delete = new ServerFrame.Msg("c", 8, "u", "delete:5", "DELETE", "", 5, null, 5L);
+
+        assertThat(codec.encode(delete))
+                .contains("\"messageType\":\"DELETE\"")
+                .contains("\"targetSeq\":5")
+                .contains("\"body\":\"\"")
+                .doesNotContain("media");
     }
 
     private ClientFrame.Send send(String messageType, String body, String mediaId, Integer w, Integer h) {

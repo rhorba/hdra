@@ -89,7 +89,9 @@ class ConversationController {
             String body,
             boolean unreadable,
             Instant createdAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long targetSeq,
+            boolean deleted) {
 
         static MessageView of(MessageHistoryService.Entry e) {
             return new MessageView(
@@ -100,13 +102,16 @@ class ConversationController {
                     e.body(),
                     e.unreadable(),
                     e.createdAt(),
-                    e.media());
+                    e.media(),
+                    e.targetSeq(),
+                    e.deleted());
         }
 
         /** Plaintext is never logged (database doc §3.4). */
         @Override
         public String toString() {
-            return "MessageView[seq=" + seq + ", senderId=" + senderId + ", unreadable=" + unreadable + "]";
+            return "MessageView[seq=" + seq + ", senderId=" + senderId + ", unreadable=" + unreadable
+                    + (targetSeq == null ? "" : ", targetSeq=" + targetSeq) + (deleted ? ", deleted" : "") + "]";
         }
     }
 

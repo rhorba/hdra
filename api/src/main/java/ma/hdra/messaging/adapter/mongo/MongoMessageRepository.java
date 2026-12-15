@@ -117,10 +117,13 @@ class MongoMessageRepository implements MessageRepository {
         // Served by the unique {conversationId: 1, seq: -1} index (M003): an index range scan, no in-memory sort.
         // M002 does not require bodyEnc or keyVersion: a document missing them reads as an empty body under key
         // version 0, which the cipher refuses, so it surfaces as unreadable instead of failing the page.
+        // Story 4.4: DELETE events are filtered here, not after the read, so hidden events never shorten a page. The
+        // index still bounds the scan by seq; the type is checked on the documents it walks.
         var page = new ArrayList<Message>(limit);
         mongo.getCollection("messages")
                 .find(new Document("conversationId", new ObjectId(conversationId))
-                        .append("seq", new Document("$gt", afterSeq).append("$lt", beforeSeq)))
+                        .append("seq", new Document("$gt", afterSeq).append("$lt", beforeSeq))
+                        .append("type", new Document("$ne", MessageType.DELETE.name())))
                 .sort(Sorts.descending("seq"))
                 .limit(limit)
                 .forEach(d -> page.add(toMessage(conversationId, d)));
@@ -420,21 +423,18 @@ class MongoMessageRepository implements MessageRepository {
         if (conversation == null) {
             throw new NotMember();
         }
+        long eventSeq = conversation.get("lastSeq", Number.class).longValue();
         mongo.getCollection("messages")
                 .insertOne(
                         session,
                         new Document("conversationId", id)
-                                .append(
-                                        "seq",
-                                        conversation
-                                                .get("lastSeq", Number.class)
-                                                .longValue())
+                                .append("seq", eventSeq)
                                 .append("senderId", senderId)
                                 .append("clientMsgId", MessageSender.RESERVED_CLIENT_MSG_ID_PREFIX + targetSeq)
                                 .append("type", MessageType.DELETE.name())
                                 .append("targetSeq", targetSeq)
                                 .append("createdAt", at));
         var media = original.get("media", Document.class);
-        return new DeleteResult(DeleteOutcome.DELETED, media == null ? null : media.getString("key"));
+        return new DeleteResult(DeleteOutcome.DELETED, media == null ? null : media.getString("key"), eventSeq);
     }
 }

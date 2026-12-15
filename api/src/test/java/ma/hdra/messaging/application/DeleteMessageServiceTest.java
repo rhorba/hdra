@@ -15,6 +15,7 @@ import java.util.OptionalLong;
 import ma.hdra.messaging.ConversationMembers;
 import ma.hdra.messaging.MediaObjects;
 import ma.hdra.messaging.MessageSender.Result;
+import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.application.ConversationRuleException.Kind;
 import ma.hdra.messaging.application.MessageRepository.DeleteOutcome;
 import ma.hdra.messaging.domain.Message;
@@ -41,6 +42,15 @@ class DeleteMessageServiceTest {
     Instant now = SENT.plus(Duration.ofMinutes(5));
     final List<String> discarded = new ArrayList<>();
     RuntimeException storeFailure;
+    final List<MessageStored> published = new ArrayList<>();
+    RuntimeException publishFailure;
+
+    final MessagePublisher publisher = event -> {
+        published.add(event);
+        if (publishFailure != null) {
+            throw publishFailure;
+        }
+    };
 
     final ConversationMembers conversationMembers = (conversationId, seq) -> members.stream()
             .filter(m -> seq == Long.MAX_VALUE || !joinedAfter.contains(m))
@@ -62,7 +72,8 @@ class DeleteMessageServiceTest {
     };
 
     DeleteMessageService service() {
-        return new DeleteMessageService(messages, conversationMembers, media, Clock.fixed(now, ZoneOffset.UTC));
+        return new DeleteMessageService(
+                messages, conversationMembers, media, publisher, Clock.fixed(now, ZoneOffset.UTC));
     }
 
     @Test
@@ -258,6 +269,59 @@ class DeleteMessageServiceTest {
         assertThat(messages.deletes).isEmpty();
     }
 
+    // --- story 4.4 batch 2: the DELETE event goes out like a stored message ------------------------------------------
+
+    @Test
+    void aCommittedDeleteIsPublishedAsADeleteEventWithNoBodyAndNoDevice() {
+        messages.stored = Optional.of(message(MessageType.IMAGE, "amina", SENT, null));
+        messages.mediaKey = KEY;
+
+        service().deleteForEveryone("amina", CONVERSATION, 7);
+
+        // The REST call has no device: every device of the deleter gets the frame, none is skipped as the origin.
+        assertThat(published)
+                .containsExactly(new MessageStored(
+                        CONVERSATION, 9, "amina", null, "delete:7", "DELETE", null, 0, now, null, 7L));
+    }
+
+    @Test
+    void nothingIsPublishedForARepeatARefusalOrAFailedDelete() {
+        messages.stored = Optional.of(message(MessageType.TEXT, "amina", SENT, SENT.plusSeconds(1)));
+        service().deleteForEveryone("amina", CONVERSATION, 7);
+
+        messages.stored = Optional.of(message(MessageType.TEXT, "amina", SENT, null));
+        for (var outcome : List.of(
+                DeleteOutcome.ALREADY_DELETED,
+                DeleteOutcome.NOT_MEMBER,
+                DeleteOutcome.EVENT_KEY_TAKEN,
+                DeleteOutcome.BUSY)) {
+            messages.outcome = outcome;
+            try {
+                service().deleteForEveryone("amina", CONVERSATION, 7);
+            } catch (ConversationRuleException expected) {
+                // the refusal itself is covered elsewhere
+            }
+        }
+        messages.outcome = DeleteOutcome.DELETED;
+        assertNotFound("youssef", "not-an-id");
+        assertThatThrownBy(() -> service().deleteForEveryone("youssef", CONVERSATION, 7))
+                .isInstanceOf(ConversationRuleException.class);
+
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void aFailedPublishNeverFailsTheDeleteAndTheImageIsStillDiscarded() {
+        messages.stored = Optional.of(message(MessageType.IMAGE, "amina", SENT, null));
+        messages.mediaKey = KEY;
+        publishFailure = new IllegalStateException("kafka down");
+
+        assertThatCode(() -> service().deleteForEveryone("amina", CONVERSATION, 7))
+                .doesNotThrowAnyException();
+        assertThat(published).hasSize(1);
+        assertThat(discarded).containsExactly(KEY);
+    }
+
     private void assertNotFound(String me, String conversationId) {
         assertThatThrownBy(() -> service().deleteForEveryone(me, conversationId, 7))
                 .isInstanceOfSatisfying(ConversationRuleException.class, e -> {
@@ -298,6 +362,7 @@ class DeleteMessageServiceTest {
         Optional<Message> stored = Optional.empty();
         DeleteOutcome outcome = DeleteOutcome.DELETED;
         String mediaKey;
+        long eventSeq = 9;
         final List<String> deletes = new ArrayList<>();
 
         @Override
@@ -308,7 +373,9 @@ class DeleteMessageServiceTest {
         @Override
         public DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant at) {
             deletes.add(conversationId + "/" + targetSeq + "/" + senderId + "@" + at);
-            return new DeleteResult(outcome, outcome == DeleteOutcome.DELETED ? mediaKey : null);
+            return outcome == DeleteOutcome.DELETED
+                    ? new DeleteResult(outcome, mediaKey, eventSeq)
+                    : DeleteResult.of(outcome);
         }
 
         @Override

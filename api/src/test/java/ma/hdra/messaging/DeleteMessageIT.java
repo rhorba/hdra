@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,7 +39,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -449,28 +447,57 @@ class DeleteMessageIT {
                 .andExpect(status().isUnauthorized());
     }
 
-    // --- what history and sync do with them until batch 2 ----------------------------------------------------------
+    // --- batch 2: what history shows (sync: DeleteFanoutIT) ------------------------------------------------------
 
     @Test
-    void historyAndSyncPassTheTombstoneAndTheEventThroughWithoutABody() throws Exception {
+    void historyHidesTheEventAndShowsTheTombstoneAsDeletedWithNoBody() throws Exception {
         send(amina, "m-1", "oops");
         send(amina, "m-2", "still here");
         deleteMessage(amina, family, 1).andExpect(status().isNoContent());
 
         mvc.perform(get("/api/v1/conversations/{id}/messages", family).with(as(youssef)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.messages[0].seq").value(3))
-                .andExpect(jsonPath("$.messages[0].type").value("DELETE"))
-                .andExpect(jsonPath("$.messages[0].unreadable").value(true))
-                .andExpect(jsonPath("$.messages[1].body").value("still here"))
-                .andExpect(jsonPath("$.messages[2].seq").value(1))
-                .andExpect(jsonPath("$.messages[2].unreadable").value(true));
-        mvc.perform(post("/api/v1/sync")
-                        .with(as(youssef))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"cursors\":{\"" + family + "\":0}}"))
+                .andExpect(jsonPath("$.messages.length()").value(2))
+                .andExpect(jsonPath("$.messages[0].seq").value(2))
+                .andExpect(jsonPath("$.messages[0].body").value("still here"))
+                .andExpect(jsonPath("$.messages[0].deleted").value(false))
+                .andExpect(jsonPath("$.messages[0].targetSeq").doesNotExist())
+                .andExpect(jsonPath("$.messages[1].seq").value(1))
+                .andExpect(jsonPath("$.messages[1].type").value("TEXT"))
+                .andExpect(jsonPath("$.messages[1].deleted").value(true))
+                .andExpect(jsonPath("$.messages[1].unreadable").value(false))
+                .andExpect(jsonPath("$.messages[1].body").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.messages[1].media").doesNotExist())
+                .andExpect(jsonPath("$.nextBeforeSeq").isEmpty());
+    }
+
+    @Test
+    void hiddenEventsNeverShortenAHistoryPage() throws Exception {
+        send(amina, "m-1", "one");
+        send(amina, "m-2", "two");
+        send(amina, "m-3", "three");
+        deleteMessage(amina, family, 1).andExpect(status().isNoContent()); // event at 4
+        deleteMessage(amina, family, 2).andExpect(status().isNoContent()); // event at 5
+
+        // Newest first, the two events are the top of the range: the page still holds two messages.
+        mvc.perform(get("/api/v1/conversations/{id}/messages", family)
+                        .param("limit", "2")
+                        .with(as(youssef)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.conversations[0].messages.length()").value(3));
+                .andExpect(jsonPath("$.messages.length()").value(2))
+                .andExpect(jsonPath("$.messages[0].seq").value(3))
+                .andExpect(jsonPath("$.messages[1].seq").value(2))
+                .andExpect(jsonPath("$.messages[1].deleted").value(true))
+                .andExpect(jsonPath("$.nextBeforeSeq").value(2));
+        mvc.perform(get("/api/v1/conversations/{id}/messages", family)
+                        .param("limit", "2")
+                        .param("beforeSeq", "2")
+                        .with(as(youssef)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(1))
+                .andExpect(jsonPath("$.messages[0].seq").value(1))
+                .andExpect(jsonPath("$.messages[0].deleted").value(true))
+                .andExpect(jsonPath("$.nextBeforeSeq").isEmpty());
     }
 
     // --- helpers ----------------------------------------------------------------------------------------------------

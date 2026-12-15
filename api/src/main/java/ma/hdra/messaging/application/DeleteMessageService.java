@@ -2,9 +2,13 @@ package ma.hdra.messaging.application;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import ma.hdra.messaging.ConversationMembers;
 import ma.hdra.messaging.MediaObjects;
+import ma.hdra.messaging.MessageSender;
+import ma.hdra.messaging.MessageStored;
+import ma.hdra.messaging.domain.MessageType;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +27,11 @@ import org.springframework.stereotype.Service;
  *
  * <p>Once the transaction has committed, a deleted image's objects leave the store, best effort: a store failure is
  * logged and the delete still succeeds; the orphan media sweep (story 5.3) removes what is left.
+ *
+ * <p>Batch 2: the committed DELETE event is published as a {@link MessageStored}, like a sent message, so fan-out
+ * pushes it to every online device of every member. It has no {@code senderDeviceId}: the request comes over REST,
+ * which names no device, so none of the deleter's devices is skipped as the origin. A failed publish never fails the
+ * delete (SendMessageService's rule): the event is stored, and sync brings it to every device.
  */
 @Service
 public class DeleteMessageService {
@@ -35,18 +44,28 @@ public class DeleteMessageService {
     private final MessageRepository messages;
     private final ConversationMembers members;
     private final MediaObjects mediaObjects;
+    private final MessagePublisher publisher;
     private final Clock clock;
 
     @Autowired
-    DeleteMessageService(MessageRepository messages, ConversationMembers members, MediaObjects mediaObjects) {
-        this(messages, members, mediaObjects, Clock.systemUTC());
+    DeleteMessageService(
+            MessageRepository messages,
+            ConversationMembers members,
+            MediaObjects mediaObjects,
+            MessagePublisher publisher) {
+        this(messages, members, mediaObjects, publisher, Clock.systemUTC());
     }
 
     DeleteMessageService(
-            MessageRepository messages, ConversationMembers members, MediaObjects mediaObjects, Clock clock) {
+            MessageRepository messages,
+            ConversationMembers members,
+            MediaObjects mediaObjects,
+            MessagePublisher publisher,
+            Clock clock) {
         this.messages = messages;
         this.members = members;
         this.mediaObjects = mediaObjects;
+        this.publisher = publisher;
         this.clock = clock;
     }
 
@@ -81,7 +100,10 @@ public class DeleteMessageService {
         }
         var result = messages.deleteForEveryone(conversationId, seq, me, now);
         switch (result.outcome()) {
-            case DELETED -> discardMedia(result.mediaKey());
+            case DELETED -> {
+                publish(conversationId, seq, me, now, result.eventSeq());
+                discardMedia(result.mediaKey());
+            }
             case ALREADY_DELETED -> {}
             // Removed from the conversation between the check above and the write.
             case NOT_MEMBER -> throw ConversationRuleException.notFound();
@@ -90,6 +112,30 @@ public class DeleteMessageService {
                         "This message cannot be deleted for everyone: its delete key is already taken.");
             case BUSY ->
                 throw ConversationRuleException.unavailable("The message could not be deleted right now; try again.");
+        }
+    }
+
+    /** The event exactly as the repository stored it: no body, no key version, no device. */
+    private void publish(String conversationId, long targetSeq, String me, Instant at, long eventSeq) {
+        try {
+            publisher.publish(new MessageStored(
+                    conversationId,
+                    eventSeq,
+                    me,
+                    null,
+                    MessageSender.RESERVED_CLIENT_MSG_ID_PREFIX + targetSeq,
+                    MessageType.DELETE.name(),
+                    null,
+                    0,
+                    at,
+                    null,
+                    targetSeq));
+        } catch (RuntimeException e) {
+            log.warn(
+                    "publish failed: conversationId={} seq={} cause={}",
+                    conversationId,
+                    eventSeq,
+                    e.getClass().getSimpleName());
         }
     }
 
