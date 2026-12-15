@@ -167,3 +167,6 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: PR #21 (4.3) merged. 4.4 BALANCED chosen (delete as seq'd DELETE event); plan 4 batches confirmed. Batch 1 committed on feature/4.4-soft-delete: DELETE /api/v1/conversations/{id}/messages/{seq} (write class), one Mongo tx (tombstone + $inc + event), reserved "delete:" clientMsgId, M010 validator, Testcontainers Mongo replica set, S3 discard after commit (owner option A), late joiner 404, bounded retry → 503. Spec + quality PASS.
 - Next: Batch 1 open lows 1/3/4 (small, do first); Batch 2 (Kafka publish of DELETE event, live msg frame with targetSeq to all members' devices incl. sender's others, sync returns events + tombstones with deleted flag, history hides events; offline-device convergence IT); Batch 3 web; Batch 4 docs (incl. Kafka ciphertext retention, validator looseness, 5.3 thumb orphans, system-design route path), full verify -Xmx1g, PR + CI.
 - Not pushed (no VERIFY for 4.4). Do not merge Batch 1 alone: clients would show events/tombstones as unreadable.
+
+### [2026-12-15 10:00] SESSION_START
+- Resumed 4.4 (owner: "lets cook" = continue). Batch 1 open lows first, then Batch 2.

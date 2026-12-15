@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import ma.hdra.messaging.MessageSender;
 import ma.hdra.messaging.MessageSender.Result.Ack;
 import ma.hdra.messaging.application.MessageRepository;
@@ -290,8 +291,8 @@ class MongoMessageRepository implements MessageRepository {
      * <p>The retry loop is ours, not {@link ClientSession#withTransaction}'s: that one retries for up to 120 s, which
      * would hold the HTTP request as long. Here a TransientTransactionError (a WriteConflict with a concurrent delete or
      * send) reruns the whole transaction at most {@link #DELETE_ATTEMPTS} times with a short backoff, then answers
-     * BUSY; an UnknownTransactionCommitResult retries the commit {@link #COMMIT_ATTEMPTS} times; any other failure
-     * aborts and is thrown.
+     * BUSY; an UnknownTransactionCommitResult retries the commit {@link #COMMIT_ATTEMPTS} times, then answers BUSY; any
+     * other failure aborts and is thrown.
      *
      * <p>The conditional tombstone comes first and is the race guard: of two concurrent deletes, the second hits a
      * WriteConflict on the message, is retried, then matches nothing and writes nothing. It returns the message as it
@@ -305,26 +306,7 @@ class MongoMessageRepository implements MessageRepository {
     public DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant now) {
         try (var session = mongo.getMongoDatabaseFactory()
                 .getSession(ClientSessionOptions.builder().build())) {
-            for (int attempt = 1; ; attempt++) {
-                session.startTransaction(DELETE_TRANSACTION);
-                try {
-                    var result = deleteInTransaction(session, conversationId, targetSeq, senderId, now);
-                    commit(session);
-                    return result;
-                } catch (MongoException e) {
-                    abortQuietly(session);
-                    if (!e.hasErrorLabel(MongoException.TRANSIENT_TRANSACTION_ERROR_LABEL)) {
-                        throw e;
-                    }
-                    if (attempt == DELETE_ATTEMPTS) {
-                        return DeleteResult.of(DeleteOutcome.BUSY);
-                    }
-                    pause(attempt);
-                } catch (RuntimeException e) {
-                    abortQuietly(session);
-                    throw e;
-                }
-            }
+            return inTransaction(session, () -> deleteInTransaction(session, conversationId, targetSeq, senderId, now));
         } catch (NotMember e) {
             return DeleteResult.of(DeleteOutcome.NOT_MEMBER);
         } catch (MongoWriteException e) {
@@ -333,6 +315,37 @@ class MongoMessageRepository implements MessageRepository {
                 return DeleteResult.of(DeleteOutcome.EVENT_KEY_TAKEN);
             }
             throw e;
+        }
+    }
+
+    /**
+     * The retry loop of {@link #deleteForEveryone}, apart so each branch can be tested on a mocked session. A commit
+     * whose result is still unknown after {@link #COMMIT_ATTEMPTS} answers BUSY too: it may have happened, and the
+     * client's retry is safe because a second delete of the same message matches nothing and writes nothing.
+     */
+    static DeleteResult inTransaction(ClientSession session, Supplier<DeleteResult> work) {
+        for (int attempt = 1; ; attempt++) {
+            session.startTransaction(DELETE_TRANSACTION);
+            try {
+                var result = work.get();
+                commit(session);
+                return result;
+            } catch (MongoException e) {
+                abortQuietly(session);
+                if (e.hasErrorLabel(MongoException.UNKNOWN_TRANSACTION_COMMIT_RESULT_LABEL)) {
+                    return DeleteResult.of(DeleteOutcome.BUSY);
+                }
+                if (!e.hasErrorLabel(MongoException.TRANSIENT_TRANSACTION_ERROR_LABEL)) {
+                    throw e;
+                }
+                if (attempt == DELETE_ATTEMPTS) {
+                    return DeleteResult.of(DeleteOutcome.BUSY);
+                }
+                pause(attempt);
+            } catch (RuntimeException e) {
+                abortQuietly(session);
+                throw e;
+            }
         }
     }
 

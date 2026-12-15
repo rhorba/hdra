@@ -609,3 +609,6 @@
 ### [2026-12-14 17:55] [EXECUTE] — 4.4 Batch 1 done: quality re-review PASS (0 crit/high, 4 low); committed
 - Fixes in: S3 discard of full + thumb after commit (option A), late joiner → 404, manual bounded tx retry (4 attempts, maxCommitTime 2 s, BUSY → 503). Unit 93 + IT 56 green (DeleteMessageIT 18).
 - Open lows for next session: (1) exhausted UnknownTransactionCommitResult → raw 500 (map to BUSY/503); (3) unit test for retry/commit-retry branches with mocked ClientSession; (4) Retry-After on 503 (optional); (2) thumb written after discard → 5.3 sweep must cover thumbKeyOf orphans (doc).
+
+### [2026-12-15 10:15] [EXECUTE] — 4.4 Batch 1 open lows 1/3/4 closed; committed
+- L1: commit result still unknown after COMMIT_ATTEMPTS → BUSY (503), not raw 500 (retry safe: second delete writes nothing). L3: retry loop extracted to static inTransaction(session, work); DeleteTransactionLoopTest 11 (mocked ClientSession, every branch). L4: ConversationErrors adds Retry-After: 1 on 503; ConversationErrorsTest 2. Unit 30/30 green; DeleteMessageIT deferred to Batch 4 full verify (Docker Desktop not running). L2 (thumb orphans) stays a Batch 4 doc note.
