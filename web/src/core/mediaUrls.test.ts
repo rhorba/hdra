@@ -51,4 +51,45 @@ describe('MediaUrls', () => {
     expect(await early).toBe('stale')
     expect(await urls.get('c', 'm', 'full')).toBe('fresh')
   })
+
+  it('forget drops both variants of one image, so a deleted photo leaves no URL behind (4.4)', async () => {
+    let n = 0
+    const api = { mediaUrl: vi.fn(async () => ({ url: `u${++n}`, expiresAt: 600_000 })) }
+    const urls = new MediaUrls(api, () => 0)
+    await urls.get('c', 'm', 'thumb')
+    await urls.get('c', 'm', 'full')
+    await urls.get('c', 'other', 'thumb')
+
+    urls.forget('c', 'm')
+
+    expect(await urls.get('c', 'other', 'thumb')).toBe('u3')
+    expect(await urls.get('c', 'm', 'thumb')).toBe('u4')
+    expect(api.mediaUrl).toHaveBeenCalledTimes(4)
+  })
+
+  it('a request in flight when forget() runs is not cached when it answers (4.4)', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    let n = 0
+    const api = {
+      mediaUrl: vi.fn(async () => {
+        const url = `u${++n}`
+        if (n === 1) await gate
+        return { url, expiresAt: 600_000 }
+      }),
+    }
+    const urls = new MediaUrls(api, () => 0)
+    const first = urls.get('c', 'm', 'thumb')
+    await Promise.resolve()
+
+    urls.forget('c', 'm')
+    // A new ask after forget starts its own request, which the old one must not disturb.
+    const second = urls.get('c', 'm', 'thumb')
+    release()
+    expect(await first).toBe('u1')
+    expect(await second).toBe('u2')
+
+    expect(await urls.get('c', 'm', 'thumb')).toBe('u2')
+    expect(api.mediaUrl).toHaveBeenCalledTimes(2)
+  })
 })

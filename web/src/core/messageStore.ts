@@ -1,6 +1,20 @@
-import type { HdraDb, ReadStateRow, StoredMessage } from './db'
+import type { Table } from 'dexie'
+import {
+  isDeleteEvent,
+  type CursorRow,
+  type HdraDb,
+  type ReadStateRow,
+  type StoredMessage,
+} from './db'
 import type { ConversationSync, MessageView, ReceiptKind, SyncResponse } from './protocol'
 import { MAX_CURSORS, type SyncFetch } from './sync'
+
+/** The tables a store write changes, bound to its transaction. */
+interface Tx {
+  messages: Table<StoredMessage, [string, number]>
+  cursors: Table<CursorRow, string>
+  readState: Table<ReadStateRow, string>
+}
 
 /** Pages of one sync run before giving up until the next trigger (each page brings up to 1000 messages). */
 const MAX_PAGES = 20
@@ -30,6 +44,9 @@ export class MessageStore {
   private readonly fetchSync: SyncFetch
   private readonly me: string
   private readonly listeners = new Set<(conversationId: string) => void>()
+  private readonly mediaListeners = new Set<(conversationId: string, mediaId: string) => void>()
+  /** Images deleted in the running write, reported once it commits. */
+  private gone: Array<[conversationId: string, mediaId: string]> = []
   private readonly gaps = new Set<string>()
   /** `${conversationId}:${seq}` → when a sync first came back without it. */
   private readonly holes = new Map<string, number>()
@@ -51,19 +68,48 @@ export class MessageStore {
     return () => this.listeners.delete(listener)
   }
 
-  /** A live message or the ack of one of ours. A repeat is ignored; a gap starts a sync. */
+  /**
+   * Story 4.4: called when a held image is deleted, so its cached URLs and local preview can be released. Not called
+   * for an image stored already deleted: nothing of it was ever shown.
+   */
+  onMediaGone(listener: (conversationId: string, mediaId: string) => void): () => void {
+    this.mediaListeners.add(listener)
+    return () => this.mediaListeners.delete(listener)
+  }
+
+  /**
+   * A live message or the ack of one of ours. A repeat is ignored (it never undoes a delete); a gap starts a sync.
+   * A DELETE event is stored like any message, so it fills its seq.
+   */
   async receive(message: StoredMessage): Promise<void> {
     const gap = await this.serial(async () => {
-      const known = await this.db.messages.get([message.conversationId, message.seq])
-      if (!known) await this.db.messages.put(message)
-      const cursor = await this.advance(message.conversationId, 0)
-      if (!known) this.emit(message.conversationId)
+      const { changed, cursor } = await this.write(async (t) => ({
+        changed: await this.store(t, message.conversationId, [message]),
+        cursor: await this.advance(t, message.conversationId, 0),
+      }))
+      if (changed) this.emit(message.conversationId)
       return message.seq > cursor
     })
     if (gap) {
       this.gaps.add(message.conversationId)
       await this.requestSync('gaps')
     }
+  }
+
+  /**
+   * Story 4.4: the server took my delete (204). The DELETE event that follows does the same; whichever comes first
+   * wins and the other changes nothing.
+   */
+  markDeleted(conversationId: string, seq: number): Promise<void> {
+    return this.serial(async () => {
+      const changed = await this.write(async (t) => {
+        const row = await t.messages.get([conversationId, seq])
+        if (!row || row.deleted || isDeleteEvent(row)) return false
+        await this.bury(t, row)
+        return true
+      })
+      if (changed) this.emit(conversationId)
+    })
   }
 
   /** A receipt frame: cursors only rise; READ implies DELIVERED (system design §protocol). */
@@ -151,15 +197,17 @@ export class MessageStore {
   }
 
   private async apply(sync: ConversationSync, hadCursor: boolean): Promise<void> {
+    await this.write((t) => this.applyRows(t, sync, hadCursor))
+    this.emit(sync.conversationId)
+  }
+
+  private async applyRows(t: Tx, sync: ConversationSync, hadCursor: boolean): Promise<void> {
     const id = sync.conversationId
     const incoming = sync.messages.map((view) => fromView(id, view))
-    const held = await this.db.messages.bulkGet(
-      incoming.map((m) => [id, m.seq] as [string, number]),
-    )
-    await this.db.messages.bulkPut(incoming.filter((_, i) => !held[i]))
+    await this.store(t, id, incoming)
     const top = incoming.length > 0 ? incoming[incoming.length - 1].seq : 0
     const floor = !hadCursor && incoming.length > 0 ? incoming[0].seq - 1 : 0
-    let cursor = await this.advance(id, floor)
+    let cursor = await this.advance(t, id, floor)
     // Holes below the last message returned: legal once syncs have lacked them for the grace period.
     while (cursor < top) {
       const key = `${id}:${cursor + 1}`
@@ -170,23 +218,26 @@ export class MessageStore {
       }
       if (this.now() - since < HOLE_GRACE_MS) break
       this.holes.delete(key)
-      cursor = await this.advance(id, cursor + 1)
+      cursor = await this.advance(t, id, cursor + 1)
     }
-    const above = await this.db.messages
+    const above = await t.messages
       .where('[conversationId+seq]')
       .between([id, cursor + 1], [id, Infinity])
       .first()
     if (!above) this.gaps.delete(id)
-    await this.mergeReadState(id, sync.readState)
-    this.emit(id)
+    await this.mergeReadState(t, id, sync.readState)
   }
 
   /** Cursors only rise: a live receipt applied while this sync was in flight must not be undone by it. */
-  private async mergeReadState(conversationId: string, incoming: ConversationSync['readState']) {
-    const stored = await this.db.readState.get(conversationId)
+  private async mergeReadState(
+    t: Tx,
+    conversationId: string,
+    incoming: ConversationSync['readState'],
+  ) {
+    const stored = await t.readState.get(conversationId)
     const max = (a: number | null | undefined, b: number | null) =>
       a == null ? b : b == null ? a : Math.max(a, b)
-    await this.db.readState.put({
+    await t.readState.put({
       conversationId,
       myLastReadSeq: max(stored?.myLastReadSeq, incoming.myLastReadSeq),
       // The server's list is the current membership: a member who left drops out.
@@ -201,12 +252,81 @@ export class MessageStore {
     })
   }
 
+  /**
+   * Stores new messages of one conversation and applies deletes whatever the order (story 4.4): a message some held
+   * or incoming DELETE event targets is stored as a tombstone, and a held message an incoming event or tombstone
+   * deletes is buried. A held row is never overwritten otherwise. Returns whether any row changed.
+   */
+  private async store(t: Tx, conversationId: string, incoming: StoredMessage[]): Promise<boolean> {
+    if (incoming.length === 0) return false
+    const key = (seq: number) => [conversationId, seq] as [string, number]
+    const held = await t.messages.bulkGet(incoming.map((m) => key(m.seq)))
+    const seqs = incoming.map((m) => m.seq)
+    const events = await t.messages
+      .where('[conversationId+targetSeq]')
+      .between(key(Math.min(...seqs)), key(Math.max(...seqs)), true, true)
+      .toArray()
+    const targeted = new Set([...events, ...incoming].map((m) => m.targetSeq))
+    const fresh = incoming
+      .filter((_, i) => !held[i])
+      .map((m) => (m.deleted || (!isDeleteEvent(m) && targeted.has(m.seq)) ? tombstone(m) : m))
+    await t.messages.bulkPut(fresh)
+    let changed = fresh.length > 0
+    const doomed = new Set(
+      incoming.flatMap((m) =>
+        m.deleted ? [m.seq] : isDeleteEvent(m) && m.targetSeq !== undefined ? [m.targetSeq] : [],
+      ),
+    )
+    const rows = await t.messages.bulkGet([...doomed].map(key))
+    for (const row of rows) {
+      if (row && !row.deleted && !isDeleteEvent(row)) {
+        await this.bury(t, row)
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  /** Turns a held message into a tombstone; its image is reported gone once the write commits. */
+  private async bury(t: Tx, row: StoredMessage): Promise<void> {
+    await t.messages.put(tombstone(row))
+    if (row.media) this.gone.push([row.conversationId, row.media.id])
+  }
+
+  /**
+   * One Dexie read-write transaction over the tables the store changes, so the check-then-write of {@link store} and
+   * the cursor move are atomic across tabs too (serial() only orders this tab). The work gets the tables bound to the
+   * transaction: a native await between helpers can drop Dexie's implicit transaction zone. Only Dexie work may run
+   * inside; listeners are called after it commits.
+   */
+  private async write<T>(work: (t: Tx) => Promise<T>): Promise<T> {
+    this.gone = []
+    const result = await this.db.transaction(
+      'rw',
+      this.db.messages,
+      this.db.cursors,
+      this.db.readState,
+      (tx) =>
+        work({
+          messages: tx.table('messages'),
+          cursors: tx.table('cursors'),
+          readState: tx.table('readState'),
+        }),
+    )
+    const gone = this.gone
+    this.gone = []
+    for (const [conversationId, mediaId] of gone) {
+      for (const listener of this.mediaListeners) listener(conversationId, mediaId)
+    }
+    return result
+  }
+
   /** Raises the cursor to at least `floor`, then over every seq held right after it; returns the new cursor. */
-  private async advance(conversationId: string, floor: number): Promise<number> {
-    const before = await this.cursor(conversationId)
+  private async advance(t: Tx, conversationId: string, floor: number): Promise<number> {
+    const before = (await t.cursors.get(conversationId))?.seq ?? 0
     let cursor = Math.max(before, floor)
-    while (await this.db.messages.get([conversationId, cursor + 1])) cursor++
-    if (cursor > before) await this.db.cursors.put({ conversationId, seq: cursor })
+    while (await t.messages.get([conversationId, cursor + 1])) cursor++
+    if (cursor > before) await t.cursors.put({ conversationId, seq: cursor })
     return cursor
   }
 
@@ -228,9 +348,20 @@ function fromView(conversationId: string, view: MessageView): StoredMessage {
     seq: view.seq,
     senderId: view.senderId,
     clientMsgId: view.clientMsgId,
+    type: view.type,
     body: view.body,
     unreadable: view.unreadable,
     ts: Date.parse(view.createdAt),
     ...(view.media ? { media: view.media } : {}),
+    ...(view.targetSeq !== undefined && view.targetSeq !== null
+      ? { targetSeq: view.targetSeq }
+      : {}),
+    ...(view.deleted ? { deleted: true } : {}),
   }
+}
+
+/** Story 4.4: what is left of a deleted message: who sent it, when, and its type; never its body or image. */
+function tombstone(message: StoredMessage): StoredMessage {
+  const { media: _media, ...rest } = message
+  return { ...rest, body: null, unreadable: false, deleted: true }
 }

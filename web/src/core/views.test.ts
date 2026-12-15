@@ -132,6 +132,11 @@ describe('isUnread', () => {
     expect(isUnread(msg(3, ME), null, ME)).toBe(false)
     expect(isUnread(msg(1, 'salma'), undefined, ME)).toBe(true)
   })
+
+  it('never a DELETE event or a tombstone (4.4)', () => {
+    expect(isUnread({ ...msg(3, 'amina', null), type: 'DELETE', targetSeq: 1 }, 2, ME)).toBe(false)
+    expect(isUnread({ ...msg(3, 'amina', null), deleted: true }, 2, ME)).toBe(false)
+  })
 })
 
 describe('titles, names and previews', () => {
@@ -169,9 +174,31 @@ describe('titles, names and previews', () => {
       ),
     ).toBe('You: Photo')
   })
+
+  it('a deleted newest message says so, mine or not, never its body or photo (4.4)', () => {
+    expect(previewOf({ ...msg(1, 'amina', null), deleted: true }, ME)).toBe(
+      'This message was deleted',
+    )
+    expect(previewOf({ ...msg(1, ME, null), deleted: true, type: 'IMAGE' }, ME)).toBe(
+      'This message was deleted',
+    )
+  })
 })
 
 describe('chatItems', () => {
+  it('DELETE events never become a row; tombstones do (4.4)', () => {
+    const items = chatItems(
+      [
+        { ...msg(1, ME, null), deleted: true },
+        msg(2, 'amina'),
+        { ...msg(3, ME, null), type: 'DELETE', targetSeq: 1 },
+      ],
+      [],
+      ME,
+    )
+    expect(items.map((i) => i.key)).toEqual(['s1', 's2'])
+  })
+
   it('stored messages by seq, then queued sends by when they were written', () => {
     const queued: OutboxEntry[] = [
       { clientMsgId: 'q2', conversationId: 'g', body: 'b', createdAt: 20, state: 'failed' },

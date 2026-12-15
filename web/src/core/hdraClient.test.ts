@@ -81,6 +81,7 @@ describe('HdraClient', () => {
       seq: 1,
       senderId: 'youssef',
       clientMsgId: 'c1',
+      type: 'TEXT',
       body: 'salam',
       unreadable: false,
       ts: 1234,
@@ -115,6 +116,63 @@ describe('HdraClient', () => {
     const [mine, theirs] = await c.store.messages(CHAT)
     expect(mine).toMatchObject({ seq: 1, body: null, media })
     expect(theirs).toMatchObject({ seq: 2, body: null, media: { id: 'm2' } })
+    c.stop()
+  })
+
+  it('a live DELETE event buries the held image, releases its URLs, and is kept hidden (4.4)', async () => {
+    const c = client()
+    const forget = vi.spyOn(c.mediaUrls, 'forget')
+    const ws = await online(c)
+    const media = { id: 'm2', mime: 'image/jpeg', size: 1234, w: 800, h: 600 }
+    ws.receive({
+      type: 'msg',
+      conversationId: CHAT,
+      seq: 1,
+      senderId: 'amina',
+      clientMsgId: 'x',
+      messageType: 'IMAGE',
+      body: '',
+      serverTs: 11,
+      media,
+    })
+    ws.receive({
+      type: 'msg',
+      conversationId: CHAT,
+      seq: 2,
+      senderId: 'amina',
+      clientMsgId: 'delete:1',
+      messageType: 'DELETE',
+      body: '',
+      serverTs: 12,
+      targetSeq: 1,
+    })
+
+    await vi.waitFor(async () => expect(await c.store.cursor(CHAT)).toBe(2))
+    const [target, event] = await c.store.messages(CHAT)
+    expect(target).toMatchObject({ seq: 1, type: 'IMAGE', deleted: true, body: null })
+    expect(target.media).toBeUndefined()
+    expect(event).toMatchObject({ seq: 2, type: 'DELETE', targetSeq: 1, body: null })
+    expect(forget).toHaveBeenCalledWith(CHAT, 'm2')
+    c.stop()
+  })
+
+  it('deleteMessage asks the server and marks the message deleted on 204 (4.4)', async () => {
+    const c = client()
+    await c.store.receive({
+      conversationId: CHAT,
+      seq: 1,
+      senderId: 'youssef',
+      clientMsgId: 'c1',
+      type: 'TEXT',
+      body: 'oops',
+      unreadable: false,
+      ts: 1,
+    })
+
+    expect(await c.deleteMessage(CHAT, 1)).toBe('deleted')
+
+    expect(api.deletes).toEqual([`${CHAT}/1`])
+    expect((await c.store.messages(CHAT))[0]).toMatchObject({ deleted: true, body: null })
     c.stop()
   })
 

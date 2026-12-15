@@ -80,6 +80,7 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
           media={media}
           onRetryUpload={(id) => client.uploads.retry(id)}
           onDismissUpload={(id) => client.uploads.dismiss(id)}
+          onDelete={(seq) => client.deleteMessage(conversationId, seq)}
         />
       )}
       <Composer

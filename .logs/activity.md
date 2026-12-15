@@ -627,3 +627,20 @@
 
 ### [2026-12-15 12:40] [EXECUTE] — 4.4 Batch 2 done: quality PASS (0 crit/high, 4 low); committed
 - Fixed L2 (history tombstone body asserted null, not just empty); DeleteMessageIT 19/19. Open: L1 member who joined between target and event receives DELETE for a message they never saw (small leak) → recommend Batch 3 client ignores unknown targets + Batch 4 doc; L3 commit-then-transient retry returns ALREADY_DELETED, live push lost, sync repairs → Batch 4 doc; L4 merge gate: no merge before Batch 3 (current web shows events/tombstones as empty bubbles).
+
+### [2026-12-15 12:50] [EXECUTE] — 4.4 Batch 3 (web) started; dispatching cts:implementer
+
+### [2026-12-15 13:30] [EXECUTE] — 4.4 Batch 3 implemented; spec review dispatched
+- Implementer: vitest 223/223, coverage 97.51% stmts / 95.42% branches, tsc + oxlint clean. Dexie v3 ([conversationId+targetSeq] index), order-independent delete apply in messageStore, deleteMessage.ts (canDelete + outcome mapping), MessageList delete control with inline confirm. Deviations: no web history loader; events don't reorder list; no "You:" on deleted preview; button doesn't auto-hide at 1 h. Side effect: prettier rewrote CRLF on 12 untouched files (no content diff); repo-wide prettier --check red locally on CRLF files (no .gitattributes).
+
+### [2026-12-15 13:45] [EXECUTE] — 4.4 Batch 3: spec PASS (round 1); quality review dispatched
+- Reviewer re-ran vitest 223/223, coverage 97.59% stmts, tsc/oxlint clean, prettier clean on 22 changed files. Non-blocking notes: markDeleted throwing after 204 → 'try-again' message; button past 1 h until re-render (declared); no web history loader (declared).
+
+### [2026-12-15 14:30] [EXECUTE] — 4.4 Batch 3: quality PASS (0 crit/high; 1 medium, 4 low); fixes sent back
+- Reviewer (resumed after usage limit): tsc/oxlint clean, vitest 223/223; Dexie v3 upgrade safe; held-row rule not a regression; serial() prevents in-tab races. Sent back: M1 focus lost after confirm (return to button on failure, stable target on success); L2 in-flight URL re-cached after forget; L3 204 + markDeleted failure → 'deleted'; L4 wrap store+advance in one Dexie rw transaction if simple. L5 button past 1 h accepted (server 409).
+
+### [2026-12-15 15:00] [EXECUTE] — 4.4 Batch 3 review fixes in; quality re-review dispatched
+- M1 focus (fail → button, success → own li tabIndex=-1), L2 per-key in-flight record in mediaUrls, L3 204 wins over local failure, L4 store/advance/markDeleted/apply in one Dexie rw tx (helpers take tx-bound tables after PrematureCommitError). vitest 226/226; coverage 97.63% (--maxWorkers=2; default workers hit 2–7 load timeouts on this low-RAM machine); tsc/oxlint clean. Re-review because L4 restructured messageStore.
+
+### [2026-12-15 15:30] [EXECUTE] — 4.4 Batch 3 done: quality re-review PASS (0 crit/high, 2 low); committed
+- Reviewer: no non-Dexie awaits inside write() (no PrematureCommitError risk), tx scope covers messages/cursors/readState, media notices after commit, behaviour unchanged beyond atomicity. vitest 226/226 (--maxWorkers=2), tsc/oxlint clean. Open lows → Batch 4: L1 in-memory holes/gaps not rolled back on tx abort (repair delayed, no corruption); L2 focus on body while "Deleting…" shows.

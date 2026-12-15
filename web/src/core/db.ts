@@ -8,12 +8,29 @@ export interface StoredMessage {
   seq: number
   senderId: string
   clientMsgId: string | null
+  /**
+   * The server's message type: TEXT, IMAGE or, story 4.4, DELETE. Rows stored before 4.4 have none and are TEXT, or
+   * IMAGE when they carry media.
+   */
+  type?: string
   body: string | null
   unreadable: boolean
   /** epoch ms */
   ts: number
   /** Story 4.1: set on IMAGE messages; never a URL (those are short-lived credentials, fetched when shown). */
   media?: MediaRef
+  /** Story 4.4: deleted for everyone; body and media are gone. */
+  deleted?: boolean
+  /**
+   * Story 4.4, DELETE events only: the seq they deleted. The event is kept, never shown, so its seq counts toward the
+   * cursor and a target that arrives after it is still stored deleted.
+   */
+  targetSeq?: number
+}
+
+/** Story 4.4: a DELETE event is stored for the cursor and for ordering, never shown or counted. */
+export function isDeleteEvent(message: StoredMessage): boolean {
+  return message.type === 'DELETE'
 }
 
 /** A send waiting for its ack (ADR-5): retried with the same clientMsgId until acked or refused. */
@@ -69,6 +86,11 @@ export class HdraDb extends Dexie {
       meta: 'key',
     })
     this.version(2).stores({ conversations: 'id' })
+    // Story 4.4: find the DELETE event for a seq. Rows without targetSeq (everything but events) are not indexed, so
+    // existing data needs no upgrade.
+    this.version(3).stores({
+      messages: '[conversationId+seq], conversationId, [conversationId+targetSeq]',
+    })
   }
 }
 

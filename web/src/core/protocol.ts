@@ -50,6 +50,8 @@ export interface MsgFrame {
   serverTs: number
   /** IMAGE only (story 4.1). */
   media?: MediaRef
+  /** DELETE only (story 4.4): the seq deleted; the body is empty. */
+  targetSeq?: number
 }
 
 export type ServerFrame =
@@ -103,6 +105,10 @@ export interface MessageView {
   createdAt: string
   /** IMAGE only (story 4.1). */
   media?: MediaRef
+  /** DELETE only (story 4.4): the seq deleted. */
+  targetSeq?: number
+  /** Story 4.4: a tombstone (original type, no body, no media); always present. */
+  deleted: boolean
 }
 
 export interface MemberCursor {

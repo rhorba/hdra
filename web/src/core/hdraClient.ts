@@ -4,6 +4,7 @@ import { ChatSocket, type SocketStatus } from './chatSocket'
 import type { ClientConfig } from './config'
 import { ConversationsRepo } from './conversations'
 import { HdraDb, deviceId } from './db'
+import { deleteForEveryone, type DeleteOutcome } from './deleteMessage'
 import { ImageUploads, type ImageUploadsDeps } from './mediaUpload'
 import { MediaUrls } from './mediaUrls'
 import { MessageStore } from './messageStore'
@@ -69,6 +70,11 @@ export class HdraClient {
         this.receipts.noteChange(conversationId)
         void this.conversations.ensure(conversationId).catch(() => undefined)
       }),
+      // Story 4.4: a deleted photo keeps no URL or local preview.
+      this.store.onMediaGone((conversationId, mediaId) => {
+        this.mediaUrls.forget(conversationId, mediaId)
+        this.uploads.forgetPreview(mediaId)
+      }),
     )
   }
 
@@ -124,6 +130,11 @@ export class HdraClient {
     return this.uploads.send(conversationId, file)
   }
 
+  /** Story 4.4: delete one of my messages for everyone; the outcome is for the screen to show. */
+  deleteMessage(conversationId: string, seq: number): Promise<DeleteOutcome> {
+    return deleteForEveryone({ api: this.api, store: this.store }, conversationId, seq)
+  }
+
   private async handle(frame: ServerFrame): Promise<void> {
     switch (frame.type) {
       case 'authenticated':
@@ -141,6 +152,7 @@ export class HdraClient {
             seq: frame.seq,
             senderId: this.me,
             clientMsgId: entry.clientMsgId,
+            type: entry.media ? 'IMAGE' : 'TEXT',
             body: entry.media ? null : entry.body,
             unreadable: false,
             ts: frame.serverTs,
@@ -158,10 +170,13 @@ export class HdraClient {
           seq: frame.seq,
           senderId: frame.senderId,
           clientMsgId: frame.clientMsgId,
-          body: frame.media ? null : frame.body,
+          type: frame.messageType,
+          // An IMAGE or a DELETE event (story 4.4) has an empty body: nothing to keep.
+          body: frame.media || frame.messageType === 'DELETE' ? null : frame.body,
           unreadable: false,
           ts: frame.serverTs,
           ...(frame.media ? { media: frame.media } : {}),
+          ...(frame.targetSeq !== undefined ? { targetSeq: frame.targetSeq } : {}),
         })
         return
       case 'receipt':

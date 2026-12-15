@@ -63,7 +63,24 @@ export function view(seq: number, senderId = 'amina'): MessageView {
     body: `m${seq}`,
     unreadable: false,
     createdAt: new Date(1_000 * seq).toISOString(),
+    deleted: false,
   }
+}
+
+/** Story 4.4: the event that `senderId` deleted `targetSeq`, as sync returns it (no body). */
+export function deleteView(seq: number, targetSeq: number, senderId = 'amina'): MessageView {
+  return {
+    ...view(seq, senderId),
+    clientMsgId: `delete:${targetSeq}`,
+    type: 'DELETE',
+    body: null,
+    targetSeq,
+  }
+}
+
+/** Story 4.4: a deleted message as sync returns it: original type, no body, no media. */
+export function tombstoneView(seq: number, senderId = 'amina', type = 'TEXT'): MessageView {
+  return { ...view(seq, senderId), type, body: null, deleted: true }
 }
 
 export function syncOf(
@@ -123,6 +140,10 @@ export class FakeApi implements HdraApi {
   presigns: Array<{ conversationId: string; mime: string; size: number }> = []
   mediaCalls: string[] = []
   failNext: Error | null = null
+  /** Story 4.4: `${conversationId}/${seq}` per DELETE asked. */
+  deletes: string[] = []
+  /** Story 4.4: how each DELETE answers, in order: an error to throw, else 204. */
+  deleteAnswers: Array<Error | Promise<void>> = []
 
   async conversations(): Promise<ConversationView[]> {
     this.listCalls++
@@ -177,5 +198,12 @@ export class FakeApi implements HdraApi {
   ): Promise<MediaUrl> {
     this.mediaCalls.push(`${conversationId}/${mediaId}/${variant}`)
     return { url: `https://s3.test/${mediaId}/${variant}`, expiresAt: Date.now() + 600_000 }
+  }
+
+  async deleteMessage(conversationId: string, seq: number): Promise<void> {
+    this.deletes.push(`${conversationId}/${seq}`)
+    const answer = this.deleteAnswers.shift()
+    if (answer instanceof Error) throw answer
+    await answer
   }
 }
