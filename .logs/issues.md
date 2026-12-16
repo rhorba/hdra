@@ -183,3 +183,8 @@
 - Tests: api 317 unit + 270 IT passed, 0 failed (full verify, -Xmx1g); web 183 passed, tsc/oxlint/prettier clean
 - Security: pass — spec + quality reviews PASS on all three batches (0 critical/high); no user id in logs/429 bodies/close reasons (tested); fail-open documented (security §7); known gaps listed there
 - Status: pass
+
+### [2026-12-16 10:40] [VERIFY] — story 4.4 delete for everyone (batches 1-4)
+- Tests: api 367 unit + 297 IT passed, 0 failed (mvnw verify, -Xmx1g); web 227/227 (vitest --maxWorkers=2); tsc, oxlint, prettier (repo-wide) clean
+- Security: pass — new logs carry ids and exception class names only; no dependency changes; npm audit 0; MembershipAuthzIT covers the new route; accepted gaps documented in security §8
+- Status: pass

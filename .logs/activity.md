@@ -646,3 +646,7 @@
 - Reviewer: no non-Dexie awaits inside write() (no PrematureCommitError risk), tx scope covers messages/cursors/readState, media notices after commit, behaviour unchanged beyond atomicity. vitest 226/226 (--maxWorkers=2), tsc/oxlint clean. Open lows → Batch 4: L1 in-memory holes/gaps not rolled back on tx abort (repair delayed, no corruption); L2 focus on body while "Deleting…" shows.
 
 ### [2026-12-16 09:00] [EXECUTE] — 4.4 Batch 4 started (owner OK incl. push + PR)
+
+### [2026-12-16 10:00] [EXECUTE] — 4.4 Batch 4 tasks done (inline: small edits + docs)
+- Web L1: hole/gap bookkeeping staged in the Dexie write, kept only after commit (GapRepair test added; fails on old code: 7 vs 5). Web L2: focus moves to "Deleting…" status (DeleteForEveryone test). .gitattributes `* text=auto eol=lf` (*.cmd crlf); working tree refreshed, repo-wide prettier clean locally. Commit 05e7453 (fix(web)).
+- Docs c59a9c5: security §8 (rules + accepted gaps), database M010 + rule 7 + §6 Dexie client store, system design route/frame/flow + 5.3 thumb orphans.
