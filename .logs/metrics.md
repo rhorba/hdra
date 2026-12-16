@@ -29,3 +29,4 @@
 - [2026-12-14] Coverage: 96.53% — api lines (JaCoCo merged unit + IT; instructions 97.76%), story 4.3, 317 unit + 270 IT; web lines 98.66% (183 tests)
 - [2026-12-16] Coverage: 96% — story 4.4, api line 96.69% (JaCoCo, unit + IT); web statements 97.74% / branches 95.48%
 - [2026-12-16] Coverage: n/a — test-only fix (flaky IT id); main code unchanged since 96.69% api / 97.74% web
+- [2026-12-16] Coverage: n/a — e2e test and CI workflow only, no app code

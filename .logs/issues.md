@@ -194,3 +194,8 @@
 - Fix: fixed id "aaaa…" in that test only. Tests: MongoConversationKeyStoreIT 8/8; spotless clean
 - Security: pass — test-only change
 - Status: pass
+
+### [2026-12-16 13:05] [VERIFY] — S4 delete e2e scenario + CI video upload (pre-push)
+- Tests: e2e tsc (tsconfig.e2e) clean, oxlint + prettier clean, Playwright lists the new test; scenario itself runs only in CI (Nuzul stack holds local ports, owner decision 2026-12-12) — CI result logged after push
+- Security: pass — test + workflow only; upload-artifact pinned to the same SHA already used
+- Status: pass
