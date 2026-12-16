@@ -31,6 +31,8 @@ class SyncServiceTest {
     final List<SyncView> views = new ArrayList<>();
     final Map<String, List<Long>> stored = new HashMap<>();
     final Set<Long> unreadable = new java.util.HashSet<>();
+    /** Story 4.4: seqs stored as something other than a plain TEXT message. */
+    final Map<Long, Message> special = new HashMap<>();
 
     final SyncService sync = new SyncService(new FakeConversations(), new FakeMessages(), new FakeCipher());
 
@@ -193,6 +195,58 @@ class SyncServiceTest {
         assertThat(c.messages().get(1).body()).isNull();
     }
 
+    /** Story 4.4: a device offline during a delete learns of it here, from its old cursor. */
+    @Test
+    void aTombstoneAndItsDeleteEventComeBackMarkedAsSuchNotUnreadable() {
+        var id = conversation(5, cursors(ME, 0, null, null), cursors("youssef", 0, null, null));
+        special.put(
+                2L,
+                new Message(
+                        id,
+                        2,
+                        "youssef",
+                        "phone",
+                        "m-2",
+                        MessageType.IMAGE,
+                        new byte[0],
+                        0,
+                        Instant.EPOCH,
+                        null,
+                        null,
+                        Instant.EPOCH.plusSeconds(30)));
+        special.put(
+                5L,
+                new Message(
+                        id,
+                        5,
+                        "youssef",
+                        null,
+                        "delete:2",
+                        MessageType.DELETE,
+                        new byte[0],
+                        0,
+                        Instant.EPOCH.plusSeconds(30),
+                        null,
+                        2L,
+                        null));
+
+        var c = only(sync.sync(ME, Map.of(id, 1L)).conversations());
+
+        assertThat(seqs(c)).as("the event counts as a message").containsExactly(2L, 3L, 4L, 5L);
+        assertThat(c.messages()).extracting(Entry::unreadable).containsOnly(false);
+        var tombstone = c.messages().getFirst();
+        assertThat(tombstone.type()).isEqualTo(MessageType.IMAGE);
+        assertThat(tombstone.deleted()).isTrue();
+        assertThat(tombstone.body()).isNull();
+        assertThat(tombstone.media()).isNull();
+        var event = c.messages().getLast();
+        assertThat(event.type()).isEqualTo(MessageType.DELETE);
+        assertThat(event.targetSeq()).isEqualTo(2L);
+        assertThat(event.body()).isNull();
+        assertThat(event.deleted()).isFalse();
+        assertThat(c.hasMore()).isFalse();
+    }
+
     @Test
     void aConversationTheCallerLeftMeanwhileIsSkipped() {
         // The store matched the caller, but the members list read back no longer has them.
@@ -277,16 +331,18 @@ class SyncServiceTest {
             return stored.get(conversationId).stream()
                     .filter(seq -> seq > afterSeq)
                     .limit(limit)
-                    .map(seq -> new Message(
-                            conversationId,
-                            seq,
-                            "youssef",
-                            "phone",
-                            "m-" + seq,
-                            MessageType.TEXT,
-                            new byte[] {seq.byteValue()},
-                            unreadable.contains(seq) ? 0 : 1,
-                            Instant.EPOCH))
+                    .map(seq -> special.containsKey(seq)
+                            ? special.get(seq)
+                            : new Message(
+                                    conversationId,
+                                    seq,
+                                    "youssef",
+                                    "phone",
+                                    "m-" + seq,
+                                    MessageType.TEXT,
+                                    new byte[] {seq.byteValue()},
+                                    unreadable.contains(seq) ? 0 : 1,
+                                    Instant.EPOCH))
                     .toList();
         }
 
@@ -317,6 +373,16 @@ class SyncServiceTest {
 
         @Override
         public boolean failMedia(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<Message> find(String conversationId, long seq) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant now) {
             throw new UnsupportedOperationException();
         }
     }

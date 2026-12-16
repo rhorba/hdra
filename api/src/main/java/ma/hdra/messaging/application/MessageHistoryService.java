@@ -13,6 +13,9 @@ import org.springframework.stereotype.Service;
 /**
  * Story 1.5: a member's history, newest first, only messages sent after they joined (database doc §3.6). Non-members
  * and unknown ids get NOT_FOUND alike (security doc §1).
+ *
+ * <p>Story 4.4: history never shows DELETE events (the repository leaves them out of the page query, so pages stay
+ * full); a deleted message shows as a tombstone. Sync shows both.
  */
 @Service
 public class MessageHistoryService {
@@ -20,8 +23,12 @@ public class MessageHistoryService {
     private static final Logger log = LoggerFactory.getLogger(MessageHistoryService.class);
 
     /**
-     * One message as its reader sees it. {@code body} is null exactly when {@code unreadable}. {@code media} is set for
-     * IMAGE messages only (story 4.1), in the same shape as the live {@code msg} frame.
+     * One message as its reader sees it. {@code media} is set for IMAGE messages only (story 4.1), in the same shape as
+     * the live {@code msg} frame.
+     *
+     * <p>Story 4.4: {@code body} is null when {@code unreadable} (a body that would not open), and also for a DELETE
+     * event ({@code targetSeq} set: the seq it deleted) and a tombstone ({@code deleted}, its original type kept, no
+     * media). Neither of those is unreadable: there is nothing to decrypt.
      */
     public record Entry(
             long seq,
@@ -31,13 +38,38 @@ public class MessageHistoryService {
             String body,
             boolean unreadable,
             Instant createdAt,
-            MessageStored.Media media) {
+            MessageStored.Media media,
+            Long targetSeq,
+            boolean deleted) {
+
+        /** A message as sent: not a DELETE event, not deleted. */
+        public Entry(
+                long seq,
+                String senderId,
+                String clientMsgId,
+                MessageType type,
+                String body,
+                boolean unreadable,
+                Instant createdAt,
+                MessageStored.Media media) {
+            this(seq, senderId, clientMsgId, type, body, unreadable, createdAt, media, null, false);
+        }
 
         /** Plaintext is never logged (database doc §3.4): the body shows by length only. */
         @Override
         public String toString() {
+            String content;
+            if (targetSeq != null) {
+                content = "targetSeq=" + targetSeq;
+            } else if (deleted) {
+                content = "deleted";
+            } else if (body == null) {
+                content = "unreadable";
+            } else {
+                content = "body=" + body.length() + " chars";
+            }
             return "Entry[seq=" + seq + ", senderId=" + senderId + ", clientMsgId=" + clientMsgId + ", type=" + type
-                    + ", " + (unreadable ? "unreadable" : "body=" + body.length() + " chars") + "]";
+                    + ", " + content + "]";
         }
     }
 
@@ -85,8 +117,25 @@ public class MessageHistoryService {
         return new Page(entries, next);
     }
 
-    /** Story 3.1 shares this with sync: one unreadable body never hides the rest. */
+    /**
+     * Story 3.1 shares this with sync: one unreadable body never hides the rest. Story 4.4: a DELETE event and a
+     * tombstone have no body; the cipher is not asked, and they are not unreadable.
+     */
     static Entry read(BodyCipher cipher, Message m) {
+        if (m.hasNoBody()) {
+            boolean event = m.type() == MessageType.DELETE;
+            return new Entry(
+                    m.seq(),
+                    m.senderId(),
+                    m.clientMsgId(),
+                    m.type(),
+                    null,
+                    false,
+                    m.createdAt(),
+                    null,
+                    event ? m.targetSeq() : null,
+                    !event);
+        }
         String body = null;
         try {
             body = cipher.open(m.conversationId(), m.bodyEnc(), m.keyVersion());

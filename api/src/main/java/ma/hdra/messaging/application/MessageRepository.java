@@ -24,6 +24,9 @@ public interface MessageRepository {
     /**
      * At most {@code limit} messages with {@code afterSeq < seq < beforeSeq}, highest seq first. Seq may have gaps
      * (database doc §3.5): a page is whatever exists in the range, never "the next N numbers".
+     *
+     * <p>Story 4.4: DELETE events are left out, in the query itself, so a page is still {@code limit} long when there
+     * are that many other messages in the range; history never shows the events, only the tombstones they made.
      */
     List<Message> findPage(String conversationId, long afterSeq, long beforeSeq, int limit);
 
@@ -39,4 +42,43 @@ public interface MessageRepository {
 
     /** Story 4.1: the message's media becomes FAILED, only while it is PENDING. */
     boolean failMedia(String conversationId, long seq);
+
+    /** Story 4.4: the message with this seq, if there is one. */
+    Optional<Message> find(String conversationId, long seq);
+
+    /**
+     * Story 4.4, in one transaction: tombstone {@code senderId}'s TEXT or IMAGE message {@code targetSeq} (set
+     * {@code deletedAt}, drop the body and media), claim the next seq with {@code $inc lastSeq} matched on membership as
+     * {@link #nextSeq} does, and insert the DELETE event under that seq. All of it or none of it is written.
+     */
+    DeleteResult deleteForEveryone(String conversationId, long targetSeq, String senderId, Instant now);
+
+    /**
+     * {@code mediaKey}: the store key the deleted IMAGE pointed at, read from the message inside the transaction before
+     * the tombstone dropped it. Set only for DELETED, and only when the message had media. {@code eventSeq}: the seq
+     * the DELETE event was stored under, for DELETED only (0 otherwise); the rest of the event is what the caller
+     * passed in, and {@link DeleteMessageService} publishes it.
+     */
+    record DeleteResult(DeleteOutcome outcome, String mediaKey, long eventSeq) {
+
+        public static DeleteResult of(DeleteOutcome outcome) {
+            return new DeleteResult(outcome, null, 0);
+        }
+    }
+
+    enum DeleteOutcome {
+        /** The tombstone and the event were written. */
+        DELETED,
+        /** The message was already deleted, by an earlier request or one that won a race: nothing was written. */
+        ALREADY_DELETED,
+        /** The sender is no longer a member: nothing was written. */
+        NOT_MEMBER,
+        /**
+         * The event's dedupe key is held by a message the sender stored before the prefix was reserved: nothing was
+         * written.
+         */
+        EVENT_KEY_TAKEN,
+        /** The transaction kept conflicting with concurrent writes and gave up: nothing was written; try again. */
+        BUSY
+    }
 }

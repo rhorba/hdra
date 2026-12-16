@@ -11,6 +11,12 @@ public interface MessageSender {
     int MAX_BODY_CHARS = 4_000;
     int MAX_CLIENT_MSG_ID_CHARS = 64;
 
+    /**
+     * Story 4.4: the server keys each DELETE event {@code delete:<targetSeq>} in the dedupe index, so a send whose
+     * {@code clientMsgId} starts with this is INVALID: it could block a delete, or be acked with the event's seq.
+     */
+    String RESERVED_CLIENT_MSG_ID_PREFIX = "delete:";
+
     /** Story 4.1: largest width or height an image may claim. */
     int MAX_IMAGE_SIDE = 16_384;
 

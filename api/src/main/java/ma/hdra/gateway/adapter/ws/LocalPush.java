@@ -1,6 +1,7 @@
 package ma.hdra.gateway.adapter.ws;
 
 import java.util.List;
+import java.util.Optional;
 import ma.hdra.messaging.MessageBodies;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,12 +11,16 @@ import org.springframework.web.socket.TextMessage;
 /**
  * The last hop: this node's share of a delivery becomes {@code msg}, {@code receipt} or {@code typing} frames on its own sockets.
  * A message body is opened here, once, in memory only (ADR-4). A body that does not open is skipped; the client finds
- * the seq gap and syncs.
+ * the seq gap and syncs. Story 4.4: a DELETE event has no body to open; it goes out with an empty one and its
+ * {@code targetSeq}.
  */
 @Component
 class LocalPush {
 
     private static final Logger log = LoggerFactory.getLogger(LocalPush.class);
+
+    /** {@code MessageType.DELETE}: the domain enum is the messaging module's own, the event carries its name. */
+    private static final String DELETE = "DELETE";
 
     private final SessionRegistry sessions;
     private final MessageBodies bodies;
@@ -47,7 +52,9 @@ class LocalPush {
             return;
         }
         var event = payload.event();
-        var body = bodies.open(event.conversationId(), event.bodyEnc(), event.keyVersion());
+        var body = DELETE.equals(event.messageType())
+                ? Optional.of("")
+                : bodies.open(event.conversationId(), event.bodyEnc(), event.keyVersion());
         if (body.isEmpty()) {
             log.warn(
                     "push skipped, unreadable body: conversationId={} seq={} keyVersion={}",
@@ -64,7 +71,8 @@ class LocalPush {
                 event.messageType(),
                 body.get(),
                 event.createdAt().toEpochMilli(),
-                event.media())));
+                event.media(),
+                event.targetSeq())));
         send(payload.targets(), frame);
     }
 

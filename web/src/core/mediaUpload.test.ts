@@ -263,4 +263,16 @@ describe('ImageUploads', () => {
     await vi.waitFor(() => expect(uploads.list('conv')[0]?.state).toBe('failed'))
     expect(uploads.previewOf('m1')).toBeUndefined()
   })
+
+  it('forgetPreview revokes the local preview of a deleted photo; an unknown id is a no-op (4.4)', async () => {
+    const { uploads, urls } = setup()
+    await uploads.send('conv', new Blob(['raw']))
+    await vi.waitFor(() => expect(uploads.previewOf('m1')).toBe('blob:preview'))
+
+    uploads.forgetPreview('m1')
+    uploads.forgetPreview('m1')
+
+    expect(uploads.previewOf('m1')).toBeUndefined()
+    expect(urls.revoke).toHaveBeenCalledTimes(1)
+  })
 })

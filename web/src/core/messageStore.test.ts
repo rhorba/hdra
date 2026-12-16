@@ -38,6 +38,7 @@ describe('MessageStore', () => {
         seq: 41,
         senderId: 'amina',
         clientMsgId: 'c-41',
+        type: 'TEXT',
         body: 'm41',
         unreadable: false,
         ts: 41_000,

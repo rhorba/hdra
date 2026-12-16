@@ -1,6 +1,7 @@
-import { useEffect, useRef, type UIEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type UIEvent } from 'react'
+import { canDelete, type DeleteOutcome } from '../core/deleteMessage'
 import type { Upload } from '../core/mediaUpload'
-import { chatItems, displaySize, nameOf, tickOf, type ChatItem } from '../core/views'
+import { DELETED_TEXT, chatItems, displaySize, nameOf, tickOf, type ChatItem } from '../core/views'
 import { Photo, type MediaSource } from './ImageBubble'
 import type { ChatData } from './queries'
 import { Ticks } from './Ticks'
@@ -19,6 +20,10 @@ export interface MessageListProps {
   media?: MediaSource
   onRetryUpload?: (id: string) => void
   onDismissUpload?: (id: string) => void
+  /** Story 4.4: delete one of my messages for everyone; without it no delete action is offered. */
+  onDelete?: (seq: number) => Promise<DeleteOutcome>
+  /** The device clock, for the one-hour delete window (the server is the judge). */
+  now?: () => number
 }
 
 const NO_MEDIA: MediaSource = {
@@ -84,6 +89,106 @@ function UploadBubble({
   )
 }
 
+const DELETE_ERROR: Record<Exclude<DeleteOutcome, 'deleted'>, string> = {
+  'too-late': 'This message can no longer be deleted.',
+  failed: 'Could not delete this message.',
+  'try-again': 'Could not delete right now. Try again.',
+}
+
+/**
+ * Story 4.4: "Delete for everyone" on my own bubble, with a confirm step. Not optimistic: it shows "Deleting…" until
+ * the server answers; on success the bubble becomes a tombstone and this unmounts, so focus moves to the bubble; on a
+ * failure it returns to the action. On hover-capable screens it shows on hover or focus; on touch screens always.
+ */
+function DeleteAction({ onDelete }: { onDelete: () => Promise<DeleteOutcome> }) {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'pending'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const wrapper = useRef<HTMLDivElement>(null)
+  const pending = useRef<HTMLParagraphElement>(null)
+  const refocus = useRef(false)
+
+  useEffect(() => {
+    if (step === 'confirm') cancel.current?.focus()
+    // The confirm button just unmounted: keep focus on the action instead of letting it fall to the page.
+    if (step === 'pending') pending.current?.focus()
+    if (step === 'idle' && refocus.current) {
+      refocus.current = false
+      opener.current?.focus()
+    }
+  }, [step])
+
+  function back() {
+    refocus.current = true
+    setStep('idle')
+  }
+
+  async function confirm() {
+    // Taken now: the bubble (its list item) outlives this action, which is gone once the tombstone renders.
+    const bubble = wrapper.current?.closest('li')
+    setStep('pending')
+    setError(null)
+    const outcome = await onDelete()
+    if (outcome === 'deleted') {
+      bubble?.focus()
+      return
+    }
+    setError(DELETE_ERROR[outcome])
+    back()
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') back()
+  }
+
+  return (
+    <div ref={wrapper} className="mt-0.5 text-right text-[13px]">
+      {step === 'idle' && (
+        <button
+          ref={opener}
+          type="button"
+          onClick={() => setStep('confirm')}
+          aria-label="Delete for everyone"
+          className="text-on-own-muted underline opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100"
+        >
+          Delete
+        </button>
+      )}
+      {step === 'confirm' && (
+        <div
+          role="group"
+          aria-label="Delete for everyone?"
+          onKeyDown={onKeyDown}
+          className="flex items-center justify-end gap-3"
+        >
+          <span>Delete for everyone?</span>
+          <button
+            type="button"
+            onClick={() => void confirm()}
+            className="font-medium text-on-own-danger underline"
+          >
+            Delete
+          </button>
+          <button ref={cancel} type="button" onClick={back} className="text-on-own-muted underline">
+            Cancel
+          </button>
+        </div>
+      )}
+      {step === 'pending' && (
+        <p ref={pending} tabIndex={-1} className="text-on-own-muted outline-none">
+          Deleting…
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="font-medium text-on-own-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** UI doc: `role="log"` with polite announcements; own bubbles saffron on the right, others sand on the left. */
 export function MessageList({
   data,
@@ -93,6 +198,8 @@ export function MessageList({
   media = NO_MEDIA,
   onRetryUpload = () => undefined,
   onDismissUpload = () => undefined,
+  onDelete,
+  now = Date.now,
 }: MessageListProps) {
   const items = chatItems(data.messages, data.queued, me, uploads)
   const end = useRef<HTMLLIElement>(null)
@@ -149,11 +256,22 @@ export function MessageList({
       )
     }
     const { message, mine } = item
-    const text = message.unreadable ? 'This message could not be decrypted.' : (message.body ?? '')
-    const photo = !message.unreadable && message.media
+    const muted = message.deleted || message.unreadable
+    const text = message.deleted
+      ? DELETED_TEXT
+      : message.unreadable
+        ? 'This message could not be decrypted.'
+        : (message.body ?? '')
+    const photo = !muted && message.media
     const sender = nameOf(data.conversation, message.senderId)
+    const deletable = onDelete !== undefined && canDelete(message, me, now())
     return (
-      <li key={item.key} className={mine ? 'flex justify-end' : 'flex justify-start'}>
+      <li
+        key={item.key}
+        // Mine can take focus from script only: where focus lands after a delete (4.4).
+        tabIndex={mine ? -1 : undefined}
+        className={mine ? 'group flex justify-end' : 'flex justify-start'}
+      >
         <div
           className={
             mine
@@ -175,7 +293,7 @@ export function MessageList({
           ) : (
             <p
               className={
-                message.unreadable
+                muted
                   ? `italic ${mine ? 'text-on-own-muted' : 'text-muted'}`
                   : 'whitespace-pre-wrap break-words'
               }
@@ -189,6 +307,7 @@ export function MessageList({
             <time dateTime={new Date(message.ts).toISOString()}>{TIME.format(message.ts)}</time>
             {mine && <Ticks tick={tickOf(message.seq, data.conversation, data.readState, me)} />}
           </p>
+          {deletable && <DeleteAction onDelete={() => onDelete(message.seq)} />}
         </div>
       </li>
     )

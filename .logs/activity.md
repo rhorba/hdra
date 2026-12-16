@@ -592,3 +592,78 @@
 
 ### [2026-12-14 15:00] [CI] — PR #21 run 49272101101 (re-run): GREEN
 - All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.
+
+### [2026-12-14 15:40] [PLAN] — 4.4: 4 batches confirmed (API+tx; fan-out/sync/history; web; docs+ship)
+
+### [2026-12-14 15:40] [EXECUTE] — 4.4 Batch 1 started; dispatching cts:implementer
+
+### [2026-12-14 16:10] [EXECUTE] — 4.4 Batch 1 implemented; spec review dispatched
+- Implementer: unit 111 + IT 137 green (DeleteMessageIT 13). Deviations: Testcontainers Mongo now .withReplicaSet() (was standalone; comment said otherwise); M010 validator migration (DELETE, targetSeq, deletedAt). Tx via ClientSession.withTransaction (driver retries). Noticed: client can squat clientMsgId "delete:<seq>" and block own delete (500); late-joiner gets 403 not 404; withTransaction retries up to 120 s.
+
+### [2026-12-14 16:45] [EXECUTE] — 4.4 Batch 1: spec FAIL round 1 (reserved clientMsgId) → fixed, re-review dispatched
+- Fix: shared prefix constant "delete:" rejected on send (INVALID, before findAck); dedupe-index collision in delete tx → 409 EVENT_KEY_TAKEN with rollback. Unit 48 + IT 35 green (DeleteMessageIT 15).
+
+### [2026-12-14 17:15] [EXECUTE] — 4.4 Batch 1: spec PASS (round 2), quality PASS (0 crit/high; 1 medium, 5 low); fixes sent back
+- M1 deleted image viewable → option A (owner): best-effort S3 delete of full + thumb after commit via MediaObjects SPI. L2 late joiner pre-join seq → 404. L3 bound tx retry (maxCommitTime + short retry → 503). L4 Kafka ciphertext retention, L6 validator looseness → Batch 4 docs. L5 events lack meaning → Batch 2 before merge.
+
+### [2026-12-14 17:55] [EXECUTE] — 4.4 Batch 1 done: quality re-review PASS (0 crit/high, 4 low); committed
+- Fixes in: S3 discard of full + thumb after commit (option A), late joiner → 404, manual bounded tx retry (4 attempts, maxCommitTime 2 s, BUSY → 503). Unit 93 + IT 56 green (DeleteMessageIT 18).
+- Open lows for next session: (1) exhausted UnknownTransactionCommitResult → raw 500 (map to BUSY/503); (3) unit test for retry/commit-retry branches with mocked ClientSession; (4) Retry-After on 503 (optional); (2) thumb written after discard → 5.3 sweep must cover thumbKeyOf orphans (doc).
+
+### [2026-12-15 10:15] [EXECUTE] — 4.4 Batch 1 open lows 1/3/4 closed; committed
+- L1: commit result still unknown after COMMIT_ATTEMPTS → BUSY (503), not raw 500 (retry safe: second delete writes nothing). L3: retry loop extracted to static inTransaction(session, work); DeleteTransactionLoopTest 11 (mocked ClientSession, every branch). L4: ConversationErrors adds Retry-After: 1 on 503; ConversationErrorsTest 2. Unit 30/30 green; DeleteMessageIT deferred to Batch 4 full verify (Docker Desktop not running). L2 (thumb orphans) stays a Batch 4 doc note.
+
+### [2026-12-15 10:30] [EXECUTE] — 4.4 Batch 2 started (owner: yes, Docker Desktop started); dispatching cts:implementer
+- Brief: publish DELETE event to hdra.chat.messages after commit (MessageStored + targetSeq), fan-out msg frame with targetSeq to all members' devices incl. sender's other devices, sync returns events + tombstones (deleted flag), history hides events and shows tombstones as deleted; offline-device convergence IT.
+
+### [2026-12-15 11:05] [EXECUTE] — 4.4 Batch 2 implemented; spec review dispatched
+- Implementer: unit 367/367; DeleteFanoutIT 3, DeleteMessageIT 19, MembershipAuthzIT 11 green; GatewayIT 1 timeout under machine load (Nuzul k6 running), 21/21 alone. Deviations: DeleteResult carries eventSeq only; MessageView.deleted always present. Noticed: no server preview; lastSeq-based unread counts would count events; mixed-version rollout drops live DELETE (sync repairs), unknown-field tolerance unverified.
+
+### [2026-12-15 11:40] [EXECUTE] — 4.4 Batch 2: spec FAIL round 1 (1 finding) → sent back
+- Reviewer re-ran 9 unit classes + DeleteFanoutIT 3/3 + DeleteMessageIT 19/19 green; all criteria met except 5(d): old-JSON compatibility only unit-tested with a default JsonMapper. Sent back: IT with the injected Spring mapper (pre-4.4 TEXT event reaches a device) + unknown-field tolerance check (rolling-deploy risk).
+
+### [2026-12-15 12:10] [EXECUTE] — 4.4 Batch 2: spec PASS (round 2); quality review dispatched
+- Implementer added DeleteFanoutIT tests: pre-4.4 TEXT event (no targetSeq) via real topic + Spring mapper reaches a device; consumers' mapper tolerates unknown fields (rolling-deploy concern closed; old node still drops live DELETE push, sync repairs → Batch 4 doc). DeleteFanoutIT 5/5, MessageStoredTest 9/9.
+
+### [2026-12-15 12:40] [EXECUTE] — 4.4 Batch 2 done: quality PASS (0 crit/high, 4 low); committed
+- Fixed L2 (history tombstone body asserted null, not just empty); DeleteMessageIT 19/19. Open: L1 member who joined between target and event receives DELETE for a message they never saw (small leak) → recommend Batch 3 client ignores unknown targets + Batch 4 doc; L3 commit-then-transient retry returns ALREADY_DELETED, live push lost, sync repairs → Batch 4 doc; L4 merge gate: no merge before Batch 3 (current web shows events/tombstones as empty bubbles).
+
+### [2026-12-15 12:50] [EXECUTE] — 4.4 Batch 3 (web) started; dispatching cts:implementer
+
+### [2026-12-15 13:30] [EXECUTE] — 4.4 Batch 3 implemented; spec review dispatched
+- Implementer: vitest 223/223, coverage 97.51% stmts / 95.42% branches, tsc + oxlint clean. Dexie v3 ([conversationId+targetSeq] index), order-independent delete apply in messageStore, deleteMessage.ts (canDelete + outcome mapping), MessageList delete control with inline confirm. Deviations: no web history loader; events don't reorder list; no "You:" on deleted preview; button doesn't auto-hide at 1 h. Side effect: prettier rewrote CRLF on 12 untouched files (no content diff); repo-wide prettier --check red locally on CRLF files (no .gitattributes).
+
+### [2026-12-15 13:45] [EXECUTE] — 4.4 Batch 3: spec PASS (round 1); quality review dispatched
+- Reviewer re-ran vitest 223/223, coverage 97.59% stmts, tsc/oxlint clean, prettier clean on 22 changed files. Non-blocking notes: markDeleted throwing after 204 → 'try-again' message; button past 1 h until re-render (declared); no web history loader (declared).
+
+### [2026-12-15 14:30] [EXECUTE] — 4.4 Batch 3: quality PASS (0 crit/high; 1 medium, 4 low); fixes sent back
+- Reviewer (resumed after usage limit): tsc/oxlint clean, vitest 223/223; Dexie v3 upgrade safe; held-row rule not a regression; serial() prevents in-tab races. Sent back: M1 focus lost after confirm (return to button on failure, stable target on success); L2 in-flight URL re-cached after forget; L3 204 + markDeleted failure → 'deleted'; L4 wrap store+advance in one Dexie rw transaction if simple. L5 button past 1 h accepted (server 409).
+
+### [2026-12-15 15:00] [EXECUTE] — 4.4 Batch 3 review fixes in; quality re-review dispatched
+- M1 focus (fail → button, success → own li tabIndex=-1), L2 per-key in-flight record in mediaUrls, L3 204 wins over local failure, L4 store/advance/markDeleted/apply in one Dexie rw tx (helpers take tx-bound tables after PrematureCommitError). vitest 226/226; coverage 97.63% (--maxWorkers=2; default workers hit 2–7 load timeouts on this low-RAM machine); tsc/oxlint clean. Re-review because L4 restructured messageStore.
+
+### [2026-12-15 15:30] [EXECUTE] — 4.4 Batch 3 done: quality re-review PASS (0 crit/high, 2 low); committed
+- Reviewer: no non-Dexie awaits inside write() (no PrematureCommitError risk), tx scope covers messages/cursors/readState, media notices after commit, behaviour unchanged beyond atomicity. vitest 226/226 (--maxWorkers=2), tsc/oxlint clean. Open lows → Batch 4: L1 in-memory holes/gaps not rolled back on tx abort (repair delayed, no corruption); L2 focus on body while "Deleting…" shows.
+
+### [2026-12-16 09:00] [EXECUTE] — 4.4 Batch 4 started (owner OK incl. push + PR)
+
+### [2026-12-16 10:00] [EXECUTE] — 4.4 Batch 4 tasks done (inline: small edits + docs)
+- Web L1: hole/gap bookkeeping staged in the Dexie write, kept only after commit (GapRepair test added; fails on old code: 7 vs 5). Web L2: focus moves to "Deleting…" status (DeleteForEveryone test). .gitattributes `* text=auto eol=lf` (*.cmd crlf); working tree refreshed, repo-wide prettier clean locally. Commit 05e7453 (fix(web)).
+- Docs c59a9c5: security §8 (rules + accepted gaps), database M010 + rule 7 + §6 Dexie client store, system design route/frame/flow + 5.3 thumb orphans.
+
+### [2026-12-16 10:50] [SHIP] — story 4.4 delete for everyone
+- Summary: feature/4.4-soft-delete pushed (e092e9c..chore(logs) verify); PR https://github.com/rhorba/hdra/pull/22. VERIFY pass, coverage api 96.69% / web 97.74%.
+- Status: complete pending CI (monitoring)
+
+### [2026-12-16 11:05] [CI] — PR #22 run 49759142375: RED
+- api verify: MongoConversationKeyStoreIT.neverPrintsTheWrappedBytes failed — random ObjectId hex contained "42" (flaky, pre-existing since 4.2). e2e, web, security green; images skipped. Fixing.
+
+### [2026-12-16 11:25] [SHIP] — PR #22 flaky-test fix pushed
+- Summary: feature/4.4-soft-delete, test(messaging) pin id; CI re-running.
+- Status: complete pending CI
+
+### [2026-12-16 11:45] [CI] — PR #22 run 49760850119: RED (transient)
+- api verify, web, security green (flaky IT fixed). e2e + images failed resolving Maven plugins: Maven Central HTTP 429 (same transient as PR #21). Re-ran failed jobs.
+
+### [2026-12-16 12:00] [CI] — PR #22 run 49760850119 (re-run): GREEN
+- All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.

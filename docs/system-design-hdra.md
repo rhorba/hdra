@@ -93,7 +93,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | S→C | `authenticated {userId}` (reply to a valid `auth`) · `error {code}` for a bad frame after auth: `MALFORMED`, `UNKNOWN_TYPE`, `INVALID`, `ALREADY_AUTHENTICATED` |
 | C→S | `send {clientMsgId, conversationId, messageType, body}` for TEXT, or `send {clientMsgId, conversationId, messageType: IMAGE, mediaId, w, h}` (story 4.1; no `body`; `mediaId` from presign, `w`/`h` ≥ 1 are the client's claim until the thumbnail job measures them) (`messageType`: `type` is the frame discriminator; `body` 1–4000 chars, not blank; `clientMsgId` ≤ 64) |
 | S→C | `ack {clientMsgId, seq, serverTs}` (`serverTs` epoch ms) · `error {clientMsgId, code}`: `NOT_MEMBER` (also an unknown conversation), `RATE_LIMITED`, `UNAVAILABLE` (retry with the same clientMsgId) |
-| S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs, media?}` (story 2.1; to every online device of every member except the sending device, which has the ack). IMAGE carries an empty `body` and `media {id, mime, size, w, h}` (story 4.1; `id` is the media id, never the store key; history and sync carry the same `media`) |
+| S→C | `msg {conversationId, seq, senderId, clientMsgId, messageType, body, serverTs, media?}` (story 2.1; to every online device of every member except the sending device, which has the ack). IMAGE carries an empty `body` and `media {id, mime, size, w, h}` (story 4.1; `id` is the media id, never the store key; history and sync carry the same `media`). DELETE (story 4.4) carries `targetSeq` and an empty `body`, and goes to every device of every member, the deleter's included (the request came over REST, from no device) |
 | C→S | `receipt {conversationId, upToSeq, kind: DELIVERED|READ}` (story 2.2; `upToSeq` ≥ 1; no reply; a non-member or `upToSeq` above `lastSeq` changes nothing) |
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device). Unordered between nodes and against `msg`: clients apply it with max() per (conversation, user, kind), READ raising delivered too, and accept a seq they have not received yet |
 | C→S | `typing {conversationId}` (story 2.3; ephemeral, no reply; a non-member's is dropped silently) |
@@ -107,7 +107,7 @@ Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame b
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
 `GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `GET /users?q&limit` · `POST /media/presign` ·
 `GET /media/{conversationId}/{mediaId}?variant=full|thumb → {url, expiresAt}` (story 4.1; JSON, not a 302, because an `<img>` cannot carry a bearer token; `thumb` falls back to `full` until a thumbnail exists) ·
-`POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /messages/{id}` (soft delete for everyone, within 1 h)
+`POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /conversations/{id}/messages/{seq}` (story 4.4: the sender deletes for everyone within 1 h; 204, also when already deleted; 404/403/409; 503 + `Retry-After` when busy; see the flow below and security doc §8)
 
 Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
 
@@ -181,6 +181,13 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 5. The laptop shows the message and sends `receipt DELIVERED upTo 42`. The sender sees ✓✓.
 6. Youssef's phone reconnects an hour later and calls `sync {conv: 41}`, which returns seq 42. Nothing is lost and nothing arrives out of order.
 
+### Flow: Amina deletes "Salam" (seq 42) for everyone (story 4.4)
+1. Phone → `DELETE /api/v1/conversations/{id}/messages/42`. Checks: member and seq ≥ join point (else 404), sender (403), TEXT/IMAGE within 1 h (409).
+2. One transaction: seq 42 becomes a tombstone (body and media removed, `deletedAt` set), `lastSeq` → 57, DELETE event `{seq 57, targetSeq 42}` inserted. Then 204; an image's objects leave the store after the commit.
+3. The event is published as `MessageStored` like any message; fan-out pushes `msg {messageType: DELETE, targetSeq: 42}` to every online device of every member, Amina's phone included.
+4. Each client stores the event (it fills seq 57 for the cursor, never shown) and turns 42 into "This message was deleted". If the event arrives before 42 itself, 42 is stored already deleted.
+5. A device offline during all this gets both by sync: 42 with `deleted: true` and the event 57. History never returns the event.
+
 ---
 
 ## Step 4 — Scale and reliability
@@ -205,7 +212,7 @@ A DB dump alone reveals no message text.
 
 ### Sharding and cleanup (designed; demo is a single replica set)
 Shard `messages` by hashed `conversationId`, so a conversation's history stays on one shard and history queries hit one shard. A hot giant group is the limit, and the 256-member cap bounds it.
-Nightly Spring Batch jobs hard-delete soft-deleted messages after 30 days, remove orphan media with no message after 24 h. Key re-wrap on master rotation runs in-process (story 4.2) while `HDRA_MASTER_KEY_PREVIOUS` is set.
+Nightly Spring Batch jobs hard-delete soft-deleted messages after 30 days, remove orphan media with no message after 24 h (full images and `{key}-thumb` thumbnails: a thumbnail can be written after a delete removed its image, story 4.4). Key re-wrap on master rotation runs in-process (story 4.2) while `HDRA_MASTER_KEY_PREVIOUS` is set.
 
 ### Observability
 OpenTelemetry traces span WebSocket frame → Mongo → Kafka → fan-out → push, with `traceId` carried in the Kafka headers.

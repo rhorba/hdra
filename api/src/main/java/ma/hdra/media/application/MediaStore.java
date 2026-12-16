@@ -47,6 +47,9 @@ public interface MediaStore {
     /** Story 4.1, the thumbnail job: stores {@code bytes} under {@code key}, replacing any object there. */
     void put(String key, byte[] bytes, String contentType);
 
+    /** Story 4.4: removes the object under {@code key}; nothing stored there is not an error (S3 DELETE semantics). */
+    void delete(String key);
+
     /** The object is larger than the caller allowed. Permanent for that object. */
     final class TooLargeException extends RuntimeException {
 

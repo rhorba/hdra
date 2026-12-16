@@ -12,8 +12,6 @@ export class MediaUrls {
   private readonly now: () => number
   private readonly held = new Map<string, MediaUrl>()
   private readonly inFlight = new Map<string, Promise<MediaUrl>>()
-  /** Bumped by clear(): an answer to a request sent before it is not kept. */
-  private generation = 0
 
   constructor(api: Pick<HdraApi, 'mediaUrl'>, now: () => number = Date.now) {
     this.api = api
@@ -26,23 +24,33 @@ export class MediaUrls {
     if (held && held.expiresAt - this.now() > URL_MARGIN_MS) return held.url
     let flight = this.inFlight.get(key)
     if (!flight) {
-      const generation = this.generation
-      flight = this.api
+      // Kept only while it is still the request on record: clear() and forget() take it off.
+      const current = (): boolean => this.inFlight.get(key) === mine
+      const mine: Promise<MediaUrl> = this.api
         .mediaUrl(conversationId, mediaId, variant)
         .then((url) => {
-          if (generation === this.generation) this.held.set(key, url)
+          if (current()) this.held.set(key, url)
           return url
         })
         .finally(() => {
-          if (generation === this.generation) this.inFlight.delete(key)
+          if (current()) this.inFlight.delete(key)
         })
-      this.inFlight.set(key, flight)
+      this.inFlight.set(key, mine)
+      flight = mine
     }
     return (await flight).url
   }
 
+  /** Story 4.4: the image was deleted; drop its URLs (both variants) so nothing keeps a credential to it. */
+  forget(conversationId: string, mediaId: string): void {
+    for (const variant of ['full', 'thumb'] as const) {
+      const key = `${conversationId}/${mediaId}/${variant}`
+      this.held.delete(key)
+      this.inFlight.delete(key)
+    }
+  }
+
   clear(): void {
-    this.generation++
     this.held.clear()
     this.inFlight.clear()
   }

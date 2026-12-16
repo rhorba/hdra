@@ -1,6 +1,12 @@
 import Dexie from 'dexie'
 import type { ConversationView } from '../core/api'
-import type { HdraDb, OutboxEntry, ReadStateRow, StoredMessage } from '../core/db'
+import {
+  isDeleteEvent,
+  type HdraDb,
+  type OutboxEntry,
+  type ReadStateRow,
+  type StoredMessage,
+} from '../core/db'
 import { conversationTitle, isUnread, previewOf } from '../core/views'
 
 export interface ConversationSummary {
@@ -27,7 +33,11 @@ export async function conversationSummaries(
   const rows = await Promise.all(
     conversations.map(async (conversation) => {
       const state = await db.readState.get(conversation.id)
-      const last = await range(db, conversation.id, 0).last()
+      // Story 4.4: a DELETE event is never the newest message shown; its tombstone may be.
+      const last = await range(db, conversation.id, 0)
+        .reverse()
+        .filter((m) => !isDeleteEvent(m))
+        .first()
       // Counted, not loaded: a never-read conversation can hold its whole history (3.3 review).
       const unread = await range(db, conversation.id, state?.myLastReadSeq ?? 0)
         .filter((m) => isUnread(m, state?.myLastReadSeq, me))

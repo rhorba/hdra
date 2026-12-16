@@ -184,6 +184,14 @@ export class ImageUploads {
     this.emit()
   }
 
+  /** Story 4.4: the photo was deleted for everyone; release its local preview. */
+  forgetPreview(mediaId: string): void {
+    const url = this.previews.get(mediaId)
+    if (url === undefined) return
+    this.previews.delete(mediaId)
+    this.urls.revoke(url)
+  }
+
   /** Signing out: forget every preview. */
   stop(): void {
     for (const controller of this.running.values()) controller.abort()

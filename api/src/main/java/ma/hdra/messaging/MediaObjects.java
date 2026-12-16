@@ -21,4 +21,13 @@ public interface MediaObjects {
      * @throws RuntimeException when the store cannot be reached; the caller answers UNAVAILABLE
      */
     Optional<Attached> verify(String conversationId, String mediaId);
+
+    /**
+     * Story 4.4: the IMAGE message whose object is at {@code key} (an {@link Attached#key()}) was deleted for everyone,
+     * so its image and its thumbnail leave the store. A thumbnail not made yet, or an object already gone, is not an
+     * error.
+     *
+     * @throws RuntimeException when the store cannot be reached or fails
+     */
+    void discard(String key);
 }

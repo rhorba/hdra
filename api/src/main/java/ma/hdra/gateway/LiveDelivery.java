@@ -10,7 +10,10 @@ import ma.hdra.receipts.ReceiptAdvanced;
  */
 public interface LiveDelivery {
 
-    /** A stored message; the sending device has the ack. */
+    /**
+     * A stored message; the sending device has the ack. Story 4.4: a DELETE event has no sending device (it came over
+     * REST), so every device of every user here gets it, the deleter's included.
+     */
     void deliver(MessageStored event, Collection<String> userIds);
 
     /** Story 2.2: a cursor that moved; the reporting device is skipped, the reporter's other devices are not. */

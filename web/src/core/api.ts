@@ -26,16 +26,26 @@ export interface UserSummary {
 /** GET /api/v1/conversations returns at most this many (ConversationController). */
 export const MAX_CONVERSATIONS = 100
 
-/** A non-2xx answer; `detail` is the RFC 9457 problem detail when the server sent one. */
+/**
+ * A non-2xx answer; `detail` is the RFC 9457 problem detail when the server sent one, `retryAfterMs` the Retry-After
+ * header when it is a number of seconds (story 4.4).
+ */
 export class ApiError extends Error {
   readonly status: number
   readonly detail: string | null
+  readonly retryAfterMs: number | null
 
-  constructor(status: number, detail: string | null) {
+  constructor(status: number, detail: string | null, retryAfterMs: number | null = null) {
     super(detail ?? `Request failed: ${status}`)
     this.status = status
     this.detail = detail
+    this.retryAfterMs = retryAfterMs
   }
+}
+
+function retryAfterMs(response: Response): number | null {
+  const value = response.headers.get('Retry-After')
+  return value !== null && /^\d+$/.test(value.trim()) ? Number(value) * 1_000 : null
 }
 
 /**
@@ -65,6 +75,8 @@ export interface HdraApi {
   searchUsers(q: string, signal?: AbortSignal): Promise<UserSummary[]>
   presign(conversationId: string, mime: string, size: number): Promise<UploadTarget>
   mediaUrl(conversationId: string, mediaId: string, variant: MediaVariant): Promise<MediaUrl>
+  /** Story 4.4: delete my message for everyone; resolves on 204 (also when it was already deleted). */
+  deleteMessage(conversationId: string, seq: number): Promise<void>
 }
 
 export function restApi(
@@ -86,8 +98,9 @@ export function restApi(
       } catch {
         // not a problem document
       }
-      throw new ApiError(response.status, detail)
+      throw new ApiError(response.status, detail, retryAfterMs(response))
     }
+    if (response.status === 204) return undefined as T
     return (await response.json()) as T
   }
 
@@ -113,5 +126,9 @@ export function restApi(
       call(
         `/api/v1/media/${encodeURIComponent(conversationId)}/${encodeURIComponent(mediaId)}?variant=${variant}`,
       ),
+    deleteMessage: (conversationId, seq) =>
+      call(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages/${seq}`, {
+        method: 'DELETE',
+      }),
   }
 }

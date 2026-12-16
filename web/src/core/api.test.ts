@@ -87,4 +87,38 @@ describe('restApi', () => {
     expect(await api.mediaUrl('c 1', 'm/1', 'thumb')).toEqual({ url: 'g', expiresAt: 2 })
     expect(fetchImpl.mock.calls[1][0]).toBe('/api/v1/media/c%201/m%2F1?variant=thumb')
   })
+
+  it('deletes a message for everyone: DELETE with the ids encoded, 204 has no body (4.4)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+
+    await expect(restApi('', tokens, fetchImpl).deleteMessage('c 1', 7)).resolves.toBeUndefined()
+    expect(fetchImpl.mock.calls[0]).toEqual([
+      '/api/v1/conversations/c%201/messages/7',
+      expect.objectContaining({ method: 'DELETE' }),
+    ])
+  })
+
+  it('keeps Retry-After in seconds on an error, else null (4.4)', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 503, headers: { 'Retry-After': '2' } }))
+      .mockResolvedValueOnce(
+        new Response('{}', { status: 429, headers: { 'Retry-After': 'soon' } }),
+      )
+      .mockResolvedValueOnce(json({ detail: 'Too old.' }, 409))
+    const api = restApi('', tokens, fetchImpl)
+
+    await expect(api.deleteMessage('c', 1)).rejects.toMatchObject({
+      status: 503,
+      retryAfterMs: 2_000,
+    })
+    await expect(api.deleteMessage('c', 1)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    })
+    await expect(api.deleteMessage('c', 1)).rejects.toMatchObject({
+      status: 409,
+      retryAfterMs: null,
+    })
+  })
 })

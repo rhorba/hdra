@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import ma.hdra.messaging.MessageStored;
 import ma.hdra.messaging.application.ConversationService;
+import ma.hdra.messaging.application.DeleteMessageService;
 import ma.hdra.messaging.application.MessageHistoryService;
 import ma.hdra.messaging.domain.Conversation;
 import ma.hdra.messaging.domain.ConversationType;
@@ -25,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,11 +34,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * System design §REST: {@code POST /conversations}, {@code GET /conversations}, {@code PATCH .../members},
- * {@code GET .../messages}.
+ * {@code GET .../messages}, {@code DELETE .../messages/{seq}}.
  */
 @RestController
 @RequestMapping("/api/v1/conversations")
@@ -86,7 +89,9 @@ class ConversationController {
             String body,
             boolean unreadable,
             Instant createdAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long targetSeq,
+            boolean deleted) {
 
         static MessageView of(MessageHistoryService.Entry e) {
             return new MessageView(
@@ -97,13 +102,16 @@ class ConversationController {
                     e.body(),
                     e.unreadable(),
                     e.createdAt(),
-                    e.media());
+                    e.media(),
+                    e.targetSeq(),
+                    e.deleted());
         }
 
         /** Plaintext is never logged (database doc §3.4). */
         @Override
         public String toString() {
-            return "MessageView[seq=" + seq + ", senderId=" + senderId + ", unreadable=" + unreadable + "]";
+            return "MessageView[seq=" + seq + ", senderId=" + senderId + ", unreadable=" + unreadable
+                    + (targetSeq == null ? "" : ", targetSeq=" + targetSeq) + (deleted ? ", deleted" : "") + "]";
         }
     }
 
@@ -117,11 +125,17 @@ class ConversationController {
 
     private final ConversationService service;
     private final MessageHistoryService history;
+    private final DeleteMessageService deletes;
     private final UserDirectory users;
 
-    ConversationController(ConversationService service, MessageHistoryService history, UserDirectory users) {
+    ConversationController(
+            ConversationService service,
+            MessageHistoryService history,
+            DeleteMessageService deletes,
+            UserDirectory users) {
         this.service = service;
         this.history = history;
+        this.deletes = deletes;
         this.users = users;
     }
 
@@ -173,6 +187,18 @@ class ConversationController {
             @RequestParam(required = false) @Min(1) Long beforeSeq,
             @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit) {
         return MessagePageView.of(history.page(jwt.getSubject(), id, beforeSeq, limit));
+    }
+
+    /**
+     * Story 4.4: the sender deletes their message for everyone, within an hour; 204 also when it was already deleted.
+     * Non-member, unknown or malformed id, or no message with that seq 404; not the sender 403; too old, or not a TEXT
+     * or IMAGE message, 409.
+     */
+    @RateLimited("write")
+    @DeleteMapping("/{id}/messages/{seq}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteMessage(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable long seq) {
+        deletes.deleteForEveryone(jwt.getSubject(), id, seq);
     }
 
     @RateLimited("read")

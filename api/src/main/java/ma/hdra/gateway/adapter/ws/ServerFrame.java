@@ -28,7 +28,8 @@ sealed interface ServerFrame {
 
     /**
      * A message for this device (story 2.1); {@code serverTs} is epoch milliseconds. IMAGE messages (story 4.1) carry
-     * {@code media} and an empty body; for TEXT the field is left out.
+     * {@code media} and an empty body; for TEXT the field is left out. Story 4.4: a DELETE event carries
+     * {@code targetSeq} (the seq it deleted) and an empty body; for every other type the field is left out.
      */
     record Msg(
             String conversationId,
@@ -38,7 +39,8 @@ sealed interface ServerFrame {
             String messageType,
             String body,
             long serverTs,
-            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media)
+            @JsonInclude(JsonInclude.Include.NON_NULL) MessageStored.Media media,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long targetSeq)
             implements ServerFrame {
 
         /** Plaintext is never logged (database doc §3.4). */

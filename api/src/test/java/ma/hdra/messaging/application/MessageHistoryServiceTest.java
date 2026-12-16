@@ -79,4 +79,93 @@ class MessageHistoryServiceTest {
 
         assertThat(MessageHistoryService.read(cipher, text).media()).isNull();
     }
+
+    /** Story 4.4: no body to open, so the cipher is never asked; neither is a decryption failure. */
+    @Test
+    void aDeleteEventCarriesItsTargetAndIsNotUnreadable() {
+        var entry = MessageHistoryService.read(refusing, deleteEvent);
+
+        assertThat(entry.seq()).isEqualTo(6);
+        assertThat(entry.type()).isEqualTo(MessageType.DELETE);
+        assertThat(entry.targetSeq()).isEqualTo(5L);
+        assertThat(entry.body()).isNull();
+        assertThat(entry.unreadable()).isFalse();
+        assertThat(entry.deleted()).isFalse();
+        assertThat(entry.media()).isNull();
+        assertThat(entry.toString()).contains("targetSeq=5").doesNotContain("unreadable");
+    }
+
+    @Test
+    void aTombstoneKeepsItsTypeAndIsDeletedNotUnreadable() {
+        var entry = MessageHistoryService.read(refusing, tombstone);
+
+        assertThat(entry.seq()).isEqualTo(5);
+        assertThat(entry.type()).isEqualTo(MessageType.IMAGE);
+        assertThat(entry.deleted()).isTrue();
+        assertThat(entry.body()).isNull();
+        assertThat(entry.unreadable()).isFalse();
+        assertThat(entry.media()).isNull();
+        assertThat(entry.targetSeq()).isNull();
+        assertThat(entry.toString()).contains("deleted").doesNotContain("unreadable");
+    }
+
+    @Test
+    void aMessageAsSentIsNeitherDeletedNorAnEvent() {
+        var entry = MessageHistoryService.read(
+                cipher,
+                new Message(
+                        "65a1b2c3d4e5f6a7b8c9d0e1",
+                        5,
+                        "amina",
+                        "phone",
+                        "m-5",
+                        MessageType.TEXT,
+                        new byte[1],
+                        1,
+                        Instant.EPOCH));
+
+        assertThat(entry.deleted()).isFalse();
+        assertThat(entry.targetSeq()).isNull();
+        assertThat(entry.body()).isEqualTo("salam");
+    }
+
+    final BodyCipher refusing = new BodyCipher() {
+        @Override
+        public Sealed seal(String conversationId, String plaintext) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public String open(String conversationId, byte[] bodyEnc, int keyVersion) {
+            throw new AssertionError("no body to open");
+        }
+    };
+
+    final Message deleteEvent = new Message(
+            "65a1b2c3d4e5f6a7b8c9d0e1",
+            6,
+            "amina",
+            null,
+            "delete:5",
+            MessageType.DELETE,
+            new byte[0],
+            0,
+            Instant.EPOCH,
+            null,
+            5L,
+            null);
+
+    final Message tombstone = new Message(
+            "65a1b2c3d4e5f6a7b8c9d0e1",
+            5,
+            "amina",
+            "phone",
+            "m-5",
+            MessageType.IMAGE,
+            new byte[0],
+            0,
+            Instant.EPOCH,
+            null,
+            null,
+            Instant.EPOCH.plusSeconds(60));
 }

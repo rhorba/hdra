@@ -159,3 +159,26 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 4.3 complete. Batch 2 (REST @RateLimited classes, 429 + Retry-After) 51bcc72; Batch 3 (5 live devices/user via Lua claim on route:{userId}, 4429, web banner) be7d833; Batch 4 docs (security §7, database §5, system design). Full verify: api 317 unit + 270 IT, 96.53%; web 183, 98.66%. PR #21 open, CI green (Trivy job re-run after Maven Central 429).
 - Next: owner reviews/merges PR #21; then 4.4 Soft delete for everyone.
 - Notes: Batch 1 quality lows 6/9/10 were never itemised in logs; §7 reconstructs them, so owner should skim §7. Nuzul test runs can leave Testcontainers behind and starve Hdra's verify.
+
+### [2026-12-14 15:20] SESSION_START
+- PR #21 (4.3) merged. Owner: "continue" → story 4.4 soft delete for everyone, branch feature/4.4-soft-delete from main c122394.
+
+### [2026-12-14 18:00] SESSION_END
+- Done: PR #21 (4.3) merged. 4.4 BALANCED chosen (delete as seq'd DELETE event); plan 4 batches confirmed. Batch 1 committed on feature/4.4-soft-delete: DELETE /api/v1/conversations/{id}/messages/{seq} (write class), one Mongo tx (tombstone + $inc + event), reserved "delete:" clientMsgId, M010 validator, Testcontainers Mongo replica set, S3 discard after commit (owner option A), late joiner 404, bounded retry → 503. Spec + quality PASS.
+- Next: Batch 1 open lows 1/3/4 (small, do first); Batch 2 (Kafka publish of DELETE event, live msg frame with targetSeq to all members' devices incl. sender's others, sync returns events + tombstones with deleted flag, history hides events; offline-device convergence IT); Batch 3 web; Batch 4 docs (incl. Kafka ciphertext retention, validator looseness, 5.3 thumb orphans, system-design route path), full verify -Xmx1g, PR + CI.
+- Not pushed (no VERIFY for 4.4). Do not merge Batch 1 alone: clients would show events/tombstones as unreadable.
+
+### [2026-12-15 10:00] SESSION_START
+- Resumed 4.4 (owner: "lets cook" = continue). Batch 1 open lows first, then Batch 2.
+
+### [2026-12-15 15:45] SESSION_END
+- Done: 4.4 Batch 1 lows (061c73c: unknown commit → 503 + Retry-After, retry loop unit-tested). Batch 2 (60feeb9): DELETE event published + fanned out to all devices incl. deleter's; sync returns events + tombstones (deleted flag); history hides events in query; pre-4.4 events + unknown fields tolerated. Batch 3 web (dddb3d2): delete action with confirm, order-independent deletes in one Dexie tx, tombstone rendering, events excluded from preview/unread. All spec + quality reviews PASS. Owner decision: late-joiner events ignored client-side (option A), leak documented in Batch 4.
+- Next: Batch 4 (awaiting owner OK incl. push + PR): web lows (in-memory holes/gaps not rolled back on tx abort; focus during "Deleting…"); docs (security: late-joiner leak, dropped live pushes on rolling deploy / commit-then-transient retry, Kafka ciphertext retention, validator looseness; database: tx + Dexie v3 index; system design: route + event flow; 5.3 thumb orphans); .gitattributes eol=lf; full verify (api -Xmx1g, web coverage --maxWorkers=2), PR + CI.
+- Not pushed (no VERIFY for 4.4). Do not merge before Batch 4. Docker Desktop was started this session.
+
+### [2026-12-16 09:00] SESSION_START
+- Resumed from 2026-12-15 SESSION_END. Owner: "continue" = Batch 4 incl. push + PR (recommended option).
+
+### [2026-12-16 12:00] SESSION_END
+- Done: story 4.4 complete. Batch 4: web lows (hole/gap state kept only after Dexie commit; focus on "Deleting…"), .gitattributes eol=lf, docs (security §8, database M010/rule 7/§6 client store, system design route/frame/flow). Full verify: api 367 unit + 297 IT, 96.69%; web 227, 97.74%. PR #22 open, CI green after fixing flaky MongoConversationKeyStoreIT (random ObjectId hex contained "42") and re-running a Maven Central 429.
+- Next: owner reviews/merges PR #22 (Claude does not merge). Then next story per docs/stories-hdra.md (5.x).

@@ -7,7 +7,9 @@ public class ConversationRuleException extends RuntimeException {
         INVALID,
         NOT_FOUND,
         FORBIDDEN,
-        CONFLICT
+        CONFLICT,
+        /** Story 4.4: a transient failure; the same request may succeed when retried. */
+        UNAVAILABLE
     }
 
     private final Kind kind;
@@ -36,5 +38,9 @@ public class ConversationRuleException extends RuntimeException {
 
     static ConversationRuleException conflict(String message) {
         return new ConversationRuleException(Kind.CONFLICT, message);
+    }
+
+    static ConversationRuleException unavailable(String message) {
+        return new ConversationRuleException(Kind.UNAVAILABLE, message);
     }
 }

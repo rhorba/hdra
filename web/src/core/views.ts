@@ -1,5 +1,5 @@
 import type { ConversationView } from './api'
-import type { OutboxEntry, ReadStateRow, StoredMessage } from './db'
+import { isDeleteEvent, type OutboxEntry, type ReadStateRow, type StoredMessage } from './db'
 import type { Upload } from './mediaUpload'
 
 /** UX journey 2: clock, ✓, ✓✓, blue ✓✓; a send the server refused is `failed`. */
@@ -40,14 +40,21 @@ export function tickOf(
   return 'sent'
 }
 
-/** Messages from others above my read cursor (UX principle: unread comes from cursors, the same on every device). */
+/**
+ * Messages from others above my read cursor (UX principle: unread comes from cursors, the same on every device).
+ * Story 4.4: DELETE events and tombstones never count.
+ */
 export function isUnread(
   message: StoredMessage,
   myLastReadSeq: number | null | undefined,
   me: string,
 ): boolean {
+  if (message.deleted || isDeleteEvent(message)) return false
   return message.senderId !== me && message.seq > (myLastReadSeq ?? 0)
 }
+
+/** Story 4.4: what a tombstone shows, in the list and in the chat. */
+export const DELETED_TEXT = 'This message was deleted'
 
 /** The other member's name for a DIRECT conversation, the title for a group. */
 export function conversationTitle(conversation: ConversationView, me: string): string {
@@ -59,9 +66,10 @@ export function nameOf(conversation: ConversationView | undefined, userId: strin
   return conversation?.members.find((m) => m.userId === userId)?.name ?? userId
 }
 
-/** One line for the list: the newest message, mine prefixed. */
+/** One line for the list: the newest message (never a DELETE event, see queries), mine prefixed. */
 export function previewOf(message: StoredMessage | undefined, me: string): string {
   if (!message) return ''
+  if (message.deleted) return DELETED_TEXT
   const text = message.unreadable
     ? 'Message unavailable'
     : message.media
@@ -85,7 +93,8 @@ export function chatItems(
   me: string,
   uploads: Upload[] = [],
 ): ChatItem[] {
-  const stored = [...messages]
+  const stored = messages
+    .filter((message) => !isDeleteEvent(message))
     .sort((a, b) => a.seq - b.seq)
     .map<ChatItem>((message) => ({
       kind: 'stored',
