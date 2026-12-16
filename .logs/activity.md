@@ -650,3 +650,10 @@
 ### [2026-12-16 10:00] [EXECUTE] — 4.4 Batch 4 tasks done (inline: small edits + docs)
 - Web L1: hole/gap bookkeeping staged in the Dexie write, kept only after commit (GapRepair test added; fails on old code: 7 vs 5). Web L2: focus moves to "Deleting…" status (DeleteForEveryone test). .gitattributes `* text=auto eol=lf` (*.cmd crlf); working tree refreshed, repo-wide prettier clean locally. Commit 05e7453 (fix(web)).
 - Docs c59a9c5: security §8 (rules + accepted gaps), database M010 + rule 7 + §6 Dexie client store, system design route/frame/flow + 5.3 thumb orphans.
+
+### [2026-12-16 10:50] [SHIP] — story 4.4 delete for everyone
+- Summary: feature/4.4-soft-delete pushed (e092e9c..chore(logs) verify); PR https://github.com/rhorba/hdra/pull/22. VERIFY pass, coverage api 96.69% / web 97.74%.
+- Status: complete pending CI (monitoring)
+
+### [2026-12-16 11:05] [CI] — PR #22 run 49759142375: RED
+- api verify: MongoConversationKeyStoreIT.neverPrintsTheWrappedBytes failed — random ObjectId hex contained "42" (flaky, pre-existing since 4.2). e2e, web, security green; images skipped. Fixing.

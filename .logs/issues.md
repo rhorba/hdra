@@ -188,3 +188,9 @@
 - Tests: api 367 unit + 297 IT passed, 0 failed (mvnw verify, -Xmx1g); web 227/227 (vitest --maxWorkers=2); tsc, oxlint, prettier (repo-wide) clean
 - Security: pass — new logs carry ids and exception class names only; no dependency changes; npm audit 0; MembershipAuthzIT covers the new route; accepted gaps documented in security §8
 - Status: pass
+
+### [2026-12-16 11:20] [VERIFY] — flaky MongoConversationKeyStoreIT.neverPrintsTheWrappedBytes (CI red on PR #22)
+- Cause: test used a random ObjectId whose hex can contain "42", the byte it asserts is absent from toString(); redaction itself correct. Pre-existing (4.2), not 4.4.
+- Fix: fixed id "aaaa…" in that test only. Tests: MongoConversationKeyStoreIT 8/8; spotless clean
+- Security: pass — test-only change
+- Status: pass

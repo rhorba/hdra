@@ -116,13 +116,15 @@ class MongoConversationKeyStoreIT {
 
     @Test
     void neverPrintsTheWrappedBytes() {
-        var key = new WrappedDataKey(C1, 2, new byte[] {42, 43, 44}, "kek-a", Instant.EPOCH);
+        // A fixed id: a random ObjectId's hex can itself contain "42" and fail the check below for the wrong reason.
+        var id = "aaaaaaaaaaaaaaaaaaaaaaaa";
+        var key = new WrappedDataKey(id, 2, new byte[] {42, 43, 44}, "kek-a", Instant.EPOCH);
 
         assertThat(key.toString()).contains("3 bytes").doesNotContain("42");
-        assertThat(key).isEqualTo(new WrappedDataKey(C1, 2, new byte[] {42, 43, 44}, "kek-a", Instant.EPOCH));
+        assertThat(key).isEqualTo(new WrappedDataKey(id, 2, new byte[] {42, 43, 44}, "kek-a", Instant.EPOCH));
         assertThat(key.hashCode())
-                .isEqualTo(new WrappedDataKey(C1, 2, new byte[] {42, 43, 44}, "kek-a", Instant.EPOCH).hashCode());
-        assertThat(key).isNotEqualTo(new WrappedDataKey(C1, 2, new byte[] {42, 43, 45}, "kek-a", Instant.EPOCH));
+                .isEqualTo(new WrappedDataKey(id, 2, new byte[] {42, 43, 44}, "kek-a", Instant.EPOCH).hashCode());
+        assertThat(key).isNotEqualTo(new WrappedDataKey(id, 2, new byte[] {42, 43, 45}, "kek-a", Instant.EPOCH));
     }
 
     private static WrappedDataKey key(String conversationId, int version, String kekId) {
