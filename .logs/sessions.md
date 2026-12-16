@@ -178,3 +178,7 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-16 09:00] SESSION_START
 - Resumed from 2026-12-15 SESSION_END. Owner: "continue" = Batch 4 incl. push + PR (recommended option).
+
+### [2026-12-16 12:00] SESSION_END
+- Done: story 4.4 complete. Batch 4: web lows (hole/gap state kept only after Dexie commit; focus on "Deleting…"), .gitattributes eol=lf, docs (security §8, database M010/rule 7/§6 client store, system design route/frame/flow). Full verify: api 367 unit + 297 IT, 96.69%; web 227, 97.74%. PR #22 open, CI green after fixing flaky MongoConversationKeyStoreIT (random ObjectId hex contained "42") and re-running a Maven Central 429.
+- Next: owner reviews/merges PR #22 (Claude does not merge). Then next story per docs/stories-hdra.md (5.x).

@@ -657,3 +657,13 @@
 
 ### [2026-12-16 11:05] [CI] — PR #22 run 49759142375: RED
 - api verify: MongoConversationKeyStoreIT.neverPrintsTheWrappedBytes failed — random ObjectId hex contained "42" (flaky, pre-existing since 4.2). e2e, web, security green; images skipped. Fixing.
+
+### [2026-12-16 11:25] [SHIP] — PR #22 flaky-test fix pushed
+- Summary: feature/4.4-soft-delete, test(messaging) pin id; CI re-running.
+- Status: complete pending CI
+
+### [2026-12-16 11:45] [CI] — PR #22 run 49760850119: RED (transient)
+- api verify, web, security green (flaky IT fixed). e2e + images failed resolving Maven plugins: Maven Central HTTP 429 (same transient as PR #21). Re-ran failed jobs.
+
+### [2026-12-16 12:00] [CI] — PR #22 run 49760850119 (re-run): GREEN
+- All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.
