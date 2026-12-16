@@ -677,3 +677,12 @@
 
 ### [2026-12-16 13:05] [EXECUTE] — S4 recording Batch 1 done
 - web/e2e/delete.e2e.ts: amina deletes; her bubble + youssef's open laptop tombstone live; phone offline (networkSwitch) keeps the text, then on reconnect syncs the tombstone. ci.yml: e2e-videos artifact (always, *.webm, 7 days).
+
+### [2026-12-16 13:10] [SHIP] — S4 delete e2e + CI videos pushed
+- Summary: test/s4-delete-e2e; PR https://github.com/rhorba/hdra/pull/23. Status: complete pending CI
+
+### [2026-12-16 13:30] [CI] — PR #23 run 49776116936: GREEN
+- All 5 jobs pass; new delete e2e passes; e2e-videos artifact present (2.7 MB).
+
+### [2026-12-16 13:30] VIDEO_RECORDED — Sprint 4
+- .recordings/s4-e2e-2026-12-16/ (19 webm, from CI run 49776116936; gitignored). Scenarios: 1:1 ticks, second device, offline → online, group read, photo send + full view (4.1), delete for everyone live + offline device via sync (4.4), phone layout, directory setup.

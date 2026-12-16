@@ -182,3 +182,7 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-16 12:00] SESSION_END
 - Done: story 4.4 complete. Batch 4: web lows (hole/gap state kept only after Dexie commit; focus on "Deleting…"), .gitattributes eol=lf, docs (security §8, database M010/rule 7/§6 client store, system design route/frame/flow). Full verify: api 367 unit + 297 IT, 96.69%; web 227, 97.74%. PR #22 open, CI green after fixing flaky MongoConversationKeyStoreIT (random ObjectId hex contained "42") and re-running a Maven Central 429.
 - Next: owner reviews/merges PR #22 (Claude does not merge). Then next story per docs/stories-hdra.md (5.x).
+
+### [2026-12-16 13:30] SESSION_END
+- Done: 4.4 merged (PR #22, main CI green). Sprint 4 complete. Rule 9: delete e2e + CI e2e-videos artifact (PR #23, CI green); 19 videos in .recordings/s4-e2e-2026-12-16/.
+- Next: owner merges PR #23; then Sprint 5 (5.1 feature flags, 5.2 AI summary, 5.3 cleanup jobs — must cover {key}-thumb orphans, security §8).
