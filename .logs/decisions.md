@@ -127,3 +127,6 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-12-15 12:50] [DECISION] — 4.4 late-joiner DELETE events: option A (owner: "start")
 - Batch 3 web client ignores DELETE events whose target it does not hold; Batch 4 documents the small leak (late joiner learns a pre-join message was deleted; seq gap already visible). Rejected B (server filters recipients/sync by joinedSeq < targetSeq: sync query + fan-out change, another review round).
+
+### [2026-12-16 12:35] [DECISION] — Sprint 4 recording (rule 9): option A
+- Add delete-for-everyone Playwright scenario; CI e2e uploads videos on every run; download into .recordings/s4-e2e-2026-12-16/. Rejected B (stop Nuzul stack), C (no delete coverage).

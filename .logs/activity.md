@@ -667,3 +667,13 @@
 
 ### [2026-12-16 12:00] [CI] — PR #22 run 49760850119 (re-run): GREEN
 - All 5 jobs pass: api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web.
+
+### [2026-12-16 12:30] [CI] — main after PR #22 merge (run 49765847120): GREEN
+- All 5 jobs pass. Sprint 4 complete; rule 9 recording pending owner's pick (A: delete e2e + CI video upload / B: local after stopping Nuzul / C: existing specs only).
+
+### [2026-12-16 12:45] [PLAN] — Sprint 4 recording: 2 batches confirmed (delete e2e + CI video upload; verify/ship + download)
+
+### [2026-12-16 12:45] [EXECUTE] — S4 recording Batch 1 started on test/s4-delete-e2e
+
+### [2026-12-16 13:05] [EXECUTE] — S4 recording Batch 1 done
+- web/e2e/delete.e2e.ts: amina deletes; her bubble + youssef's open laptop tombstone live; phone offline (networkSwitch) keeps the text, then on reconnect syncs the tombstone. ci.yml: e2e-videos artifact (always, *.webm, 7 days).

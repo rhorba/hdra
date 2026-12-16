@@ -124,6 +124,14 @@ jobs:
       - name: Playwright
         working-directory: web
         run: npm run e2e
+      # CTS rule 9: every run keeps its videos, so a green run's recordings can be downloaded at sprint end.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-videos
+          path: web/test-results/**/*.webm
+          if-no-files-found: warn
+          retention-days: 7
       - name: Stack logs
         if: failure()
         run: docker compose --profile app logs --no-color --tail 300 > compose.log
