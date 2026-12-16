@@ -186,3 +186,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-16 13:30] SESSION_END
 - Done: 4.4 merged (PR #22, main CI green). Sprint 4 complete. Rule 9: delete e2e + CI e2e-videos artifact (PR #23, CI green); 19 videos in .recordings/s4-e2e-2026-12-16/.
 - Next: owner merges PR #23; then Sprint 5 (5.1 feature flags, 5.2 AI summary, 5.3 cleanup jobs — must cover {key}-thumb orphans, security §8).
+
+### [2026-12-16 14:00] SESSION_END
+- Done: PR #22 (4.4) and PR #23 (S4 delete e2e + CI videos) merged; main synced at 8719279, feature branches deleted. Sprint 4 closed, recording in .recordings/s4-e2e-2026-12-16/.
+- Next: Sprint 5, start with 5.1 feature flags (Standard track: UNDERSTAND → BRAINSTORM gate). 5.2 AI summary depends on 5.1. 5.3 cleanup must cover {key}-thumb orphans (security §8).
+- Local: Docker Desktop running; Nuzul compose stack up (holds Kafka/Redis ports, so Hdra e2e runs in CI).
