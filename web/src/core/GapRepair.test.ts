@@ -122,6 +122,30 @@ describe('GapRepairTest', () => {
     expect((await store.messages(CHAT)).map((m) => m.seq)).toEqual([1, 2, 3, 4, 5, 7, 8])
   })
 
+  it('a sync whose write aborts does not start the grace period for the hole it saw (4.4 review)', async () => {
+    let now = 0
+    const broken = syncOf([{ id: CHAT, seqs: [7] }])
+    // Bad read state makes the write throw after the hole was seen, so the transaction rolls back.
+    broken.conversations[0].readState = { myLastReadSeq: null, members: null as never }
+    const sync = vi
+      .fn()
+      .mockResolvedValueOnce(broken)
+      .mockResolvedValue(syncOf([{ id: CHAT, seqs: [7] }]))
+    const store = new MessageStore(db, sync, 'youssef', { now: () => now })
+    await upTo(store, 5)
+
+    await expect(store.requestSync()).rejects.toThrow()
+    expect(await store.messages(CHAT)).toHaveLength(5)
+
+    now = HOLE_GRACE_MS
+    await store.requestSync()
+    // The aborted sync left no trace: this one is the first to lack 6, so the cursor still waits below it.
+    expect(await store.cursor(CHAT)).toBe(5)
+    now = 2 * HOLE_GRACE_MS
+    await store.requestSync()
+    expect(await store.cursor(CHAT)).toBe(7)
+  })
+
   it('a seq stored after the first sync looked for it still arrives by sync (3.2 review: concurrent senders)', async () => {
     let now = 0
     const sync = vi

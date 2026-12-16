@@ -106,10 +106,13 @@ function DeleteAction({ onDelete }: { onDelete: () => Promise<DeleteOutcome> }) 
   const opener = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const wrapper = useRef<HTMLDivElement>(null)
+  const pending = useRef<HTMLParagraphElement>(null)
   const refocus = useRef(false)
 
   useEffect(() => {
     if (step === 'confirm') cancel.current?.focus()
+    // The confirm button just unmounted: keep focus on the action instead of letting it fall to the page.
+    if (step === 'pending') pending.current?.focus()
     if (step === 'idle' && refocus.current) {
       refocus.current = false
       opener.current?.focus()
@@ -172,7 +175,11 @@ function DeleteAction({ onDelete }: { onDelete: () => Promise<DeleteOutcome> }) 
           </button>
         </div>
       )}
-      {step === 'pending' && <p className="text-on-own-muted">Deleting…</p>}
+      {step === 'pending' && (
+        <p ref={pending} tabIndex={-1} className="text-on-own-muted outline-none">
+          Deleting…
+        </p>
+      )}
       {error && (
         <p role="alert" className="font-medium text-on-own-danger">
           {error}

@@ -197,35 +197,44 @@ export class MessageStore {
   }
 
   private async apply(sync: ConversationSync, hadCursor: boolean): Promise<void> {
-    await this.write((t) => this.applyRows(t, sync, hadCursor))
+    // Hole and gap bookkeeping is staged inside the transaction and kept only once it commits.
+    const settle = await this.write((t) => this.applyRows(t, sync, hadCursor))
+    settle()
     this.emit(sync.conversationId)
   }
 
-  private async applyRows(t: Tx, sync: ConversationSync, hadCursor: boolean): Promise<void> {
+  /** Returns the in-memory hole/gap changes to make once the write commits; an aborted write leaves them as they were. */
+  private async applyRows(t: Tx, sync: ConversationSync, hadCursor: boolean): Promise<() => void> {
     const id = sync.conversationId
     const incoming = sync.messages.map((view) => fromView(id, view))
     await this.store(t, id, incoming)
     const top = incoming.length > 0 ? incoming[incoming.length - 1].seq : 0
     const floor = !hadCursor && incoming.length > 0 ? incoming[0].seq - 1 : 0
     let cursor = await this.advance(t, id, floor)
+    const seen: Array<[key: string, at: number]> = []
+    const passed: string[] = []
     // Holes below the last message returned: legal once syncs have lacked them for the grace period.
     while (cursor < top) {
       const key = `${id}:${cursor + 1}`
       const since = this.holes.get(key)
       if (since === undefined) {
-        this.holes.set(key, this.now())
+        seen.push([key, this.now()])
         break
       }
       if (this.now() - since < HOLE_GRACE_MS) break
-      this.holes.delete(key)
+      passed.push(key)
       cursor = await this.advance(t, id, cursor + 1)
     }
     const above = await t.messages
       .where('[conversationId+seq]')
       .between([id, cursor + 1], [id, Infinity])
       .first()
-    if (!above) this.gaps.delete(id)
     await this.mergeReadState(t, id, sync.readState)
+    return () => {
+      for (const [key, at] of seen) this.holes.set(key, at)
+      for (const key of passed) this.holes.delete(key)
+      if (!above) this.gaps.delete(id)
+    }
   }
 
   /** Cursors only rise: a live receipt applied while this sync was in flight must not be undone by it. */

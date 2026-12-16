@@ -644,3 +644,5 @@
 
 ### [2026-12-15 15:30] [EXECUTE] — 4.4 Batch 3 done: quality re-review PASS (0 crit/high, 2 low); committed
 - Reviewer: no non-Dexie awaits inside write() (no PrematureCommitError risk), tx scope covers messages/cursors/readState, media notices after commit, behaviour unchanged beyond atomicity. vitest 226/226 (--maxWorkers=2), tsc/oxlint clean. Open lows → Batch 4: L1 in-memory holes/gaps not rolled back on tx abort (repair delayed, no corruption); L2 focus on body while "Deleting…" shows.
+
+### [2026-12-16 09:00] [EXECUTE] — 4.4 Batch 4 started (owner OK incl. push + PR)

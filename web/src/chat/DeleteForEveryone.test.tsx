@@ -215,6 +215,8 @@ describe('Delete for everyone action (4.4)', () => {
     fireEvent.click(within(log).getByRole('button', { name: 'Delete' }))
 
     expect(await within(log).findByText('Deleting…')).toBeInTheDocument()
+    // While the server answers, focus stays on the action rather than falling to the page.
+    await waitFor(() => expect(document.activeElement).toBe(within(log).getByText('Deleting…')))
     expect(within(log).getByText('oops')).toBeInTheDocument()
     expect(t.api.deletes).toEqual([`${DM}/1`])
     await act(async () => answer.resolve())
