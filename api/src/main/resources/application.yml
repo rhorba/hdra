@@ -65,6 +65,10 @@ hdra:
     route-ttl: 60s
     # Story 4.3: live devices (sockets) one user may have across all nodes; a further device is closed with 4429.
     max-sockets-per-user: 5
+  flags:
+    # Story 5.1: each node serves flags from memory and reads featureFlags again once its copy is this old (a change
+    # can take this long to reach every node).
+    cache-ttl: 30s
   # Story 4.3: per-user limits in Redis, global across nodes (security doc). burst = requests at once, per-minute =
   # sustained rate refilled evenly (120/min = 2/s). While Redis is down each node limits on its own.
   rate-limits:

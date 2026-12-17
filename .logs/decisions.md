@@ -130,3 +130,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 
 ### [2026-12-16 12:35] [DECISION] — Sprint 4 recording (rule 9): option A
 - Add delete-for-everyone Playwright scenario; CI e2e uploads videos on every run; download into .recordings/s4-e2e-2026-12-16/. Rejected B (stop Nuzul stack), C (no delete coverage).
+
+### [2026-12-17 09:15] [BRAINSTORM] — 5.1 feature flags approach
+- Options: 🟢 server-side flags, managed with mongosh · 🟡 + platform-admin role, admin REST, Redis pub/sub cache invalidation · 🔴 + WS push, audit trail, admin UI
+- Chosen: 🟡 Balanced (user). Rationale: delivers the admin role the PRD/security doc promise; 5.2 needs a clean rollout path. 🔴 is YAGNI for v1.

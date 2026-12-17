@@ -91,3 +91,8 @@
 
 ### [2026-12-14 15:20] [UNDERSTAND] — 4.4 Soft delete for everyone
 - Feature, existing codebase, medium. Track: Standard (API + WS protocol + web + data). Spec source: system design `DELETE /messages/{id}` (sender only, within 1 h), messages.deletedAt + partial index exist, 5.3 job hard-deletes after 30 days. No new env vars.
+
+### [2026-12-17 09:05] [UNDERSTAND] — 5.1 feature flags
+- Scope: `featureFlags { _id: name, enabled, percent, allowUsers[] }` (system design §data), percentage rollout by hash of userId; gates the 5.2 AI summary and new protocol frames.
+- Gaps found: no platform-admin role in Keycloak realm or SecurityConfig yet (PRD §2 / security §27 promise one); `shared` has no flags package; next migration id is M011.
+- Track: Standard — touches auth (admin role) + a new collection/migration. Env vars: none new expected.

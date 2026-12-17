@@ -686,3 +686,12 @@
 
 ### [2026-12-16 13:30] VIDEO_RECORDED — Sprint 4
 - .recordings/s4-e2e-2026-12-16/ (19 webm, from CI run 49776116936; gitignored). Scenarios: 1:1 ticks, second device, offline → online, group read, photo send + full view (4.1), delete for everyone live + offline device via sync (4.4), phone layout, directory setup.
+
+### [2026-12-17 09:25] [PLAN] — 5.1 feature flags (confirmed)
+- B1 M011 featureFlags + FeatureFlags.isOn (murmur hash bucket, 30s snapshot) · B2 platform-admin role, JWT role converter, admin + user flags REST · B3 Redis pub/sub invalidation, docs · B4 verify/ship
+- Branch: feature/5.1-feature-flags (carries adb6dd4 session-end logs). Out of scope: web flag fetch (5.2), admin UI, WS push.
+
+### [2026-12-17 10:40] [EXECUTE] — 5.1 Batch 1: featureFlags collection + FeatureFlags evaluation
+- M011 validator; FeatureFlags.isOn/enabledFor (SHA-256 bucket), snapshot TTL 30s, ReentrantLock single reloader, generation-based invalidate, stale-on-failure + 5s retry (from failure time), rate-limited WARN + hdra.flags.reload.failures counter.
+- Reviews: spec PASS; quality FAIL (r1: failure propagation, thundering herd, lost invalidate) → fixed → PASS (r2 medium retry-timing fixed inline).
+- Tests: FeatureFlagsTest 21, FlagsPropertiesTest 4, ModularityTest 2, FeatureFlagsIT 8 — all green.

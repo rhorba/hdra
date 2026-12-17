@@ -191,3 +191,7 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: PR #22 (4.4) and PR #23 (S4 delete e2e + CI videos) merged; main synced at 8719279, feature branches deleted. Sprint 4 closed, recording in .recordings/s4-e2e-2026-12-16/.
 - Next: Sprint 5, start with 5.1 feature flags (Standard track: UNDERSTAND → BRAINSTORM gate). 5.2 AI summary depends on 5.1. 5.3 cleanup must cover {key}-thumb orphans (security §8).
 - Local: Docker Desktop running; Nuzul compose stack up (holds Kafka/Redis ports, so Hdra e2e runs in CI).
+
+### [2026-12-17 09:00] SESSION_START
+- Resumed from 2026-12-16 SESSION_END. Target: Sprint 5, story 5.1 feature flags (Standard track).
+- Note: local branch chore/session-end-2026-12-16 (adb6dd4, logs only) is not on origin yet.
