@@ -64,6 +64,14 @@ class FeatureFlagsTest {
             return served;
         }
 
+        @Override
+        public void save(FeatureFlag flag) {
+            var next = new ArrayList<>(flags);
+            next.removeIf(f -> f.name().equals(flag.name()));
+            next.add(flag);
+            flags = next;
+        }
+
         void holdNextLoad() {
             entered = new CountDownLatch(1);
             release = new CountDownLatch(1);

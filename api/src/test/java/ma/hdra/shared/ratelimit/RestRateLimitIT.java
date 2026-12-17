@@ -130,16 +130,19 @@ class RestRateLimitIT {
             }
         });
         assertThat(scopes)
-                .containsExactlyInAnyOrderEntriesOf(Map.of(
-                        "UsersController#search", "search",
-                        "MediaController#presign", "presign",
-                        "MediaController#view", "read",
-                        "ConversationController#create", "write",
-                        "ConversationController#changeMembers", "write",
-                        "ConversationController#messages", "read",
-                        "ConversationController#deleteMessage", "write",
-                        "ConversationController#list", "read",
-                        "SyncController#sync", "read",
-                        "PresenceController#presence", "read"));
+                .containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
+                        Map.entry("UsersController#search", "search"),
+                        Map.entry("MediaController#presign", "presign"),
+                        Map.entry("MediaController#view", "read"),
+                        Map.entry("ConversationController#create", "write"),
+                        Map.entry("ConversationController#changeMembers", "write"),
+                        Map.entry("ConversationController#messages", "read"),
+                        Map.entry("ConversationController#deleteMessage", "write"),
+                        Map.entry("ConversationController#list", "read"),
+                        Map.entry("SyncController#sync", "read"),
+                        Map.entry("PresenceController#presence", "read"),
+                        Map.entry("FlagsController#enabledForMe", "read"),
+                        Map.entry("FlagsController#all", "read"),
+                        Map.entry("FlagsController#put", "write")));
     }
 }

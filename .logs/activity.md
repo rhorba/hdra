@@ -695,3 +695,9 @@
 - M011 validator; FeatureFlags.isOn/enabledFor (SHA-256 bucket), snapshot TTL 30s, ReentrantLock single reloader, generation-based invalidate, stale-on-failure + 5s retry (from failure time), rate-limited WARN + hdra.flags.reload.failures counter.
 - Reviews: spec PASS; quality FAIL (r1: failure propagation, thundering herd, lost invalidate) → fixed → PASS (r2 medium retry-timing fixed inline).
 - Tests: FeatureFlagsTest 21, FlagsPropertiesTest 4, ModularityTest 2, FeatureFlagsIT 8 — all green.
+
+### [2026-12-17 12:10] [EXECUTE] — 5.1 Batch 2: platform-admin role + flags REST
+- Keycloak realm role platform-admin on new seed user admin@hdra.local; JWT converter realm_access.roles → ROLE_*; /api/v1/admin/** admin-only.
+- GET /api/v1/flags, GET/PUT /api/v1/admin/flags[/{name}] (rate limited, validated, INFO audit log with actor sub), FlagAdmin.changed() seam → invalidate.
+- Reviews: spec PASS; quality PASS (applied: audit log, real-converter IT, @RateLimited, separate admin seed user). Route prefix corrected to /api/v1 (house style).
+- Tests: unit 39/39, IT 35/35 (FlagsApiIT, FeatureFlagsIT, MembershipAuthzIT, RestRateLimitIT).

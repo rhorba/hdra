@@ -13,7 +13,17 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 class FlagsConfig {
 
     @Bean
-    FeatureFlags featureFlags(MongoTemplate mongo, FlagsProperties properties, MeterRegistry meters) {
-        return new FeatureFlags(new MongoFlagStore(mongo), Clock.systemUTC(), properties.cacheTtl(), meters);
+    FlagStore flagStore(MongoTemplate mongo) {
+        return new MongoFlagStore(mongo);
+    }
+
+    @Bean
+    FeatureFlags featureFlags(FlagStore store, FlagsProperties properties, MeterRegistry meters) {
+        return new FeatureFlags(store, Clock.systemUTC(), properties.cacheTtl(), meters);
+    }
+
+    @Bean
+    FlagAdmin flagAdmin(FlagStore store, FeatureFlags flags) {
+        return new FlagAdmin(store, flags, Clock.systemUTC());
     }
 }

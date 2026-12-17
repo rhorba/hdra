@@ -78,10 +78,14 @@ class MembershipAuthzIT {
             "GET /api/v1/conversations", // the caller's own list
             "POST /api/v1/conversations", // creating one
             "GET /api/v1/users", // story 3.0: directory search, ids and names only
+            "GET /api/v1/flags", // story 5.1: the caller's own enabled flags
             "ANY /error",
             "ANY /error HTML",
             "frame auth",
             "frame ping");
+
+    /** Story 5.1: {@code platform-admin} only, no conversation id; FlagsApiIT checks the 403 and 401. */
+    static final Set<String> ADMIN_ONLY = Set.of("GET /api/v1/admin/flags", "PUT /api/v1/admin/flags/{name}");
 
     static final Duration QUIET = Duration.ofMillis(800);
     static final AtomicInteger RUN = new AtomicInteger();
@@ -316,6 +320,7 @@ class MembershipAuthzIT {
 
         var declared = new TreeSet<String>(MEMBER_ONLY);
         declared.addAll(PUBLIC);
+        declared.addAll(ADMIN_ONLY);
         assertThat(surfaces)
                 .as("a route or frame type with no membership case here: add one, or list it PUBLIC on purpose")
                 .isSubsetOf(declared);
