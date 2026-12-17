@@ -707,3 +707,8 @@
 - Docs: security §4 (platform-admin, realm_access mapping, audit log, Redis ACL note), system-design flags + REST list, database §2 featureFlags, architecture shared.flags.
 - Reviews: spec PASS; quality PASS (applied: sync executor, real-bean subscription IT, ACL note). Implementer paused once by usage limit, resumed.
 - Tests: unit 38/38; FlagChangesRedisIT 2/2, FlagsApiIT 12/12.
+
+### [2026-12-17 16:20] [SHIP] — story 5.1 feature flags (PR #24)
+- Summary: feature/5.1-feature-flags pushed at b223203, PR https://github.com/rhorba/hdra/pull/24
+- CI: GREEN — api verify + SonarCloud, e2e Playwright, images + Trivy, security Trivy, web (all pass)
+- Status: complete (awaiting owner merge). No recording: sprint 5 not finished.
