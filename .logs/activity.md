@@ -701,3 +701,9 @@
 - GET /api/v1/flags, GET/PUT /api/v1/admin/flags[/{name}] (rate limited, validated, INFO audit log with actor sub), FlagAdmin.changed() seam → invalidate.
 - Reviews: spec PASS; quality PASS (applied: audit log, real-converter IT, @RateLimited, separate admin seed user). Route prefix corrected to /api/v1 (house style).
 - Tests: unit 39/39, IT 35/35 (FlagsApiIT, FeatureFlagsIT, MembershipAuthzIT, RestRateLimitIT).
+
+### [2026-12-17 15:20] [EXECUTE] — 5.1 Batch 3: cross-pod flag invalidation + docs
+- FlagAdmin.changed(name) → local invalidate + publish on Redis `hdra:flags:changed` (failure: WARN, TTL fallback); own listener container (SyncTaskExecutor) → FeatureFlags.invalidate().
+- Docs: security §4 (platform-admin, realm_access mapping, audit log, Redis ACL note), system-design flags + REST list, database §2 featureFlags, architecture shared.flags.
+- Reviews: spec PASS; quality PASS (applied: sync executor, real-bean subscription IT, ACL note). Implementer paused once by usage limit, resumed.
+- Tests: unit 38/38; FlagChangesRedisIT 2/2, FlagsApiIT 12/12.

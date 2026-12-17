@@ -25,6 +25,7 @@ Keycloak realm `hdra`, SPA code flow + PKCE, tokens in memory. The WebSocket use
 
 ## 4. Authorisation
 Membership is the only permission model, plus group `ADMIN` for member management and the platform role for flags and moderation.
+The platform role is the Keycloak realm role `platform-admin` (story 5.1; seeded only on `admin@hdra.local`, never on the e2e chat users). The API maps `realm_access.roles` to `ROLE_<role>` authorities (client roles under `resource_access` are ignored) and requires it on `/api/v1/admin/**`. Every flag change is logged at INFO with the admin's subject and the allow-list size, never the listed user ids. Redis is shared with Nuzul: in production a Redis ACL should let only Hdra's user publish on `hdra:*` channels (`hdra:node:*` routing, `hdra:flags:changed`); spam on the flags channel is bounded to one reload per pod at a time but keeps Mongo busy.
 
 ## 5. Data protection
 TLS (Traefik + Let's Encrypt); WSS only. AES-256-GCM per-conversation data keys (story 4.2), wrapped by `HDRA_MASTER_KEY` (later AWS KMS); see `database-hdra.md` §3.4.

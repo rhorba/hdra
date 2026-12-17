@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Story 5.1: what a {@code platform-admin} does to flags. Reads go straight to the store, not the cache, so the admin
- * sees what is saved; every save goes through {@link #changed()}.
+ * sees what is saved; every save goes through {@link #changed(String)}.
  */
 class FlagAdmin {
 
@@ -19,11 +19,13 @@ class FlagAdmin {
     private final FlagStore store;
     private final FeatureFlags flags;
     private final Clock clock;
+    private final FlagChangePublisher others;
 
-    FlagAdmin(FlagStore store, FeatureFlags flags, Clock clock) {
+    FlagAdmin(FlagStore store, FeatureFlags flags, Clock clock, FlagChangePublisher others) {
         this.store = store;
         this.flags = flags;
         this.clock = clock;
+        this.others = others;
     }
 
     /** Every flag as stored now, sorted by name. */
@@ -49,15 +51,25 @@ class FlagAdmin {
                 flag.percent(),
                 flag.allowUsers().size(),
                 actor);
-        changed();
+        changed(flag.name());
         return flag;
     }
 
     /**
-     * The one place a saved change is announced. Today it drops this pod's cached flags; other pods catch up within
-     * the cache TTL until a cross-pod broadcast hooks in here.
+     * The one place a saved change is announced: this pod drops its cached flags, then every pod is told over Redis.
+     * The broadcast is best effort: when it fails the save still stands (a WARN is logged) and other pods catch up
+     * within the cache TTL.
      */
-    void changed() {
+    void changed(String name) {
         flags.invalidate();
+        try {
+            others.publish(name);
+        } catch (RuntimeException e) {
+            log.warn(
+                    "Flag change not broadcast: name={} ({}: {}); other pods catch up within the cache TTL",
+                    name,
+                    e.getClass().getSimpleName(),
+                    e.getMessage());
+        }
     }
 }

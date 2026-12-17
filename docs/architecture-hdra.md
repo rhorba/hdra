@@ -64,6 +64,7 @@ Mongock's last release (5.5.1, March 2025) has no Spring Data 5 / Boot 4 driver.
 modules declare `Migration` beans (`id` + `apply(MongoTemplate)`); at startup they run once each in id order, recorded in
 `migrations`. A lock document in `migrationLock` (5-minute expiry, taken over if its holder died) lets one replica migrate
 while the others wait. A failure stops startup and is retried on the next start. Shipped migrations are never edited.
+`shared.flags` (story 5.1) owns `featureFlags` (M011) and exposes only `FeatureFlags` (`isOn`, `enabledFor`) and the `FeatureFlag` record as the `flags` named interface; its controller (user and admin routes) stays package-private.
 
 ### ADR-8: SeaweedFS as the local S3-compatible store
 MinIO no longer publishes container images (pulls failed in Sprint 0). Local and test media storage uses SeaweedFS

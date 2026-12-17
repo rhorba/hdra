@@ -18,12 +18,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
@@ -107,6 +109,22 @@ class FlagsApiIT {
     }
 
     // ---- access ----
+
+    @Autowired
+    @Qualifier("flagChanges")
+    RedisMessageListenerContainer flagChanges;
+
+    @Test
+    void theAppSubscribesToFlagChanges() throws InterruptedException {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (!flagChanges.isListening() && System.nanoTime() < deadline) {
+            Thread.sleep(50);
+        }
+        assertThat(flagChanges.isRunning()).isTrue();
+        assertThat(flagChanges.isListening())
+                .as("subscribed to " + RedisFlagChanges.CHANNEL)
+                .isTrue();
+    }
 
     @Test
     void aPlainUserIsForbiddenFromBothAdminRoutes() throws Exception {

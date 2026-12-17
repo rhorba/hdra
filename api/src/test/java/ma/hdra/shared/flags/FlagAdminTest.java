@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import ma.hdra.shared.flags.FeatureFlagsTest.FakeStore;
@@ -23,7 +24,8 @@ class FlagAdminTest {
     final FakeStore store = new FakeStore();
     final MutableClock clock = new MutableClock();
     final FeatureFlags flags = new FeatureFlags(store, clock, Duration.ofHours(1), new SimpleMeterRegistry());
-    final FlagAdmin admin = new FlagAdmin(store, flags, clock);
+    final List<String> published = new ArrayList<>();
+    final FlagAdmin admin = new FlagAdmin(store, flags, clock, published::add);
 
     @Test
     void saveStampsTheFlagToTheMillisecondAndStoresIt() {
@@ -70,5 +72,29 @@ class FlagAdminTest {
 
         assertThat(flags.isOn("ai-summary", "amina")).isTrue();
         assertThat(flags.enabledFor("amina")).isEqualTo(new java.util.TreeSet<>(List.of("ai-summary")));
+    }
+
+    @Test
+    void aSaveAnnouncesTheFlagNameToOtherPods() {
+        admin.save("root", "ai-summary", true, 0, Set.of());
+
+        assertThat(published).containsExactly("ai-summary");
+    }
+
+    /** The broadcast is best effort: the save stands, this pod sees it, other pods catch up within the TTL. */
+    @Test
+    void aFailedBroadcastDoesNotFailTheSave(CapturedOutput output) {
+        var failing = new FlagAdmin(store, flags, clock, name -> {
+            throw new IllegalStateException("redis down");
+        });
+        assertThat(flags.isOn("ai-summary", "amina")).isFalse(); // cached for an hour
+
+        var saved = failing.save("root", "ai-summary", true, 0, Set.of("amina"));
+
+        assertThat(store.flags).containsExactly(saved);
+        assertThat(flags.isOn("ai-summary", "amina")).as("this pod").isTrue();
+        assertThat(output)
+                .contains("WARN")
+                .contains("Flag change not broadcast: name=ai-summary (IllegalStateException: redis down)");
     }
 }
