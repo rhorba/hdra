@@ -6,6 +6,9 @@
   "accessTokenLifespan": 300,
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
+  "roles": {
+    "realm": [{ "name": "platform-admin", "description": "Manages feature flags (story 5.1)" }]
+  },
   "clients": [
     {
       "clientId": "hdra-web",
@@ -61,6 +64,16 @@
       "lastName": "Test",
       "enabled": true,
       "credentials": [{ "type": "password", "value": "karim", "temporary": false }]
+    },
+    {
+      "username": "admin@hdra.local",
+      "email": "admin@hdra.local",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Test",
+      "enabled": true,
+      "realmRoles": ["platform-admin"],
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }]
     }
   ]
 }

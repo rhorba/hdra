@@ -199,3 +199,8 @@
 - Tests: e2e tsc (tsconfig.e2e) clean, oxlint + prettier clean, Playwright lists the new test; scenario itself runs only in CI (Nuzul stack holds local ports, owner decision 2026-12-12) — CI result logged after push
 - Security: pass — test + workflow only; upload-artifact pinned to the same SHA already used
 - Status: pass
+
+### [2026-12-17 15:55] [VERIFY] — story 5.1 feature flags (full api verify)
+- Tests: 410 unit + 319 IT passed / 0 failed (MAVEN_OPTS=-Xmx1g ./mvnw -o verify, BUILD SUCCESS)
+- Security: pass — authz review of /api/v1/admin/** (matcher order, path tricks, realm_access only), input validation, no Mongo injection, no secrets in diff (dev realm seed password only); Redis ACL note added to security doc
+- Status: pass

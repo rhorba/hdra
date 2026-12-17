@@ -107,7 +107,7 @@ Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame b
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
 `GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `GET /users?q&limit` · `POST /media/presign` ·
 `GET /media/{conversationId}/{mediaId}?variant=full|thumb → {url, expiresAt}` (story 4.1; JSON, not a 302, because an `<img>` cannot carry a bearer token; `thumb` falls back to `full` until a thumbnail exists) ·
-`POST /conversations/{id}/summary` (AI, rate-limited) · `DELETE /conversations/{id}/messages/{seq}` (story 4.4: the sender deletes for everyone within 1 h; 204, also when already deleted; 404/403/409; 503 + `Retry-After` when busy; see the flow below and security doc §8)
+`POST /conversations/{id}/summary` (AI, rate-limited) · `GET /flags → {flags:[names on for me]}` · `GET /admin/flags`, `PUT /admin/flags/{name} {enabled, percent 0–100, allowUsers ≤ 1000}` (story 5.1, `platform-admin` only) · `DELETE /conversations/{id}/messages/{seq}` (story 4.4: the sender deletes for everyone within 1 h; 204, also when already deleted; 404/403/409; 503 + `Retry-After` when busy; see the flow below and security doc §8)
 
 Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
 
@@ -220,7 +220,8 @@ Metrics: `ws_connections`, `msg_ack_latency`, `msg_delivery_latency` (server-sid
 Grafana dashboard JSON in the repo. Logs via Loki.
 
 ### Feature flags and rollouts
-A `featureFlags` collection with percentage rollout (hash of userId) gates the AI summary and new protocol frames. Rollouts on k3s are rolling updates with `preStop` draining: the server sends `reconnect` frames so clients move before the pod dies.
+A `featureFlags` collection with percentage rollout (hash of userId) gates the AI summary and new protocol frames.
+Story 5.1: a user is in when listed in `allowUsers`, or when the first 4 bytes of SHA-256(`flag:userId`) mod 100 < `percent` (salting with the flag name gives each flag its own cohort); `enabled:false` beats both. Each pod caches the flags for 30 s (`hdra.flags.cache-ttl`) with one reloader; if Mongo fails it keeps the last flags and retries after 5 s. An admin change invalidates the local cache and publishes the flag name on the Redis channel `hdra:flags:changed`, so every pod reloads at once (a publish failure is logged and does not fail the change); a lost message costs at most one TTL. Rollouts on k3s are rolling updates with `preStop` draining: the server sends `reconnect` frames so clients move before the pod dies.
 
 ---
 

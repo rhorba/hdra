@@ -82,3 +82,7 @@
 ### [2026-12-14] [RISK] — Closed by story 4.3; residual gaps
 - Closed: send limits per node (now global in Redis), directory scraping without REST limits, presign not rate-limited.
 - Residual (security §7): Redis outage → per-node limits and no device cap (fail-open by decision); no per-IP handshake limit; receipt/typing frames have no per-user limit; JWT without sub unlimited on REST (unreachable with Keycloak).
+
+### [2026-12-17 10:40] [RISK] — Mongo driver has no socket/server-selection timeouts
+- Found in 5.1 quality review: default socketTimeoutMS=0 (infinite), serverSelectionTimeoutMS=30s. A hung connection freezes reloads (flags keep serving stale) and blocks request paths elsewhere.
+- Mitigation: set timeouts in MONGO_URI / .env.example (DBA, candidate for 6.x hardening). Severity: low-medium.
