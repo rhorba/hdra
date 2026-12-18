@@ -23,6 +23,8 @@
 		<aws-sdk.version>2.60.3</aws-sdk.version>
 		<thumbnailator.version>0.4.21</thumbnailator.version>
 		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+		<spring-ai.version>2.1.1</spring-ai.version>
+		<resilience4j.version>2.4.0</resilience4j.version>
 		<sonar.organization>rhorba</sonar.organization>
 		<sonar.projectKey>rhorba_hdra</sonar.projectKey>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -124,6 +126,27 @@
 			<version>${twelvemonkeys.version}</version>
 		</dependency>
 
+		<!-- Story 5.2 / ADR-6: the catch-up summary. spring.ai.model.chat (AI_PROVIDER) picks which provider's ChatModel
+		     is built; the others stay off. Resilience4j core only (no Boot starter): one breaker and one time limit,
+		     built in code around the provider call. -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-ollama</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-anthropic</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-model-openai</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-circuitbreaker</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-actuator</artifactId>
@@ -194,6 +217,13 @@
 				<groupId>org.springframework.modulith</groupId>
 				<artifactId>spring-modulith-bom</artifactId>
 				<version>${spring-modulith.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>

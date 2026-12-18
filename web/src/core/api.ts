@@ -15,6 +15,19 @@ export interface ConversationView {
   lastSeq: number
   /** ISO instant */
   updatedAt: string
+  /** Story 5.2: the group opted in to AI summaries (absent on rows stored before it existed). */
+  summaryEnabled?: boolean
+}
+
+/**
+ * Story 5.2: POST /conversations/{id}/summary. `summary` is null when nothing readable was unread; it is plain text,
+ * for the caller only, and never stored (security doc §2).
+ */
+export interface SummaryResult {
+  summary: string | null
+  messageCount: number
+  fromSeq: number | null
+  toSeq: number | null
 }
 
 /** Story 3.0 directory search result: never an email. */
@@ -77,6 +90,12 @@ export interface HdraApi {
   mediaUrl(conversationId: string, mediaId: string, variant: MediaVariant): Promise<MediaUrl>
   /** Story 4.4: delete my message for everyone; resolves on 204 (also when it was already deleted). */
   deleteMessage(conversationId: string, seq: number): Promise<void>
+  /** Story 5.1: the flag names on for me. */
+  flags(): Promise<string[]>
+  /** Story 5.2: a group admin turns AI summaries on or off; the updated conversation. */
+  setSummaryEnabled(conversationId: string, enabled: boolean): Promise<ConversationView>
+  /** Story 5.2: summarise what I have not read, after `afterSeq` (my read cursor when I opened it) when given. */
+  summarise(conversationId: string, afterSeq?: number): Promise<SummaryResult>
 }
 
 export function restApi(
@@ -130,5 +149,18 @@ export function restApi(
       call(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages/${seq}`, {
         method: 'DELETE',
       }),
+    flags: async () => (await call<{ flags: string[] }>('/api/v1/flags')).flags,
+    setSummaryEnabled: (conversationId, enabled) =>
+      call(`/api/v1/conversations/${encodeURIComponent(conversationId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ summaryEnabled: enabled }),
+      }),
+    summarise: (conversationId, afterSeq) =>
+      call(
+        `/api/v1/conversations/${encodeURIComponent(conversationId)}/summary${
+          afterSeq === undefined ? '' : `?afterSeq=${afterSeq}`
+        }`,
+        { method: 'POST' },
+      ),
   }
 }

@@ -8,11 +8,13 @@ import {
   type WebSocketRoute,
 } from '@playwright/test'
 
-/** Realm seed users (deploy/keycloak/realm-hdra.json): password = the name. */
+/** Realm seed users (deploy/keycloak/realm-hdra.json): password = the local part of the login. */
 export const USERS = {
   amina: { login: 'amina@hdra.local', password: 'amina', name: 'Amina Test' },
   youssef: { login: 'youssef@hdra.local', password: 'youssef', name: 'Youssef Test' },
   karim: { login: 'karim@hdra.local', password: 'karim', name: 'Karim Test' },
+  /** Realm role platform-admin: flips feature flags through the admin API (story 5.2). */
+  admin: { login: 'admin@hdra.local', password: 'admin', name: 'Admin Test' },
 } as const
 
 export type UserKey = keyof typeof USERS

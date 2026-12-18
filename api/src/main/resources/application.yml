@@ -31,6 +31,50 @@ spring:
         jwt:
           issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8181/realms/hdra}
           audiences: ${OIDC_AUDIENCE:hdra-api}
+  # Story 5.2 / ADR-6: the AI catch-up summary. AI_PROVIDER picks the one chat model Spring AI builds (ollama,
+  # anthropic, openai); echo builds none and uses the offline test/demo stand-in (hdra.ai.provider). Every other model
+  # type is off, so no other beans or keys are needed. Building a model never calls the provider: the app starts with no
+  # provider reachable and no key. Sampling, retries and timeouts are kept tight; hdra.ai.timeout and the breaker are
+  # the real guard. Prompts and completions are never logged (Spring AI's observation logging stays off).
+  ai:
+    model:
+      chat: ${AI_PROVIDER:ollama}
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+      decision: none
+    retry:
+      # Spring AI's own retry (Ollama): one attempt, no backoff; a retry would only outlast hdra.ai.timeout.
+      max-attempts: 1
+    ollama:
+      base-url: ${AI_BASE_URL:http://localhost:11434}
+      init:
+        # Never pull a model at startup (or ever): it must already be on the Ollama host.
+        pull-model-strategy: never
+      chat:
+        model: ${AI_MODEL:llama3.2}
+        # Output tokens (Ollama's name for max tokens).
+        num-predict: 400
+        temperature: 0.2
+    anthropic:
+      api-key: ${AI_API_KEY:}
+      max-retries: 0
+      timeout: 20s
+      chat:
+        model: ${AI_MODEL:claude-haiku-5-5}
+        max-tokens: 400
+        # No temperature: the Anthropic API (2026-10-21) rejects sampling options; Spring AI deprecated them.
+    openai:
+      api-key: ${AI_API_KEY:}
+      chat:
+        model: ${AI_MODEL:gpt-4o-mini}
+        max-completion-tokens: 400
+        temperature: 0.2
+        max-retries: 0
+        timeout: 20s
 
 management:
   endpoints:
@@ -95,6 +139,21 @@ hdra:
       burst: 60
       per-minute: 600
       version: 1
+  ai:
+    # Story 5.2: the same AI_PROVIDER as spring.ai.model.chat; "echo" is the offline stand-in (tests and demos only).
+    provider: ${AI_PROVIDER:ollama}
+    # Summaries per user per UTC day, counted in Redis (hdra:ai:quota:{userId}:{date}); over it 429 until midnight
+    # UTC. Redis down refuses with 503 (fail closed: the quota is the cost guard).
+    daily-limit: 10
+    # One provider call; past it the request gets 503 and the summary is refunded.
+    timeout: 20s
+    # Errors and timeouts over the last sliding-window calls (once minimum-calls were made) at failure-rate percent or
+    # more open the breaker: calls get 503 at once for open-for (also the Retry-After), then a few are let through.
+    breaker:
+      sliding-window: 10
+      minimum-calls: 5
+      failure-rate: 50
+      open-for: 30s
   media:
     # Story 4.1 / ADR-8. Blank endpoints mean AWS S3 defaults, so a deploy that forgets S3_ENDPOINT still talks to AWS,
     # never localhost. In compose the API uses http://seaweedfs:8333 and presigns for localhost. Credentials come from

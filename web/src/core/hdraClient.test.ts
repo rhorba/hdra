@@ -324,4 +324,31 @@ describe('HdraClient', () => {
     expect(await new HdraDb('open-user').meta.get('deviceId')).toBeDefined()
     await new HdraDb('open-user').delete()
   })
+
+  it('fetches the flags on every authenticated connect; a failure hides them and holds nothing back (5.1)', async () => {
+    api.flagList = ['ai-summary']
+    const c = client()
+    const ws = await online(c)
+    await vi.waitFor(() => expect(c.flags.has('ai-summary')).toBe(true))
+
+    api.flagList = new Error('down')
+    ws.receive({ type: 'authenticated', userId: 'youssef' })
+    await vi.waitFor(() => expect(c.flags.has('ai-summary')).toBe(false))
+    expect(api.flagCalls).toBe(2)
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(2))
+    c.stop()
+  })
+
+  it('a group setting stores the server answer; a summary is asked with the cursor given (5.2)', async () => {
+    const group = { ...conversation(CHAT, { type: 'GROUP', title: 'Family' }) }
+    api.list = [group]
+    api.summaryAnswers = [{ summary: 's', messageCount: 1, fromSeq: 3, toSeq: 3 }]
+    const c = client()
+
+    await c.setSummaryEnabled(CHAT, true)
+    expect((await db.conversations.get(CHAT))?.summaryEnabled).toBe(true)
+    expect(await c.summarise(CHAT, 2)).toMatchObject({ summary: 's' })
+    expect(api.summaries).toEqual([`${CHAT}@2`])
+    c.stop()
+  })
 })

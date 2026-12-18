@@ -127,6 +127,12 @@ services:
       AWS_SECRET_ACCESS_KEY: hdra-local-secret
       # Local SeaweedFS only: fall back to the hdra-local identity. Never set in prod.
       S3_LOCAL_IDENTITY: "true"
+      # AI catch-up summary (story 5.2): no model runs in this stack. Default: an Ollama on the host machine (the model
+      # pulled there first). AI_PROVIDER=echo uses the offline stand-in, which the CI e2e job sets.
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:11434}
+    # Docker Desktop resolves host.docker.internal by itself; Linux Docker Engine needs this mapping.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     # Random host port per replica (port ranges race under --scale). Find one: docker compose port --index 1 app 8080
     ports: ["8080"]
     depends_on:

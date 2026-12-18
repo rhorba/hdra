@@ -39,6 +39,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.web.servlet.MockMvc;
@@ -66,6 +67,8 @@ class MembershipAuthzIT {
             "DELETE /api/v1/conversations/{id}/messages/{seq}",
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
+            "PATCH /api/v1/conversations/{id}",
+            "POST /api/v1/conversations/{id}/summary",
             "POST /api/v1/sync",
             "POST /api/v1/media/presign",
             "GET /api/v1/media/{conversationId}/{mediaId}",
@@ -113,6 +116,9 @@ class MembershipAuthzIT {
 
     @Autowired
     MediaStore mediaStore;
+
+    @Autowired
+    StringRedisTemplate redis;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -179,6 +185,28 @@ class MembershipAuthzIT {
         refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"add\":[\"" + a.userId() + "\"],\"remove\":[\"" + admin + "\"]}"));
+    }
+
+    @Test
+    void changingTheSummarySettingIsRefusedAlikeAndNothingChanges() throws Exception {
+        givenAGroupWithAMessage();
+
+        // Story 5.2: a valid body in every respect but membership; the stored flag stays absent.
+        refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"summaryEnabled\":true}"));
+        assertThat(conversation().getBoolean("summaryEnabled")).isNotEqualTo(Boolean.TRUE);
+    }
+
+    @Test
+    void summarisingIsRefusedAlikeAndNoQuotaIsTaken() throws Exception {
+        givenAGroupWithAMessage();
+        // Story 5.2: a group that has opted in, so the refusal can only be about membership.
+        conversations.setSummaryEnabled(admin, conversationId, true);
+
+        var answers = refusedAlikeOverRest(a -> post("/api/v1/conversations/" + a.conversationId() + "/summary"));
+        assertThat(answers.values()).allSatisfy(answer -> assertThat(answer).contains("Conversation not found."));
+        assertThat(redis.keys("hdra:ai:quota:az*")).isEmpty();
     }
 
     @Test

@@ -56,6 +56,17 @@ export class ConversationsRepo {
     return conversation
   }
 
+  /**
+   * Story 5.2: a group admin switches AI summaries; the stored row takes the server's answer. A list refresh already
+   * in flight may have been answered before the change, so one more refresh follows it and has the last word.
+   */
+  async setSummaryEnabled(conversationId: string, enabled: boolean): Promise<ConversationView> {
+    const conversation = await this.api.setSummaryEnabled(conversationId, enabled)
+    await this.db.conversations.put(conversation)
+    if (this.running) void this.refresh().catch(() => undefined)
+    return conversation
+  }
+
   private async run(): Promise<void> {
     do {
       this.again = false

@@ -136,11 +136,13 @@ class RestRateLimitIT {
                         Map.entry("MediaController#view", "read"),
                         Map.entry("ConversationController#create", "write"),
                         Map.entry("ConversationController#changeMembers", "write"),
+                        Map.entry("ConversationController#changeSettings", "write"),
                         Map.entry("ConversationController#messages", "read"),
                         Map.entry("ConversationController#deleteMessage", "write"),
                         Map.entry("ConversationController#list", "read"),
                         Map.entry("SyncController#sync", "read"),
                         Map.entry("PresenceController#presence", "read"),
+                        Map.entry("SummaryController#summarise", "write"),
                         Map.entry("FlagsController#enabledForMe", "read"),
                         Map.entry("FlagsController#all", "read"),
                         Map.entry("FlagsController#put", "write")));

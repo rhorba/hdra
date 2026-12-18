@@ -137,3 +137,28 @@ export function displaySize(w: number, h: number): { width: number; height: numb
   const scale = Math.min(1, MAX_W / w, MAX_H / h)
   return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) }
 }
+
+/** UX journey 5: the catch-up pill shows from this many unread on. */
+export const CATCH_UP_ABOVE = 30
+
+/**
+ * Story 5.2: others' messages after the read cursor I had when I opened the conversation. Counted live, so messages a
+ * sync brings after the open still count, and marking the chat read does not lower it.
+ */
+export function unreadSince(messages: StoredMessage[], readSeq: number, me: string): number {
+  return messages.filter((m) => isUnread(m, readSeq, me)).length
+}
+
+/** Story 5.2: a group opted in, the flag on for me, and more than {@link CATCH_UP_ABOVE} unread when I opened it. */
+export function offersCatchUp(
+  conversation: ConversationView | undefined,
+  flagOn: boolean,
+  unreadAtOpen: number,
+): boolean {
+  return (
+    conversation?.type === 'GROUP' &&
+    conversation.summaryEnabled === true &&
+    flagOn &&
+    unreadAtOpen > CATCH_UP_ABOVE
+  )
+}

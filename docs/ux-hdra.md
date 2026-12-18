@@ -2,7 +2,7 @@
 
 Owner: UX Designer · Status: DRAFT
 
-Built so far (story 3.3): journey 1 for direct chats, journeys 2 and 3. Group creation, the read-by panel and the catch-up summary come later; journey 6 is exercised by the 3.4 Playwright run.
+Built so far (story 3.3): journey 1 for direct chats, journeys 2 and 3. Story 5.2 built journey 5: the pill counts others' messages above the read cursor held when the chat opened, so it appears even if sync lands after the open, and the card states loading, quota (429), unavailable (503) and nothing-new; dismiss lasts until the chat is opened again. Group creation and the read-by panel come later; journey 6 is exercised by the 3.4 Playwright run.
 
 ## Journeys
 1. **First run:** sign in → "Start a chat" (search users by name) → conversation opens.

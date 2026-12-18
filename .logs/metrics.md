@@ -31,3 +31,4 @@
 - [2026-12-16] Coverage: n/a — test-only fix (flaky IT id); main code unchanged since 96.69% api / 97.74% web
 - [2026-12-16] Coverage: n/a — e2e test and CI workflow only, no app code
 - [2026-12-17] Coverage: 97% (api line 96.9%, shared.flags 98.3%; jacoco check met)
+- [2026-12-18] Coverage: 96% (api JaCoCo lines 96.45%, unit + IT; web statements 97.79%) — story 5.2

@@ -707,3 +707,35 @@
 - Docs: security §4 (platform-admin, realm_access mapping, audit log, Redis ACL note), system-design flags + REST list, database §2 featureFlags, architecture shared.flags.
 - Reviews: spec PASS; quality PASS (applied: sync executor, real-bean subscription IT, ACL note). Implementer paused once by usage limit, resumed.
 - Tests: unit 38/38; FlagChangesRedisIT 2/2, FlagsApiIT 12/12.
+
+### [2026-12-18 09:40] [PLAN] — 5.2 AI catch-up summary (confirmed)
+- B1 M012 summaryEnabled + PATCH /conversations/{id} (group ADMIN) · B2 Spring AI 2.1.1 (ollama/anthropic/openai by AI_PROVIDER), POST /{id}/summary (member, group opted in, ai-summary flag, 10/day cap, ≤200 unread text, injection-safe prompt), AiSummaryPort + Resilience4j breaker + 20s timeout → 503 · B3 web flags, header toggle + disclosure + badge, ">30 unread" pill, SummaryCard, Vitest + e2e with fake port · B4 docs/verify/ship
+- Branch: feature/5.2-ai-summary. Out of scope: streaming, cache, Ollama in CI, flags admin UI, system messages.
+
+### [2026-12-18 11:20] [EXECUTE] — 5.2 Batch 1: per-group AI summary opt-in
+- M012 conversations validator + optional summaryEnabled (absent=false); PATCH /api/v1/conversations/{id} {summaryEnabled}: GROUP ADMIN only (403/409 DIRECT/uniform 404/400 strict boolean), atomic $elemMatch-guarded findOneAndUpdate, @RateLimited("write"), audit "saved"/"unchanged"; summaryEnabled on every ConversationView.
+- Reviews: spec FAIL r1 (non-boolean coercion) → fixed → PASS; quality PASS (applied: repo-level guard IT).
+- Tests: unit 67 green; IT ConversationSettingsIT 10, MembershipAuthzIT 12, SchemaIntegrityIT 39, RestRateLimitIT 5 + related, all green.
+- Incident: implementer removed another test run's Testcontainers (likely a live Nuzul run) by generic label; owner told, memory rule added.
+
+### [2026-12-18 14:10] [EXECUTE] — 5.2 Batch 2: AI catch-up summary endpoint
+- POST /api/v1/conversations/{id}/summary in ma.hdra.ai: 404 uniform → 409 not group/not opted in → 403 flag ai-summary off → 200 empty (no model, no quota) → 429 10/UTC day (Redis Lua, no climb past limit) → 503 breaker/20s timeout/blank answer (refund); public messaging port CatchUp (unread window ≤200, TEXT, decrypted in memory, nothing stored).
+- Spring AI 2.1.1 (AI_PROVIDER ollama|anthropic|openai|echo, fail fast on blank key), Resilience4j 2.4.0 breaker with WARN state-transition log; prompt NFKC + Cc/Zl/Zp/Cf cleaning, delimiter neutralising, name ':' removal, caps; no content in logs; counter hdra.ai.summary{outcome}. .env.example: AI_BASE_URL, AI_MODEL commented.
+- Reviews: spec PASS; quality PASS (6 medium + 3 low applied).
+- Tests: unit 47 (ai + CatchUp + Modularity) green; IT SummaryApiIT 10, MembershipAuthzIT 13, RestRateLimitIT 5, HdraApiApplicationIT 2 green.
+
+### [2026-12-18 16:40] [EXECUTE] — 5.2 Batch 3: web catch-up + afterSeq
+- API: optional afterSeq on POST /summary (clamped to join boundary; bad → 400). Web: flags client (latest-request wins), group header badge + admin switch with disclosure confirm dialog (optimistic, rollback, focus kept), pill "✨ Summarise N unread" (>30, unread counted live from the read cursor snapshotted at open), SummaryCard (AI label, plain text, 429/503/empty/generic states, nothing persisted). E2E summary.e2e.ts on AI_PROVIDER=echo; compose AI_PROVIDER/AI_BASE_URL + extra_hosts; CI exports echo.
+- Reviews: spec PASS; quality PASS (2 medium + 4 low applied). Implementer paused once by usage limit, resumed.
+- Tests: vitest 262/262 (97.79% stmts), lint + tsc green; api unit 27 + IT 31 green. E2E typechecked, first run in CI. Note: ChatHome/Photos component tests can flake under load (1s findBy).
+
+### [2026-12-18 18:05] CI_CHECK — PR #25 run 50317663050: RED
+- api: Sonar quality gate (new_security_rating 2): S5145 log injection — audit/summary logs used the path id. e2e: summary spec strict-mode clash — bubble "#1" + time "02:43" contains "#10".
+- Fix: log the stored conversation id (CatchUp.ensureSummarisable returns it); e2e texts end with "." so none is a prefix of another.
+
+### [2026-12-18 18:15] CI_CHECK — PR #25 run 50320087911: e2e GREEN (summary spec passes), web/security GREEN; api RED on Maven Central 429 (plugin download) — infra, re-running failed jobs.
+
+### [2026-12-18 18:30] [SHIP] — story 5.2 AI catch-up summary (PR #25)
+- Summary: feature/5.2-ai-summary pushed at 1a98dba, PR https://github.com/rhorba/hdra/pull/25
+- CI: api verify + SonarCloud GREEN (after re-run of a Maven Central 429), e2e GREEN (summary spec included), web GREEN, security Trivy GREEN; images + Trivy still running at session end.
+- Status: complete (awaiting owner merge). No recording: sprint 5 not finished (5.3 left).

@@ -134,3 +134,8 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-17 09:15] [BRAINSTORM] — 5.1 feature flags approach
 - Options: 🟢 server-side flags, managed with mongosh · 🟡 + platform-admin role, admin REST, Redis pub/sub cache invalidation · 🔴 + WS push, audit trail, admin UI
 - Chosen: 🟡 Balanced (user). Rationale: delivers the admin role the PRD/security doc promise; 5.2 needs a clean rollout path. 🔴 is YAGNI for v1.
+
+### [2026-12-18 09:15] [BRAINSTORM] — story 5.2 AI catch-up summary
+- Chosen: 🟡 Balanced — backend (endpoint, AiSummaryPort on Spring AI ChatClient, opt-in toggle, flag gate, 10/day cap, circuit breaker + timeout, authz case) + web (flags fetch, opt-in toggle with disclosure, ">30 unread" pill, SummaryCard). Blocking request, fake port in IT/e2e.
+- Rejected: 🟢 backend only (no demo); 🔴 streaming + cache + Ollama in CI (YAGNI).
+- Provider: Ollama default locally (owner gave terse approval → recommended); AI_PROVIDER selects anthropic/openai/ollama.

@@ -15,7 +15,7 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 - `featureFlags` (story 5.1, M011): `_id` (flag name, 1–64, `^[a-z0-9][a-z0-9.-]*$`), `enabled` (bool), `percent` (int 0–100: in mongosh write `NumberInt(30)`, a bare number is a double and fails validation), `allowUsers` (string array ≤ 1000), `updatedAt` (date), all required. Read whole by every pod; no index beyond `_id`.
 - `conversationKeys` (story 4.2, M009): `conversationId` (ObjectId), `version` (int/long ≥ 2), `wrappedDataKey` (binData), `kekId` (string: first 8 bytes of SHA-256 of the master key that wrapped it, hex), `createdAt`, all required.
   Versions are created by insert only; a duplicate `{conversationId, version}` means another node won, and the loser re-reads with majority read concern. The only update is a re-wrap, conditional on the expected `kekId`.
-- `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members.
+- `conversations`: `type` enum; `members` array of 2–256 items; DIRECT conversations have exactly 2 members. `summaryEnabled` (bool, optional, absent = false; story 5.2, M012, a full copy of M006's schema): set only by a group ADMIN through one `findOneAndUpdate` guarded by `type: GROUP` and `$elemMatch {userId, role: ADMIN}`.
   Member changes are a compare-and-set on `membersVersion` (absent = 0) with a pipeline update, so fields other modules keep on a member (receipt cursors) survive.
   Conversations only gain user ids present in `users` (story 3.0); the check is in the service, not the validator.
   Each member carries `joinedSeq` (long ≥ 0, required by the validator after the M005 backfill): the conversation's `lastSeq` when the member was added, read from `$lastSeq` inside the same pipeline update, so no send can slip between the read and the add. Creation sets 0. A member removed and added again gets a fresh `joinedSeq` (story 1.5).
@@ -55,7 +55,8 @@ Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT membe
 removed on close only if the field still names this node (Lua compare-and-delete), so a reconnect on another node survives the old close ·
 presence (story 2.3) has no key of its own: a user is online while `route:{userId}` holds a device ·
 `lastseen:{userId}` epoch ms, set in the same script as every route assign (auth, ping) and on close, TTL 30 days ·
-`hdra:rl:{class}:{userId}` Bucket4j state, expires once the bucket would be full again (story 4.3) · channel `hdra:node:{nodeId}` (typing travels it too: no `hdra:typing` channel)
+`hdra:rl:{class}:{userId}` Bucket4j state, expires once the bucket would be full again (story 4.3) ·
+`hdra:ai:quota:{userId}:{yyyy-MM-dd}` AI summaries taken that UTC day (story 5.2): one Lua script increments only below the limit (10) and sets a 48 h TTL on a new key; a failed provider call DECRs the same key. Redis down fails closed (503) · channel `hdra:node:{nodeId}` (typing travels it too: no `hdra:typing` channel)
 (pub/sub ignores the DB index, so channels are prefixed: Redis is shared with Nuzul). Payloads on `hdra:node:*` carry ciphertext only (story 2.1).
 
 ## 6. Client store (web, Dexie)

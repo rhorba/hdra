@@ -195,3 +195,11 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-17 09:00] SESSION_START
 - Resumed from 2026-12-16 SESSION_END. Target: Sprint 5, story 5.1 feature flags (Standard track).
 - Note: local branch chore/session-end-2026-12-16 (adb6dd4, logs only) is not on origin yet.
+
+### [2026-12-18 09:00] SESSION_START
+- Resumed: PR #24 (5.1 feature flags) merged; main synced at 60a692f, 5.1 branch deleted. Target: story 5.2 AI catch-up summary (Standard track).
+
+### [2026-12-18 18:30] SESSION_END
+- Done: story 5.2 AI catch-up summary in 3 batches + docs (opt-in PATCH + M012; POST /summary with flag, quota, breaker, prompt hardening, afterSeq; web badge/switch/pill/SummaryCard; e2e on echo). Full verify: api 466 unit + 348 IT, 96.45% lines; web 262, 97.79%. PR #25: CI green except images + Trivy still running at end.
+- Next: check PR #25's images + Trivy job; owner merges. Then 5.3 Spring Batch cleanup jobs (deleted messages, orphan media incl. {key}-thumb, security §8) — last story of sprint 5, then sprint 5 recording (rule 9).
+- Notes: subagents must never remove containers by generic Testcontainers label (killed a Nuzul run on 2026-12-18). ChatHome/Photos component tests can flake under load (1 s findBy).

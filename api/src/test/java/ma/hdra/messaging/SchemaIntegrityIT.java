@@ -304,6 +304,45 @@ class SchemaIntegrityIT {
         assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
     }
 
+    // --- conversations: AI summary opt-in (M012, story 5.2) ----------------------------------------------------------
+
+    @Test
+    void theSummaryValidatorRanAtStartup() {
+        assertThat(mongo.getCollection("migrations")
+                        .find(new Document("_id", "012-conversations-validator-summary"))
+                        .first())
+                .isNotNull();
+    }
+
+    @Test
+    void summaryEnabledIsOptionalAndBoolean() {
+        // Absent on every conversation from before story 5.2: it reads as false.
+        assertThatCode(() -> mongo.insert(group(3), "conversations")).doesNotThrowAnyException();
+        assertThatCode(() -> mongo.insert(group(3).append("summaryEnabled", true), "conversations"))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> mongo.insert(group(3).append("summaryEnabled", false), "conversations"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsASummaryEnabledThatIsNotABoolean() {
+        for (Object bad : List.of("true", 1, 1L)) {
+            var conversation = group(3).append("summaryEnabled", bad);
+
+            assertThatThrownBy(() -> mongo.insert(conversation, "conversations"))
+                    .as("%s", bad)
+                    .hasMessageContaining(VALIDATION_FAILED);
+        }
+    }
+
+    @Test
+    void theSummaryValidatorStillRefusesAMemberWithoutJoinedSeq() {
+        var conversation = group(3).append("summaryEnabled", true);
+        conversation.getList("members", Document.class).getFirst().remove("joinedSeq");
+
+        assertThatThrownBy(() -> mongo.insert(conversation, "conversations")).hasMessageContaining(VALIDATION_FAILED);
+    }
+
     // --- conversationKeys (M009, story 4.2) -------------------------------------------------------------------------
 
     @Test

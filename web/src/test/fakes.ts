@@ -3,6 +3,7 @@ import type {
   HdraApi,
   MediaUrl,
   MediaVariant,
+  SummaryResult,
   UploadTarget,
   UserSummary,
 } from '../core/api'
@@ -127,6 +128,7 @@ export function conversation(
     ],
     lastSeq: options.lastSeq ?? 0,
     updatedAt: options.updatedAt ?? '2026-12-10T10:00:00Z',
+    ...(options.summaryEnabled !== undefined && { summaryEnabled: options.summaryEnabled }),
   }
 }
 
@@ -198,6 +200,41 @@ export class FakeApi implements HdraApi {
   ): Promise<MediaUrl> {
     this.mediaCalls.push(`${conversationId}/${mediaId}/${variant}`)
     return { url: `https://s3.test/${mediaId}/${variant}`, expiresAt: Date.now() + 600_000 }
+  }
+
+  /** Story 5.1: what GET /flags answers (an Error rejects). */
+  flagList: string[] | Error = []
+  flagCalls = 0
+  /** Story 5.2: `${conversationId}=${enabled}` per PATCH asked; each answers from `settingAnswers` (an error throws). */
+  settings: string[] = []
+  settingAnswers: Array<Error | Promise<void>> = []
+  /** Story 5.2: `${conversationId}@${afterSeq}` per summary asked; each answers from `summaryAnswers` in order. */
+  summaries: string[] = []
+  summaryAnswers: Array<SummaryResult | Error | Promise<SummaryResult>> = []
+
+  async flags(): Promise<string[]> {
+    this.flagCalls++
+    if (this.flagList instanceof Error) throw this.flagList
+    return [...this.flagList]
+  }
+
+  async setSummaryEnabled(conversationId: string, enabled: boolean): Promise<ConversationView> {
+    this.settings.push(`${conversationId}=${enabled}`)
+    const answer = this.settingAnswers.shift()
+    if (answer instanceof Error) throw answer
+    await answer
+    const found = this.list.find((c) => c.id === conversationId)
+    if (!found) throw new Error(`no conversation ${conversationId}`)
+    found.summaryEnabled = enabled
+    return structuredClone(found)
+  }
+
+  async summarise(conversationId: string, afterSeq?: number): Promise<SummaryResult> {
+    this.summaries.push(`${conversationId}@${afterSeq}`)
+    const answer = this.summaryAnswers.shift()
+    if (answer instanceof Error) throw answer
+    if (!answer) throw new Error('no summary answer set')
+    return answer
   }
 
   async deleteMessage(conversationId: string, seq: number): Promise<void> {

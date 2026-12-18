@@ -107,7 +107,7 @@ Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame b
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
 `GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `GET /users?q&limit` · `POST /media/presign` ·
 `GET /media/{conversationId}/{mediaId}?variant=full|thumb → {url, expiresAt}` (story 4.1; JSON, not a 302, because an `<img>` cannot carry a bearer token; `thumb` falls back to `full` until a thumbnail exists) ·
-`POST /conversations/{id}/summary` (AI, rate-limited) · `GET /flags → {flags:[names on for me]}` · `GET /admin/flags`, `PUT /admin/flags/{name} {enabled, percent 0–100, allowUsers ≤ 1000}` (story 5.1, `platform-admin` only) · `DELETE /conversations/{id}/messages/{seq}` (story 4.4: the sender deletes for everyone within 1 h; 204, also when already deleted; 404/403/409; 503 + `Retry-After` when busy; see the flow below and security doc §8)
+`PATCH /conversations/{id} {summaryEnabled}` (story 5.2: group ADMIN only; 403 non-admin, 409 DIRECT, 404 outsiders) · `POST /conversations/{id}/summary?afterSeq=` (story 5.2: 404 non-member → 409 DIRECT or not opted in → 403 flag `ai-summary` off → 200 `{summary: null, messageCount: 0}` when nothing is unread → 429 at 10/user/UTC day with `Retry-After` to midnight → 503 + `Retry-After` when the provider is down, slow (20 s) or the breaker is open, quota refunded; else 200 `{summary, messageCount, fromSeq, toSeq}`. `afterSeq` is the read cursor the client held when the chat opened, never earlier than the caller's `joinedSeq`) · `GET /flags → {flags:[names on for me]}` · `GET /admin/flags`, `PUT /admin/flags/{name} {enabled, percent 0–100, allowUsers ≤ 1000}` (story 5.1, `platform-admin` only) · `DELETE /conversations/{id}/messages/{seq}` (story 4.4: the sender deletes for everyone within 1 h; 204, also when already deleted; 404/403/409; 503 + `Retry-After` when busy; see the flow below and security doc §8)
 
 Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+json`; user ids are Keycloak subjects matching `[A-Za-z0-9_.@-]{1,64}`.
 
@@ -166,7 +166,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
   ├─ receipts    $max on member cursors → fan-out to sender's devices
   ├─ presence    members-only presence endpoint (online + last seen from the gateway's Redis routes)
   ├─ media       presign, view URLs, thumbnail consumer (group hdra-media; Thumbnailator) → S3, status → messaging
-  ├─ ai          Spring AI ChatClient: summarise unread messages (flagged)
+  ├─ ai          Spring AI ChatModel behind AiSummaryPort: summarise unread messages (flagged, opt-in, quota, breaker)
   └─ jobs        Spring Batch: cleanup of deleted messages, orphan media, key rotation
      │          │           │           │
   MongoDB     Redis       Kafka     S3/CloudFront     Keycloak (OIDC)
@@ -200,7 +200,7 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 | Redis down | The presence endpoint answers 503 and clients show presence as "unknown"; typing is lost. Fan-out cannot route, so clients fall back to 10 s polling sync (degraded but correct). |
 | Mongo primary failover | Writes block for a few seconds, and the client's pending queue retries with the same `clientMsgId`, so there are no duplicates. |
 | Slow consumer / huge group | Fan-out partitions scale with the consumer group; a 256-member cap bounds per-message work |
-| AI provider down or slow | A circuit breaker returns "summary unavailable"; chat itself is unaffected |
+| AI provider down or slow | A Resilience4j breaker (window 10, ≥ 5 calls, 50 % failures, open 30 s) and a 20 s timeout on a virtual thread return 503 "summary unavailable" and refund the quota; an empty answer counts as a failure; chat itself is unaffected |
 
 ### Rate limiting and abuse
 Bucket4j on Redis, per user and global: 20 messages burst and 120/min; REST by route class (search, presign, write, read; security doc §7); 5 live devices per user (4429); 10 summaries/day per user; presign limited to 5 MB `image/*`.
