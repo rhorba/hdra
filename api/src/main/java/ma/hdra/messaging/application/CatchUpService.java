@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
  * Story 5.2: the unread window for the AI catch-up. Membership first, with the same NOT_FOUND for a non-member, an
  * unknown and a malformed id; then GROUP and opted in. The window starts after the higher of the read cursor and the
  * join point (database doc §3.6), so a member never sees what was sent before they joined, and ends at
- * {@code lastSeq}.
+ * {@code lastSeq}. A client-given {@code afterSeq} replaces the read cursor, never the join point.
  */
 @Service
 class CatchUpService implements CatchUp {
@@ -35,13 +35,14 @@ class CatchUpService implements CatchUp {
     }
 
     @Override
-    public Window unread(String userId, String conversationId) {
+    public Window unread(String userId, String conversationId, Long afterSeq) {
         var conversation = summarisable(userId, conversationId);
         var mine = conversations
                 .findCursors(conversation.id(), userId)
                 .orElseThrow(Refused::notFound); // removed since the first read
         long lastRead = mine.lastReadSeq() == null ? 0 : mine.lastReadSeq();
-        long after = Math.max(lastRead, mine.joinedSeq());
+        long from = afterSeq == null ? lastRead : afterSeq;
+        long after = Math.max(from, mine.joinedSeq());
         if (conversation.lastSeq() <= after) {
             return new Window(List.of());
         }

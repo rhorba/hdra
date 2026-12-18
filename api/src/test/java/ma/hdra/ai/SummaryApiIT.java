@@ -163,6 +163,48 @@ class SummaryApiIT {
     }
 
     @Test
+    void anAfterSeqBelowTheReadCursorSummarisesWhatWasJustMarkedRead() throws Exception {
+        send(amina, "one");
+        send(youssef, "two");
+        send(amina, "three");
+        cursors.advance(family, salma, 3, ReadCursors.Kind.READ); // the client marked it read on open
+
+        summary(salma, family, "1")
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.summary").value("Echo summary of 2 messages from " + youssef + ", " + amina + "."))
+                .andExpect(jsonPath("$.messageCount").value(2))
+                .andExpect(jsonPath("$.fromSeq").value(2))
+                .andExpect(jsonPath("$.toSeq").value(3));
+    }
+
+    @Test
+    void anAfterSeqBelowTheJoinPointIsClampedToIt() throws Exception {
+        send(amina, "before you came");
+        send(youssef, "also before");
+        var newcomer = amina.replace("amina", "newcomer");
+        conversations.changeMembers(amina, family, List.of(newcomer), List.of());
+        long joinedAt = lastSeq();
+        send(amina, "welcome");
+
+        summary(newcomer, family, "0")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary").value("Echo summary of 1 message from " + amina + "."))
+                .andExpect(jsonPath("$.fromSeq").value(joinedAt + 1))
+                .andExpect(jsonPath("$.toSeq").value(joinedAt + 1));
+    }
+
+    @Test
+    void aNegativeOrNonNumericAfterSeqIs400() throws Exception {
+        send(amina, "hi");
+
+        summary(salma, family, "-1").andExpect(status().isBadRequest());
+        summary(salma, family, "abc").andExpect(status().isBadRequest());
+        verify(port, never()).summarise(any());
+        assertThat(quota(salma)).isNull();
+    }
+
+    @Test
     void imagesDeletedMessagesAndDeleteEventsAreLeftOut() throws Exception {
         send(amina, "look");
         var mediaId = UUID.randomUUID().toString();
@@ -300,6 +342,12 @@ class SummaryApiIT {
     private ResultActions summary(String userId, String conversationId) throws Exception {
         return mvc.perform(
                 post("/api/v1/conversations/{id}/summary", conversationId).with(jwt().jwt(j -> j.subject(userId))));
+    }
+
+    private ResultActions summary(String userId, String conversationId, String afterSeq) throws Exception {
+        return mvc.perform(post("/api/v1/conversations/{id}/summary", conversationId)
+                .param("afterSeq", afterSeq)
+                .with(jwt().jwt(j -> j.subject(userId))));
     }
 
     private void send(String senderId, String body) {

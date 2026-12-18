@@ -121,4 +121,38 @@ describe('restApi', () => {
       retryAfterMs: null,
     })
   })
+
+  it('reads the flags on for me (5.1)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({ flags: ['ai-summary'] }))
+
+    expect(await restApi('', tokens, fetchImpl).flags()).toEqual(['ai-summary'])
+    expect(fetchImpl.mock.calls[0][0]).toBe('/api/v1/flags')
+  })
+
+  it('switches AI summaries with a PATCH and returns the conversation (5.2)', async () => {
+    const updated = { ...conversation('c1', { type: 'GROUP' }), summaryEnabled: true }
+    const fetchImpl = vi.fn().mockResolvedValue(json(updated))
+
+    expect(await restApi('', tokens, fetchImpl).setSummaryEnabled('c 1', true)).toEqual(updated)
+    expect(fetchImpl.mock.calls[0]).toEqual([
+      '/api/v1/conversations/c%201',
+      expect.objectContaining({ method: 'PATCH', body: '{"summaryEnabled":true}' }),
+    ])
+  })
+
+  it('asks for a summary, after a seq when given (5.2)', async () => {
+    const result = { summary: 'hi', messageCount: 2, fromSeq: 4, toSeq: 5 }
+    const fetchImpl = vi.fn().mockImplementation(async () => json(result))
+    const api = restApi('', tokens, fetchImpl)
+
+    expect(await api.summarise('c1', 3)).toEqual(result)
+    await api.summarise('c1', 0)
+    await api.summarise('c1')
+    expect(fetchImpl.mock.calls.map((c) => c[0])).toEqual([
+      '/api/v1/conversations/c1/summary?afterSeq=3',
+      '/api/v1/conversations/c1/summary?afterSeq=0',
+      '/api/v1/conversations/c1/summary',
+    ])
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ method: 'POST' })
+  })
 })

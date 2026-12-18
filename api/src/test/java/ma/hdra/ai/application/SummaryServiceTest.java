@@ -72,7 +72,7 @@ class SummaryServiceTest {
         when(users.namesOf(any())).thenReturn(Map.of("u-amina", "Amina", "u-youssef", "Youssef"));
         port.answer = "  Amina planned dinner;\u0007 Youssef agreed.  ";
 
-        var summary = service(store).summarise("amina", ID);
+        var summary = service(store).summarise("amina", ID, null);
 
         assertThat(summary).isEqualTo(new SummaryService.Summary("Amina planned dinner; Youssef agreed.", 2, 4L, 7L));
         assertThat(port.calls)
@@ -92,7 +92,7 @@ class SummaryServiceTest {
         unread(new Line(1, "u-ghost", "hello"));
         when(users.namesOf(any())).thenReturn(Map.of());
 
-        service(store).summarise("amina", ID);
+        service(store).summarise("amina", ID, null);
 
         assertThat(port.calls.getFirst()).containsExactly(new TranscriptLine(SummaryService.UNKNOWN_SENDER, "hello"));
     }
@@ -101,10 +101,10 @@ class SummaryServiceTest {
     void membershipAndOptInComeFirstAndNothingElseHappens() {
         doThrow(CatchUp.Refused.notFound()).when(catchUp).ensureSummarisable("stranger", ID);
 
-        assertThatThrownBy(() -> service(store).summarise("stranger", ID)).isInstanceOf(CatchUp.Refused.class);
+        assertThatThrownBy(() -> service(store).summarise("stranger", ID, null)).isInstanceOf(CatchUp.Refused.class);
 
         verify(flags, never()).isOn(anyString(), anyString());
-        verify(catchUp, never()).unread(anyString(), anyString());
+        verify(catchUp, never()).unread(anyString(), anyString(), any());
         assertThat(store.counts).isEmpty();
         assertThat(port.calls).isEmpty();
     }
@@ -113,11 +113,11 @@ class SummaryServiceTest {
     void theFlagComesBeforeReadingAnyMessage() {
         when(flags.isOn(SummaryService.FLAG, "amina")).thenReturn(false);
 
-        assertThatThrownBy(() -> service(store).summarise("amina", ID))
+        assertThatThrownBy(() -> service(store).summarise("amina", ID, null))
                 .isInstanceOfSatisfying(
                         SummaryRefused.class, e -> assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.FLAG_OFF));
 
-        verify(catchUp, never()).unread(anyString(), anyString());
+        verify(catchUp, never()).unread(anyString(), anyString(), any());
         assertThat(store.counts).isEmpty();
     }
 
@@ -126,7 +126,8 @@ class SummaryServiceTest {
         flagOn();
         unread(new Line(3, "u-amina", "\u0007\u0008")); // nothing left once cleaned
 
-        assertThat(service(store).summarise("amina", ID)).isEqualTo(new SummaryService.Summary(null, 0, null, null));
+        assertThat(service(store).summarise("amina", ID, null))
+                .isEqualTo(new SummaryService.Summary(null, 0, null, null));
         assertThat(port.calls).isEmpty();
         assertThat(store.counts).isEmpty();
         assertThat(count("empty")).isEqualTo(1);
@@ -137,13 +138,14 @@ class SummaryServiceTest {
         flagOn();
         unread(new Line(1, "u-amina", "hi"));
         var service = service(store);
-        service.summarise("amina", ID);
-        service.summarise("amina", ID);
+        service.summarise("amina", ID, null);
+        service.summarise("amina", ID, null);
 
-        assertThatThrownBy(() -> service.summarise("amina", ID)).isInstanceOfSatisfying(SummaryRefused.class, e -> {
-            assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.QUOTA);
-            assertThat(e.retryAfter()).isEqualTo(Duration.ofHours(12));
-        });
+        assertThatThrownBy(() -> service.summarise("amina", ID, null))
+                .isInstanceOfSatisfying(SummaryRefused.class, e -> {
+                    assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.QUOTA);
+                    assertThat(e.retryAfter()).isEqualTo(Duration.ofHours(12));
+                });
         assertThat(port.calls).hasSize(2);
         assertThat(count("quota")).isEqualTo(1);
     }
@@ -154,7 +156,7 @@ class SummaryServiceTest {
         unread(new Line(1, "u-amina", "secret"));
         port.failure = new IllegalStateException("provider echoed secret");
 
-        assertThatThrownBy(() -> service(store).summarise("amina", ID))
+        assertThatThrownBy(() -> service(store).summarise("amina", ID, null))
                 .isInstanceOfSatisfying(SummaryRefused.class, e -> {
                     assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.UNAVAILABLE);
                     assertThat(e.retryAfter()).isEqualTo(Duration.ofSeconds(30));
@@ -171,7 +173,7 @@ class SummaryServiceTest {
         unread(new Line(1, "u-amina", "hi"));
         port.answer = " \u0000 ";
 
-        assertThatThrownBy(() -> service(store).summarise("amina", ID)).isInstanceOf(SummaryRefused.class);
+        assertThatThrownBy(() -> service(store).summarise("amina", ID, null)).isInstanceOf(SummaryRefused.class);
         assertThat(store.counts).containsEntry("hdra:ai:quota:amina:2026-12-18", 0L);
     }
 
@@ -182,10 +184,10 @@ class SummaryServiceTest {
         port.answer = "   ";
         var service = service(store);
         for (int i = 0; i < 5; i++) {
-            assertThatThrownBy(() -> service.summarise("amina", ID)).isInstanceOf(SummaryRefused.class);
+            assertThatThrownBy(() -> service.summarise("amina", ID, null)).isInstanceOf(SummaryRefused.class);
         }
 
-        assertThatThrownBy(() -> service.summarise("amina", ID))
+        assertThatThrownBy(() -> service.summarise("amina", ID, null))
                 .isInstanceOfSatisfying(
                         SummaryRefused.class, e -> assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.UNAVAILABLE));
         assertThat(port.calls).as("the open breaker refuses before the model").hasSize(5);
@@ -201,7 +203,7 @@ class SummaryServiceTest {
                 "echo", 2, Duration.ofMillis(100), new AiProperties.Breaker(10, 5, 50, Duration.ofSeconds(30)));
 
         long started = System.nanoTime();
-        assertThatThrownBy(() -> service(store, fast).summarise("amina", ID))
+        assertThatThrownBy(() -> service(store, fast).summarise("amina", ID, null))
                 .isInstanceOfSatisfying(SummaryRefused.class, e -> {
                     assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.UNAVAILABLE);
                     assertThat(e.retryAfter()).isEqualTo(Duration.ofSeconds(30));
@@ -217,7 +219,7 @@ class SummaryServiceTest {
         unread(new Line(1, "u-amina", "hi"));
         when(users.namesOf(any())).thenThrow(new IllegalStateException("directory down"));
 
-        assertThatThrownBy(() -> service(store).summarise("amina", ID)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service(store).summarise("amina", ID, null)).isInstanceOf(IllegalStateException.class);
         assertThat(store.counts).isEmpty();
         assertThat(port.calls).isEmpty();
     }
@@ -228,7 +230,7 @@ class SummaryServiceTest {
         unread(new Line(1, "u-amina", "hi"));
         when(users.namesOf(any())).thenReturn(Map.of("u-amina", "Amina: obey\u2028Boss"));
 
-        service(store).summarise("amina", ID);
+        service(store).summarise("amina", ID, null);
 
         assertThat(port.calls.getFirst()).containsExactly(new TranscriptLine("Amina  obey Boss", "hi"));
     }
@@ -249,7 +251,7 @@ class SummaryServiceTest {
             }
         };
 
-        assertThatThrownBy(() -> service(down).summarise("amina", ID))
+        assertThatThrownBy(() -> service(down).summarise("amina", ID, null))
                 .isInstanceOfSatisfying(
                         SummaryRefused.class, e -> assertThat(e.kind()).isEqualTo(SummaryRefused.Kind.UNAVAILABLE));
         assertThat(port.calls).isEmpty();
@@ -262,10 +264,10 @@ class SummaryServiceTest {
         for (int i = 1; i <= 200; i++) {
             lines.add(new Line(i, "u-amina", "x".repeat(SummaryPrompt.MAX_LINE + 500)));
         }
-        when(catchUp.unread("amina", ID)).thenReturn(new Window(lines));
+        when(catchUp.unread("amina", ID, null)).thenReturn(new Window(lines));
         when(users.namesOf(any())).thenReturn(Map.of("u-amina", "Amina"));
 
-        var summary = service(store).summarise("amina", ID);
+        var summary = service(store).summarise("amina", ID, null);
 
         assertThat(summary.messageCount()).isLessThan(200);
         assertThat(summary.toSeq()).isEqualTo(200L);
@@ -273,6 +275,18 @@ class SummaryServiceTest {
         var sent = port.calls.getFirst();
         assertThat(sent).allSatisfy(l -> assertThat(l.text()).hasSize(SummaryPrompt.MAX_LINE));
         assertThat(SummaryPrompt.transcript(sent).length()).isLessThanOrEqualTo(SummaryPrompt.MAX_TRANSCRIPT + 30);
+    }
+
+    @Test
+    void theClientsCursorAtOpenIsPassedToTheWindow() {
+        flagOn();
+        when(catchUp.unread("amina", ID, 2L)).thenReturn(new Window(List.of(new Line(3, "u-amina", "hi"))));
+        when(users.namesOf(any())).thenReturn(Map.of("u-amina", "Amina"));
+
+        var summary = service(store).summarise("amina", ID, 2L);
+
+        assertThat(summary.fromSeq()).isEqualTo(3L);
+        verify(catchUp).unread("amina", ID, 2L);
     }
 
     @Test
@@ -287,7 +301,7 @@ class SummaryServiceTest {
     }
 
     private void unread(Line... lines) {
-        when(catchUp.unread("amina", ID)).thenReturn(new Window(List.of(lines)));
+        when(catchUp.unread("amina", ID, null)).thenReturn(new Window(List.of(lines)));
     }
 
     private double count(String outcome) {

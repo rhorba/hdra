@@ -78,14 +78,15 @@ public class SummaryService {
 
     /**
      * @throws CatchUp.Refused not a member, unknown or malformed id (NOT_FOUND); DIRECT or not opted in (CONFLICT)
+     * @param afterSeq the client's read cursor when it opened the conversation, or null for the stored one
      * @throws SummaryRefused flag off, quota used up, or the provider unavailable
      */
-    public Summary summarise(String userId, String conversationId) {
+    public Summary summarise(String userId, String conversationId, Long afterSeq) {
         catchUp.ensureSummarisable(userId, conversationId);
         if (!flags.isOn(FLAG, userId)) {
             throw SummaryRefused.flagOff();
         }
-        var window = catchUp.unread(userId, conversationId).lines();
+        var window = catchUp.unread(userId, conversationId, afterSeq).lines();
         var lines = fitted(window);
         if (lines.isEmpty()) {
             count("empty");

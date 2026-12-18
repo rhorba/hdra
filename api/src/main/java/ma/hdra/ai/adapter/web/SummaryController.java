@@ -1,5 +1,6 @@
 package ma.hdra.ai.adapter.web;
 
+import jakarta.validation.constraints.Min;
 import ma.hdra.ai.application.SummaryRefused;
 import ma.hdra.ai.application.SummaryService;
 import ma.hdra.messaging.CatchUp;
@@ -13,11 +14,13 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Story 5.2, system design §REST: {@code POST /api/v1/conversations/{id}/summary}, no body. 200 with the summary of
- * the caller's unread messages (or {@code summary: null} when nothing is unread); non-member, removed, unknown or
+ * Story 5.2, system design §REST: {@code POST /api/v1/conversations/{id}/summary}, no body, optional
+ * {@code ?afterSeq=} (the client's read cursor when it opened the conversation; negative or not a number 400). 200 with
+ * the summary of the caller's unread messages (or {@code summary: null} when nothing is unread); non-member, removed, unknown or
  * malformed id 404 with the same problem as every conversation route; DIRECT or not opted in 409; flag off 403; daily
  * limit 429 with {@code Retry-After} (seconds to the next UTC midnight); provider or quota store unavailable 503 with
  * {@code Retry-After}. The summary is plain text, for the caller only, and stored nowhere (security doc §2).
@@ -47,8 +50,11 @@ class SummaryController {
 
     @RateLimited("write")
     @PostMapping("/api/v1/conversations/{id}/summary")
-    SummaryView summarise(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
-        return SummaryView.of(summaries.summarise(jwt.getSubject(), id));
+    SummaryView summarise(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @RequestParam(required = false) @Min(0) Long afterSeq) {
+        return SummaryView.of(summaries.summarise(jwt.getSubject(), id, afterSeq));
     }
 
     /** The same status and problem body as {@code ConversationErrors} gives every other conversation route. */

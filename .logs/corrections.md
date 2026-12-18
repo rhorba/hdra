@@ -36,3 +36,7 @@
 
 ### [2026-12-13 14:55] [CORRECTION] — 4.2 plan: Task 3.1 (EnvelopeEncryptionIT) pulled into Batch 2
 - Same implementer context, avoids a second cold start. Also added: on ApplicationReadyEvent, rewrapAll runs once when HDRA_MASTER_KEY_PREVIOUS is set (no endpoint needed to rotate the master key).
+
+### [2026-12-18 14:30] [CORRECTION] — 5.2 summary window vs read-on-open
+- Found: web marks a conversation read as soon as it opens (ChatView markRead), so a summary requested from inside the chat would always see an empty window.
+- Change: POST /summary takes optional afterSeq (the read cursor the client snapshotted at open); window = seq > max(afterSeq ?? lastReadSeq, join boundary) — never earlier than join, so no new data exposure. Added to Batch 3.

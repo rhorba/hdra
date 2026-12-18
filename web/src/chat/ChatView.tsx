@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { AI_SUMMARY } from '../core/flags'
 import type { HdraClient } from '../core/hdraClient'
-import { conversationTitle } from '../core/views'
+import { conversationTitle, offersCatchUp, unreadSince } from '../core/views'
+import { AiSummarySetting } from './AiSummarySetting'
+import { CatchUp } from './CatchUp'
 import { Composer } from './Composer'
 import type { MediaSource } from './ImageBubble'
 import { MessageList } from './MessageList'
@@ -27,6 +30,15 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
   const data = live.state === 'ready' ? live.value : undefined
   const cursor = data?.cursor ?? 0
   const heading = useRef<HTMLHeadingElement>(null)
+  const aiFlag = useSyncExternalStore(
+    (onChange) => client.flags.onChange(onChange),
+    () => client.flags.has(AI_SUMMARY),
+  )
+  // Story 5.2: my read cursor as the conversation opened, before marking it read moves it; the summary starts there.
+  const [readAtOpen, setReadAtOpen] = useState<number | null>(null)
+  if (data && readAtOpen === null) setReadAtOpen(data.readState?.myLastReadSeq ?? 0)
+  const unreadAtOpen =
+    data && readAtOpen !== null ? unreadSince(data.messages, readAtOpen, client.me) : 0
   const uploads = useUploads(client, conversationId)
   const media = useMemo<MediaSource>(
     () => ({
@@ -65,7 +77,18 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
         <h2 ref={heading} tabIndex={-1} className="truncate font-semibold outline-none">
           {title}
         </h2>
+        {data?.conversation?.type === 'GROUP' && (
+          <AiSummarySetting client={client} conversation={data.conversation} />
+        )}
       </header>
+      {readAtOpen !== null && offersCatchUp(data?.conversation, aiFlag, unreadAtOpen) && (
+        <CatchUp
+          client={client}
+          conversationId={conversationId}
+          afterSeq={readAtOpen}
+          unread={unreadAtOpen}
+        />
+      )}
       {live.state === 'failed' && (
         <p role="alert" className="m-auto text-muted">
           Messages could not be loaded. Reload the page.

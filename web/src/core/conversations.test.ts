@@ -124,4 +124,29 @@ describe('ConversationsRepo', () => {
     await repo.refresh()
     expect(await ids()).toEqual(['a'])
   })
+
+  it('a group setting written during a refresh is not overwritten by its older answer (5.2)', async () => {
+    const repo = new ConversationsRepo(db, api)
+    const group = conversation('g', { type: 'GROUP', title: 'Family' })
+    api.list = [group]
+    await repo.refresh()
+    const gate = deferred<void>()
+    const real = api.conversations.bind(api)
+    let calls = 0
+    api.conversations = async () => {
+      // The first answer is read before the change and held back until after it.
+      const answer = await real()
+      if (++calls === 1) await gate.promise
+      return answer
+    }
+
+    const stale = repo.refresh()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await repo.setSummaryEnabled('g', true)
+    gate.resolve()
+    await stale
+
+    await expect.poll(async () => (await db.conversations.get('g'))?.summaryEnabled).toBe(true)
+    expect(calls).toBe(2)
+  })
 })

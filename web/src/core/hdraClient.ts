@@ -1,10 +1,11 @@
-import { restApi, type HdraApi } from './api'
+import { restApi, type HdraApi, type SummaryResult } from './api'
 import type { Auth } from './auth'
 import { ChatSocket, type SocketStatus } from './chatSocket'
 import type { ClientConfig } from './config'
 import { ConversationsRepo } from './conversations'
 import { HdraDb, deviceId } from './db'
 import { deleteForEveryone, type DeleteOutcome } from './deleteMessage'
+import { FeatureFlags } from './flags'
 import { ImageUploads, type ImageUploadsDeps } from './mediaUpload'
 import { MediaUrls } from './mediaUrls'
 import { MessageStore } from './messageStore'
@@ -45,6 +46,8 @@ export class HdraClient {
   /** Story 4.1: photos on their way, and the short-lived URLs to show stored ones. */
   readonly uploads: ImageUploads
   readonly mediaUrls: MediaUrls
+  /** Story 5.1: the flags on for me, fetched on every authenticated connect. */
+  readonly flags: FeatureFlags
   private readonly socket: ChatSocket
   private readonly periodicSyncMs: number
   private periodic: ReturnType<typeof setInterval> | null = null
@@ -61,6 +64,7 @@ export class HdraClient {
     this.conversations = new ConversationsRepo(parts.db, parts.api)
     this.uploads = new ImageUploads({ api: parts.api, outbox: parts.outbox, ...parts.uploads })
     this.mediaUrls = new MediaUrls(parts.api)
+    this.flags = new FeatureFlags(parts.api)
     this.receipts = new ReceiptSender(parts.store, (frame) => parts.socket.send(frame), parts.me, {
       delayMs: parts.receiptDelayMs,
     })
@@ -135,9 +139,21 @@ export class HdraClient {
     return deleteForEveryone({ api: this.api, store: this.store }, conversationId, seq)
   }
 
+  /** Story 5.2: group admins only (the server answers 403 otherwise); the stored conversation follows. */
+  setSummaryEnabled(conversationId: string, enabled: boolean) {
+    return this.conversations.setSummaryEnabled(conversationId, enabled)
+  }
+
+  /** Story 5.2: the catch-up summary of what I had not read when I opened the conversation. Never stored. */
+  summarise(conversationId: string, afterSeq?: number): Promise<SummaryResult> {
+    return this.api.summarise(conversationId, afterSeq)
+  }
+
   private async handle(frame: ServerFrame): Promise<void> {
     switch (frame.type) {
       case 'authenticated':
+        // Never waited for: no flag holds the app back (a failure means no flags).
+        void this.flags.refresh()
         await this.outbox.flush()
         this.receipts.resendAfterReconnect()
         // A failed sync or refresh must not hold back the receipts (3.3 review).

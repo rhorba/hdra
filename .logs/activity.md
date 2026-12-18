@@ -723,3 +723,8 @@
 - Spring AI 2.1.1 (AI_PROVIDER ollama|anthropic|openai|echo, fail fast on blank key), Resilience4j 2.4.0 breaker with WARN state-transition log; prompt NFKC + Cc/Zl/Zp/Cf cleaning, delimiter neutralising, name ':' removal, caps; no content in logs; counter hdra.ai.summary{outcome}. .env.example: AI_BASE_URL, AI_MODEL commented.
 - Reviews: spec PASS; quality PASS (6 medium + 3 low applied).
 - Tests: unit 47 (ai + CatchUp + Modularity) green; IT SummaryApiIT 10, MembershipAuthzIT 13, RestRateLimitIT 5, HdraApiApplicationIT 2 green.
+
+### [2026-12-18 16:40] [EXECUTE] — 5.2 Batch 3: web catch-up + afterSeq
+- API: optional afterSeq on POST /summary (clamped to join boundary; bad → 400). Web: flags client (latest-request wins), group header badge + admin switch with disclosure confirm dialog (optimistic, rollback, focus kept), pill "✨ Summarise N unread" (>30, unread counted live from the read cursor snapshotted at open), SummaryCard (AI label, plain text, 429/503/empty/generic states, nothing persisted). E2E summary.e2e.ts on AI_PROVIDER=echo; compose AI_PROVIDER/AI_BASE_URL + extra_hosts; CI exports echo.
+- Reviews: spec PASS; quality PASS (2 medium + 4 low applied). Implementer paused once by usage limit, resumed.
+- Tests: vitest 262/262 (97.79% stmts), lint + tsc green; api unit 27 + IT 31 green. E2E typechecked, first run in CI. Note: ChatHome/Photos component tests can flake under load (1s findBy).

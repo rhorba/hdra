@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
-  // Tests share three Keycloak users and their conversations, so they run one at a time.
+  // Tests share the seed Keycloak users and their conversations, so they run one at a time.
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

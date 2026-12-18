@@ -42,7 +42,7 @@ class CatchUpServiceTest {
         when(messages.findPage(ID, 3, 7, CatchUp.MAX_MESSAGES))
                 .thenReturn(List.of(text(6, "youssef"), text(5, "salma"), text(4, "youssef")));
 
-        var window = catchUp.unread("amina", ID);
+        var window = catchUp.unread("amina", ID, null);
 
         assertThat(window.lines())
                 .containsExactly(
@@ -57,7 +57,33 @@ class CatchUpServiceTest {
         when(conversations.findCursors(ID, "amina")).thenReturn(Optional.of(new MemberCursors("amina", 5, null, null)));
         when(messages.findPage(ID, 5, 10, CatchUp.MAX_MESSAGES)).thenReturn(List.of(text(6, "youssef")));
 
-        assertThat(catchUp.unread("amina", ID).lines()).extracting(Line::seq).containsExactly(6L);
+        assertThat(catchUp.unread("amina", ID, null).lines())
+                .extracting(Line::seq)
+                .containsExactly(6L);
+    }
+
+    @Test
+    void anAfterSeqBelowTheReadCursorReadsFromThere() {
+        group(true, 6);
+        when(conversations.findCursors(ID, "amina")).thenReturn(Optional.of(new MemberCursors("amina", 0, 6L, 6L)));
+        when(messages.findPage(ID, 3, 7, CatchUp.MAX_MESSAGES))
+                .thenReturn(List.of(text(6, "youssef"), text(5, "salma"), text(4, "youssef")));
+
+        assertThat(catchUp.unread("amina", ID, 3L).lines())
+                .extracting(Line::seq)
+                .containsExactly(4L, 5L, 6L);
+    }
+
+    @Test
+    void anAfterSeqBelowTheJoinPointIsClampedToIt() {
+        group(true, 9);
+        when(conversations.findCursors(ID, "amina")).thenReturn(Optional.of(new MemberCursors("amina", 5, 9L, 9L)));
+        when(messages.findPage(ID, 5, 10, CatchUp.MAX_MESSAGES)).thenReturn(List.of(text(6, "youssef")));
+
+        assertThat(catchUp.unread("amina", ID, 0L).lines())
+                .extracting(Line::seq)
+                .containsExactly(6L);
+        verify(messages, never()).findPage(ID, 0, 10, CatchUp.MAX_MESSAGES);
     }
 
     @Test
@@ -94,7 +120,9 @@ class CatchUpServiceTest {
         when(messages.findPage(ID, 0, 7, CatchUp.MAX_MESSAGES))
                 .thenReturn(List.of(text(6, "youssef"), unreadable, deleted, system, image, text(1, "salma")));
 
-        assertThat(catchUp.unread("amina", ID).lines()).extracting(Line::seq).containsExactly(1L, 6L);
+        assertThat(catchUp.unread("amina", ID, null).lines())
+                .extracting(Line::seq)
+                .containsExactly(1L, 6L);
     }
 
     @Test
@@ -102,7 +130,7 @@ class CatchUpServiceTest {
         group(true, 6);
         when(conversations.findCursors(ID, "amina")).thenReturn(Optional.of(new MemberCursors("amina", 0, 6L, 6L)));
 
-        assertThat(catchUp.unread("amina", ID).lines()).isEmpty();
+        assertThat(catchUp.unread("amina", ID, null).lines()).isEmpty();
         verify(messages, never()).findPage(anyString(), anyLong(), anyLong(), anyInt());
     }
 
@@ -120,7 +148,8 @@ class CatchUpServiceTest {
                         assertThat(e.kind()).isEqualTo(Refused.Kind.NOT_FOUND);
                         assertThat(e).hasMessage("Conversation not found.");
                     });
-            assertThatThrownBy(() -> catchUp.unread(attempt[0], attempt[1])).isInstanceOf(Refused.class);
+            assertThatThrownBy(() -> catchUp.unread(attempt[0], attempt[1], null))
+                    .isInstanceOf(Refused.class);
         }
         verify(messages, never()).findPage(anyString(), anyLong(), anyLong(), anyInt());
     }
@@ -132,7 +161,7 @@ class CatchUpServiceTest {
         assertThatThrownBy(() -> catchUp.ensureSummarisable("amina", ID))
                 .isInstanceOfSatisfying(Refused.class, e -> assertThat(e.kind()).isEqualTo(Refused.Kind.CONFLICT))
                 .hasMessage("Summaries are off for this group.");
-        assertThatThrownBy(() -> catchUp.unread("amina", ID)).hasMessage("Summaries are off for this group.");
+        assertThatThrownBy(() -> catchUp.unread("amina", ID, null)).hasMessage("Summaries are off for this group.");
     }
 
     @Test
@@ -150,7 +179,7 @@ class CatchUpServiceTest {
         group(true, 6);
         when(conversations.findCursors(ID, "amina")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> catchUp.unread("amina", ID)).hasMessage("Conversation not found.");
+        assertThatThrownBy(() -> catchUp.unread("amina", ID, null)).hasMessage("Conversation not found.");
     }
 
     @Test

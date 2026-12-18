@@ -26,9 +26,11 @@ public interface CatchUp {
      * {@link #MAX_MESSAGES} messages there. Images, system messages, delete events, deleted messages and bodies that do
      * not open are left out. Bodies are decrypted in memory only.
      *
+     * @param afterSeq when not null, used instead of the read cursor (the client snapshots its cursor when it opens the
+     *     conversation, then marks it read); never earlier than the join point, so it exposes nothing new
      * @throws Refused when a check fails
      */
-    Window unread(String userId, String conversationId);
+    Window unread(String userId, String conversationId, Long afterSeq);
 
     /** One readable message. Its text is never printed. */
     record Line(long seq, String senderId, String text) {
