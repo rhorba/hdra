@@ -732,3 +732,10 @@
 ### [2026-12-18 18:05] CI_CHECK — PR #25 run 50317663050: RED
 - api: Sonar quality gate (new_security_rating 2): S5145 log injection — audit/summary logs used the path id. e2e: summary spec strict-mode clash — bubble "#1" + time "02:43" contains "#10".
 - Fix: log the stored conversation id (CatchUp.ensureSummarisable returns it); e2e texts end with "." so none is a prefix of another.
+
+### [2026-12-18 18:15] CI_CHECK — PR #25 run 50320087911: e2e GREEN (summary spec passes), web/security GREEN; api RED on Maven Central 429 (plugin download) — infra, re-running failed jobs.
+
+### [2026-12-18 18:30] [SHIP] — story 5.2 AI catch-up summary (PR #25)
+- Summary: feature/5.2-ai-summary pushed at 1a98dba, PR https://github.com/rhorba/hdra/pull/25
+- CI: api verify + SonarCloud GREEN (after re-run of a Maven Central 429), e2e GREEN (summary spec included), web GREEN, security Trivy GREEN; images + Trivy still running at session end.
+- Status: complete (awaiting owner merge). No recording: sprint 5 not finished (5.3 left).
