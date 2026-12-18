@@ -209,3 +209,8 @@
 - Tests: api 466 unit + 348 IT passed / 0 failed (full verify, -Xmx1g); web 262 passed / 0 failed; lint + tsc (app + e2e) green. E2E summary spec typechecked; first run in CI (local stack blocked by Nuzul ports).
 - Security: pass — two-stage reviews per batch (authz uniform 404 + MembershipAuthzIT case, admin-only opt-in with disclosure, prompt-injection sanitising, plain-text rendering, no content in logs, fail-closed quota, fail-fast on blank key); npm audit (prod) 0 vulnerabilities; Trivy runs in CI on the new Spring AI deps.
 - Status: pass
+
+### [2026-12-18 18:05] [VERIFY] — story 5.2 CI fix (Sonar S5145, e2e text prefix)
+- Tests: SummaryServiceTest/CatchUpServiceTest/ConversationServiceTest/ModularityTest 37 + SummaryApiIT/ConversationSettingsIT 23 passed / 0 failed; e2e typecheck + prettier green.
+- Security: pass — log lines now use the stored id only.
+- Status: pass

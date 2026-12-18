@@ -728,3 +728,7 @@
 - API: optional afterSeq on POST /summary (clamped to join boundary; bad → 400). Web: flags client (latest-request wins), group header badge + admin switch with disclosure confirm dialog (optimistic, rollback, focus kept), pill "✨ Summarise N unread" (>30, unread counted live from the read cursor snapshotted at open), SummaryCard (AI label, plain text, 429/503/empty/generic states, nothing persisted). E2E summary.e2e.ts on AI_PROVIDER=echo; compose AI_PROVIDER/AI_BASE_URL + extra_hosts; CI exports echo.
 - Reviews: spec PASS; quality PASS (2 medium + 4 low applied). Implementer paused once by usage limit, resumed.
 - Tests: vitest 262/262 (97.79% stmts), lint + tsc green; api unit 27 + IT 31 green. E2E typechecked, first run in CI. Note: ChatHome/Photos component tests can flake under load (1s findBy).
+
+### [2026-12-18 18:05] CI_CHECK — PR #25 run 50317663050: RED
+- api: Sonar quality gate (new_security_rating 2): S5145 log injection — audit/summary logs used the path id. e2e: summary spec strict-mode clash — bubble "#1" + time "02:43" contains "#10".
+- Fix: log the stored conversation id (CatchUp.ensureSummarisable returns it); e2e texts end with "." so none is a prefix of another.

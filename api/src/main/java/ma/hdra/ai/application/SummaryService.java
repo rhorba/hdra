@@ -81,8 +81,9 @@ public class SummaryService {
      * @param afterSeq the client's read cursor when it opened the conversation, or null for the stored one
      * @throws SummaryRefused flag off, quota used up, or the provider unavailable
      */
-    public Summary summarise(String userId, String conversationId, Long afterSeq) {
-        catchUp.ensureSummarisable(userId, conversationId);
+    public Summary summarise(String userId, String requestedId, Long afterSeq) {
+        // The stored id from here on: requestedId comes from the path and is never logged.
+        String conversationId = catchUp.ensureSummarisable(userId, requestedId);
         if (!flags.isOn(FLAG, userId)) {
             throw SummaryRefused.flagOff();
         }

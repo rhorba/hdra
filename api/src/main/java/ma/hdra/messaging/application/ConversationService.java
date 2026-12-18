@@ -172,12 +172,20 @@ public class ConversationService {
                 throw ConversationRuleException.forbidden("Only a group admin can change the summary setting.");
             }
             if (conversation.summaryEnabled() == enabled) {
-                log.info("Summary setting unchanged: conversation={} summaryEnabled={} by={}", id, enabled, me);
+                log.info(
+                        "Summary setting unchanged: conversation={} summaryEnabled={} by={}",
+                        conversation.id(),
+                        enabled,
+                        me);
                 return conversation;
             }
             var saved = conversations.setSummaryEnabled(id, me, enabled, clock.instant());
             if (saved.isPresent()) {
-                log.info("Summary setting saved: conversation={} summaryEnabled={} by={}", id, enabled, me);
+                log.info(
+                        "Summary setting saved: conversation={} summaryEnabled={} by={}",
+                        saved.get().id(),
+                        enabled,
+                        me);
                 return saved.get();
             }
         }

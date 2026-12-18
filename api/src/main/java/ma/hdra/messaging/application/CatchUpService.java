@@ -30,8 +30,8 @@ class CatchUpService implements CatchUp {
     }
 
     @Override
-    public void ensureSummarisable(String userId, String conversationId) {
-        summarisable(userId, conversationId);
+    public String ensureSummarisable(String userId, String conversationId) {
+        return summarisable(userId, conversationId).id();
     }
 
     @Override

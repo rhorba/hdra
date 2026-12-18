@@ -16,9 +16,10 @@ public interface CatchUp {
     /**
      * Only checks: the caller is a member and the conversation is a GROUP with summaries on. Reads no message.
      *
+     * @return the conversation's id as stored, safe to log (the argument comes from the request path)
      * @throws Refused when either check fails
      */
-    void ensureSummarisable(String userId, String conversationId);
+    String ensureSummarisable(String userId, String conversationId);
 
     /**
      * The same checks, then the caller's unread TEXT messages, oldest first: those after both their read cursor and

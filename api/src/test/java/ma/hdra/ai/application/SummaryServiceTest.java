@@ -38,6 +38,12 @@ class SummaryServiceTest {
     static final String ID = "65a1b2c3d4e5f6a7b8c9d0e1";
 
     final CatchUp catchUp = mock(CatchUp.class);
+
+    {
+        // The checks pass by default and hand back the stored id (here the same as the requested one).
+        when(catchUp.ensureSummarisable(anyString(), anyString())).thenAnswer(call -> call.getArgument(1));
+    }
+
     final FeatureFlags flags = mock(FeatureFlags.class);
     final UserDirectory users = mock(UserDirectory.class);
     final DailyQuotaTest.FakeStore store = new DailyQuotaTest.FakeStore();

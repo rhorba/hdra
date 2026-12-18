@@ -86,14 +86,15 @@ test('catch-up — an opted-in group with 31 unread offers a summary labelled AI
   await reload(youssef)
 
   for (let i = 1; i <= 31; i++) {
-    await send(amina.page, `${title} #${i}`)
+    // The period ends each text, so no message is a prefix of another (bubble times like "02:43" follow the text).
+    await send(amina.page, `${title} #${i}.`)
     if (i >= SEND_BURST) await amina.page.waitForTimeout(SEND_GAP_MS)
   }
   const row = conversations(youssef.page).getByRole('button', { name: new RegExp(title) })
   await expect(row).toContainText('31 unread', { timeout: 30_000 })
 
   await openChat(youssef.page, title)
-  await expect(messages(youssef.page).getByText(`${title} #31`)).toBeVisible()
+  await expect(messages(youssef.page).getByText(`${title} #31.`)).toBeVisible()
   const pill = youssef.page.getByRole('button', { name: /Summarise 31 unread/ })
   await expect(pill).toBeVisible()
   await pill.click()
