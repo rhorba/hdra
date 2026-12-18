@@ -58,6 +58,7 @@ coalesced (300 ms); READ is sent only while a conversation is open and the tab i
 
 ### ADR-6: Spring AI behind an `AiSummaryPort`
 The provider is chosen by configuration (Anthropic, OpenAI or Ollama). The prompt receives only the last ≤ 200 unread messages, decrypted in memory, and nothing is stored.
+Built in story 5.2: `AI_PROVIDER` sets `spring.ai.model.chat` (Spring AI 2.1.1; every other model type `none`); `echo` is an offline port for tests and the CI e2e; anthropic/openai refuse to start with a blank `AI_API_KEY`. `ma.hdra.ai` reads conversation data only through the public `ma.hdra.messaging.CatchUp` port, which applies membership, the group opt-in and the join boundary and returns the decrypted window; the ai module adds the flag, the daily quota (Redis), the breaker and the prompt.
 
 ### ADR-7: Own MongoDB migration runner, not Mongock
 Mongock's last release (5.5.1, March 2025) has no Spring Data 5 / Boot 4 driver. `shared.migration` holds a small runner instead:

@@ -204,3 +204,8 @@
 - Tests: 410 unit + 319 IT passed / 0 failed (MAVEN_OPTS=-Xmx1g ./mvnw -o verify, BUILD SUCCESS)
 - Security: pass — authz review of /api/v1/admin/** (matcher order, path tricks, realm_access only), input validation, no Mongo injection, no secrets in diff (dev realm seed password only); Redis ACL note added to security doc
 - Status: pass
+
+### [2026-12-18 17:40] [VERIFY] — story 5.2 AI catch-up summary
+- Tests: api 466 unit + 348 IT passed / 0 failed (full verify, -Xmx1g); web 262 passed / 0 failed; lint + tsc (app + e2e) green. E2E summary spec typechecked; first run in CI (local stack blocked by Nuzul ports).
+- Security: pass — two-stage reviews per batch (authz uniform 404 + MembershipAuthzIT case, admin-only opt-in with disclosure, prompt-injection sanitising, plain-text rendering, no content in logs, fail-closed quota, fail-fast on blank key); npm audit (prod) 0 vulnerabilities; Trivy runs in CI on the new Spring AI deps.
+- Status: pass
