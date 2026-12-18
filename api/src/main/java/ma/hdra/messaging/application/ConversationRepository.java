@@ -25,6 +25,14 @@ public interface ConversationRepository {
     Optional<Conversation> changeMembers(
             String id, long expectedVersion, Set<String> remove, List<Member> add, Instant now);
 
+    /**
+     * Story 5.2: sets {@code summaryEnabled} and bumps {@code updatedAt} in one write, only if the conversation is a
+     * GROUP and {@code adminId} is still one of its ADMINs. Nothing else on the document is touched.
+     *
+     * @return the updated conversation, or empty when the guard no longer holds (the admin was removed or demoted)
+     */
+    Optional<Conversation> setSummaryEnabled(String id, String adminId, boolean enabled, Instant now);
+
     /** @throws DirectConversationExists when another request created the same DIRECT pair first. */
     Conversation insert(Conversation conversation);
 

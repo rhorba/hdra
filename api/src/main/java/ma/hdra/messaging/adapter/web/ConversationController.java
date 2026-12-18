@@ -36,10 +36,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * System design §REST: {@code POST /conversations}, {@code GET /conversations}, {@code PATCH .../members},
- * {@code GET .../messages}, {@code DELETE .../messages/{seq}}.
+ * {@code PATCH /conversations/{id}} (story 5.2: settings), {@code GET .../messages}, {@code DELETE .../messages/{seq}}.
  */
 @RestController
 @RequestMapping("/api/v1/conversations")
@@ -58,11 +62,38 @@ class ConversationController {
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> add,
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> remove) {}
 
+    /**
+     * Story 5.2: the group's settings; {@code summaryEnabled} is the only one, required, and a JSON boolean: a string or
+     * number is a 400, not coerced.
+     */
+    record ChangeSettingsRequest(
+            @NotNull @JsonDeserialize(using = StrictBoolean.class)
+            Boolean summaryEnabled) {}
+
+    /** Accepts only {@code true} and {@code false}; JSON null stays null (so {@code @NotNull} answers it). */
+    static final class StrictBoolean extends ValueDeserializer<Boolean> {
+
+        @Override
+        public Boolean deserialize(JsonParser p, DeserializationContext ctxt) {
+            return switch (p.currentToken()) {
+                case VALUE_TRUE -> Boolean.TRUE;
+                case VALUE_FALSE -> Boolean.FALSE;
+                default -> (Boolean) ctxt.handleUnexpectedToken(Boolean.class, p);
+            };
+        }
+    }
+
     /** {@code name} is the directory's display name (story 3.3), or the id for a user it does not know. */
     record MemberView(String userId, MemberRole role, String name) {}
 
     record ConversationView(
-            String id, ConversationType type, String title, List<MemberView> members, long lastSeq, Instant updatedAt) {
+            String id,
+            ConversationType type,
+            String title,
+            List<MemberView> members,
+            long lastSeq,
+            boolean summaryEnabled,
+            Instant updatedAt) {
 
         static ConversationView of(Conversation c, Map<String, String> names) {
             return new ConversationView(
@@ -73,6 +104,7 @@ class ConversationController {
                             .map(m -> new MemberView(m.userId(), m.role(), names.getOrDefault(m.userId(), m.userId())))
                             .toList(),
                     c.lastSeq(),
+                    c.summaryEnabled(),
                     c.updatedAt());
         }
     }
@@ -176,6 +208,19 @@ class ConversationController {
             @PathVariable String id,
             @Valid @RequestBody ChangeMembersRequest request) {
         return view(service.changeMembers(jwt.getSubject(), id, request.add(), request.remove()));
+    }
+
+    /**
+     * Story 5.2: a group ADMIN turns the AI summary on or off; 200 with the updated conversation, also when nothing
+     * changed. Non-member, unknown or malformed id 404; not an admin 403; a DIRECT conversation 409.
+     */
+    @RateLimited("write")
+    @PatchMapping("/{id}")
+    ConversationView changeSettings(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @Valid @RequestBody ChangeSettingsRequest request) {
+        return view(service.setSummaryEnabled(jwt.getSubject(), id, request.summaryEnabled()));
     }
 
     /** Story 1.5: newest first, only what was sent after the caller joined; non-member 404. */

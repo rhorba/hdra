@@ -96,3 +96,8 @@
 - Scope: `featureFlags { _id: name, enabled, percent, allowUsers[] }` (system design §data), percentage rollout by hash of userId; gates the 5.2 AI summary and new protocol frames.
 - Gaps found: no platform-admin role in Keycloak realm or SecurityConfig yet (PRD §2 / security §27 promise one); `shared` has no flags package; next migration id is M011.
 - Track: Standard — touches auth (admin role) + a new collection/migration. Env vars: none new expected.
+
+### [2026-12-18 09:05] [UNDERSTAND] — story 5.2 AI catch-up summary
+- Scope (stories S5, system design §1.7, ADR-6, UX journey 5, security §2/§4): POST /api/v1/conversations/{id}/summary for groups, flag-gated (5.1), opt-in per group (summaryEnabled), ≤200 unread messages decrypted in memory, nothing stored, 10/day/user cap, circuit breaker → "summary unavailable", MembershipAuthzIT case, prompt-injection framing.
+- Track: Standard — feature across api + web, touches authz and data leaving the server; docs and ADR-6 already exist, so no new document chain.
+- Env: AI_PROVIDER / AI_API_KEY / AI_MODEL already in .env.example; values asked of owner.

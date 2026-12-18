@@ -195,3 +195,6 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-17 09:00] SESSION_START
 - Resumed from 2026-12-16 SESSION_END. Target: Sprint 5, story 5.1 feature flags (Standard track).
 - Note: local branch chore/session-end-2026-12-16 (adb6dd4, logs only) is not on origin yet.
+
+### [2026-12-18 09:00] SESSION_START
+- Resumed: PR #24 (5.1 feature flags) merged; main synced at 60a692f, 5.1 branch deleted. Target: story 5.2 AI catch-up summary (Standard track).

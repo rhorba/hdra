@@ -707,3 +707,13 @@
 - Docs: security §4 (platform-admin, realm_access mapping, audit log, Redis ACL note), system-design flags + REST list, database §2 featureFlags, architecture shared.flags.
 - Reviews: spec PASS; quality PASS (applied: sync executor, real-bean subscription IT, ACL note). Implementer paused once by usage limit, resumed.
 - Tests: unit 38/38; FlagChangesRedisIT 2/2, FlagsApiIT 12/12.
+
+### [2026-12-18 09:40] [PLAN] — 5.2 AI catch-up summary (confirmed)
+- B1 M012 summaryEnabled + PATCH /conversations/{id} (group ADMIN) · B2 Spring AI 2.1.1 (ollama/anthropic/openai by AI_PROVIDER), POST /{id}/summary (member, group opted in, ai-summary flag, 10/day cap, ≤200 unread text, injection-safe prompt), AiSummaryPort + Resilience4j breaker + 20s timeout → 503 · B3 web flags, header toggle + disclosure + badge, ">30 unread" pill, SummaryCard, Vitest + e2e with fake port · B4 docs/verify/ship
+- Branch: feature/5.2-ai-summary. Out of scope: streaming, cache, Ollama in CI, flags admin UI, system messages.
+
+### [2026-12-18 11:20] [EXECUTE] — 5.2 Batch 1: per-group AI summary opt-in
+- M012 conversations validator + optional summaryEnabled (absent=false); PATCH /api/v1/conversations/{id} {summaryEnabled}: GROUP ADMIN only (403/409 DIRECT/uniform 404/400 strict boolean), atomic $elemMatch-guarded findOneAndUpdate, @RateLimited("write"), audit "saved"/"unchanged"; summaryEnabled on every ConversationView.
+- Reviews: spec FAIL r1 (non-boolean coercion) → fixed → PASS; quality PASS (applied: repo-level guard IT).
+- Tests: unit 67 green; IT ConversationSettingsIT 10, MembershipAuthzIT 12, SchemaIntegrityIT 39, RestRateLimitIT 5 + related, all green.
+- Incident: implementer removed another test run's Testcontainers (likely a live Nuzul run) by generic label; owner told, memory rule added.

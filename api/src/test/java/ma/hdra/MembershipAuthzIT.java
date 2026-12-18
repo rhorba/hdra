@@ -66,6 +66,7 @@ class MembershipAuthzIT {
             "DELETE /api/v1/conversations/{id}/messages/{seq}",
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
+            "PATCH /api/v1/conversations/{id}",
             "POST /api/v1/sync",
             "POST /api/v1/media/presign",
             "GET /api/v1/media/{conversationId}/{mediaId}",
@@ -179,6 +180,17 @@ class MembershipAuthzIT {
         refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"add\":[\"" + a.userId() + "\"],\"remove\":[\"" + admin + "\"]}"));
+    }
+
+    @Test
+    void changingTheSummarySettingIsRefusedAlikeAndNothingChanges() throws Exception {
+        givenAGroupWithAMessage();
+
+        // Story 5.2: a valid body in every respect but membership; the stored flag stays absent.
+        refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"summaryEnabled\":true}"));
+        assertThat(conversation().getBoolean("summaryEnabled")).isNotEqualTo(Boolean.TRUE);
     }
 
     @Test

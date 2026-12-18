@@ -11,7 +11,9 @@ import java.util.Optional;
 import java.util.Set;
 import ma.hdra.messaging.application.ConversationRepository;
 import ma.hdra.messaging.domain.Conversation;
+import ma.hdra.messaging.domain.ConversationType;
 import ma.hdra.messaging.domain.Member;
+import ma.hdra.messaging.domain.MemberRole;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.springframework.dao.DuplicateKeyException;
@@ -114,6 +116,30 @@ class MongoConversationRepository implements ConversationRepository {
                 .findOneAndUpdate(
                         filter,
                         List.of(new Document("$set", set)),
+                        new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
+        return Optional.ofNullable(after).map(d -> mongo.getConverter().read(Conversation.class, d));
+    }
+
+    /**
+     * One {@code $set} of the flag and {@code updatedAt}, guarded in the filter: still a GROUP and the caller still an
+     * ADMIN ({@code $elemMatch}, so the userId and the role belong to the same member).
+     */
+    @Override
+    public Optional<Conversation> setSummaryEnabled(String id, String adminId, boolean enabled, Instant now) {
+        if (!ObjectId.isValid(id)) {
+            return Optional.empty();
+        }
+        var filter = new Document("_id", new ObjectId(id))
+                .append("type", ConversationType.GROUP.name())
+                .append(
+                        "members",
+                        new Document(
+                                "$elemMatch", new Document("userId", adminId).append("role", MemberRole.ADMIN.name())));
+        var set = new Document("summaryEnabled", enabled).append("updatedAt", Date.from(now));
+        Document after = mongo.getCollection(COLLECTION)
+                .findOneAndUpdate(
+                        filter,
+                        new Document("$set", set),
                         new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
         return Optional.ofNullable(after).map(d -> mongo.getConverter().read(Conversation.class, d));
     }

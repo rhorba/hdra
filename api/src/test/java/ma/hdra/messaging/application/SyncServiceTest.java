@@ -314,6 +314,11 @@ class SyncServiceTest {
         }
 
         @Override
+        public Optional<Conversation> setSummaryEnabled(String id, String adminId, boolean enabled, Instant now) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean advanceCursors(String id, String userId, long upToSeq, boolean read) {
             throw new UnsupportedOperationException();
         }

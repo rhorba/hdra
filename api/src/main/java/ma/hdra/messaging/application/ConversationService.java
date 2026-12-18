@@ -15,11 +15,15 @@ import ma.hdra.messaging.domain.Member;
 import ma.hdra.messaging.domain.MemberRole;
 import ma.hdra.users.UserDirectory;
 import org.bson.types.ObjectId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-/** Story 1.2: create DIRECT and GROUP conversations, list a user's conversations. */
+/** Story 1.2: create DIRECT and GROUP conversations, list a user's conversations; story 5.2: the summary setting. */
 @Service
 public class ConversationService {
+
+    private static final Logger log = LoggerFactory.getLogger(ConversationService.class);
 
     /** {@code created} is false when an existing DIRECT conversation was returned. */
     public record Created(Conversation conversation, boolean created) {}
@@ -62,6 +66,7 @@ public class ConversationService {
                 key,
                 0,
                 0,
+                false,
                 now,
                 now);
         try {
@@ -95,7 +100,7 @@ public class ConversationService {
         members.add(Member.founding(me, MemberRole.ADMIN, now));
         others.forEach(id -> members.add(Member.founding(id, MemberRole.MEMBER, now)));
         return conversations.insert(
-                new Conversation(newId(), ConversationType.GROUP, name, members, null, 0, 0, now, now));
+                new Conversation(newId(), ConversationType.GROUP, name, members, null, 0, 0, false, now, now));
     }
 
     /**
@@ -143,6 +148,37 @@ public class ConversationService {
             var changed = conversations.changeMembers(id, conversation.membersVersion(), toRemove, newMembers, now);
             if (changed.isPresent()) {
                 return changed.get();
+            }
+        }
+        throw ConversationRuleException.conflict("The group changed while saving; try again.");
+    }
+
+    /**
+     * Story 5.2: a group ADMIN turns the AI summary on or off. Non-members get NOT_FOUND, other members FORBIDDEN, a
+     * DIRECT conversation CONFLICT. The same value again changes nothing and is logged as unchanged. The write
+     * re-checks the admin, so one demoted or removed meanwhile is re-read and refused. Logged at INFO with the admin's
+     * subject as the audit record.
+     */
+    public Conversation setSummaryEnabled(String me, String id, boolean enabled) {
+        for (int attempt = 0; attempt < MAX_MEMBER_CHANGE_ATTEMPTS; attempt++) {
+            var conversation = conversations
+                    .findById(id)
+                    .filter(c -> c.member(me).isPresent())
+                    .orElseThrow(ConversationRuleException::notFound);
+            if (conversation.type() == ConversationType.DIRECT) {
+                throw ConversationRuleException.conflict("A direct conversation has no summary setting.");
+            }
+            if (conversation.member(me).orElseThrow().role() != MemberRole.ADMIN) {
+                throw ConversationRuleException.forbidden("Only a group admin can change the summary setting.");
+            }
+            if (conversation.summaryEnabled() == enabled) {
+                log.info("Summary setting unchanged: conversation={} summaryEnabled={} by={}", id, enabled, me);
+                return conversation;
+            }
+            var saved = conversations.setSummaryEnabled(id, me, enabled, clock.instant());
+            if (saved.isPresent()) {
+                log.info("Summary setting saved: conversation={} summaryEnabled={} by={}", id, enabled, me);
+                return saved.get();
             }
         }
         throw ConversationRuleException.conflict("The group changed while saving; try again.");
