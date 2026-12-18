@@ -54,6 +54,12 @@ public interface ConversationRepository {
      */
     List<SyncView> findSyncViews(String userId, int limit);
 
+    /**
+     * Story 5.2: {@code userId}'s join point and receipt cursors in conversation {@code id}. Empty for a non-member or an
+     * unknown or malformed id.
+     */
+    Optional<MemberCursors> findCursors(String id, String userId);
+
     /** One conversation as sync sees it. */
     record SyncView(String id, long lastSeq, List<MemberCursors> members) {}
 

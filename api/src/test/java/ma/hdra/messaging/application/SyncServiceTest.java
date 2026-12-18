@@ -327,6 +327,11 @@ class SyncServiceTest {
         public List<Conversation> findForMember(String userId, int limit) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Optional<MemberCursors> findCursors(String id, String userId) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     final class FakeMessages implements MessageRepository {

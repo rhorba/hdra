@@ -717,3 +717,9 @@
 - Reviews: spec FAIL r1 (non-boolean coercion) → fixed → PASS; quality PASS (applied: repo-level guard IT).
 - Tests: unit 67 green; IT ConversationSettingsIT 10, MembershipAuthzIT 12, SchemaIntegrityIT 39, RestRateLimitIT 5 + related, all green.
 - Incident: implementer removed another test run's Testcontainers (likely a live Nuzul run) by generic label; owner told, memory rule added.
+
+### [2026-12-18 14:10] [EXECUTE] — 5.2 Batch 2: AI catch-up summary endpoint
+- POST /api/v1/conversations/{id}/summary in ma.hdra.ai: 404 uniform → 409 not group/not opted in → 403 flag ai-summary off → 200 empty (no model, no quota) → 429 10/UTC day (Redis Lua, no climb past limit) → 503 breaker/20s timeout/blank answer (refund); public messaging port CatchUp (unread window ≤200, TEXT, decrypted in memory, nothing stored).
+- Spring AI 2.1.1 (AI_PROVIDER ollama|anthropic|openai|echo, fail fast on blank key), Resilience4j 2.4.0 breaker with WARN state-transition log; prompt NFKC + Cc/Zl/Zp/Cf cleaning, delimiter neutralising, name ':' removal, caps; no content in logs; counter hdra.ai.summary{outcome}. .env.example: AI_BASE_URL, AI_MODEL commented.
+- Reviews: spec PASS; quality PASS (6 medium + 3 low applied).
+- Tests: unit 47 (ai + CatchUp + Modularity) green; IT SummaryApiIT 10, MembershipAuthzIT 13, RestRateLimitIT 5, HdraApiApplicationIT 2 green.

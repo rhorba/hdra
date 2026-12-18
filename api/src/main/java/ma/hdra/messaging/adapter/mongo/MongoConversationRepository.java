@@ -200,6 +200,27 @@ class MongoConversationRepository implements ConversationRepository {
         return views;
     }
 
+    @Override
+    public Optional<MemberCursors> findCursors(String id, String userId) {
+        if (!ObjectId.isValid(id)) {
+            return Optional.empty();
+        }
+        // members.$ projects only the member the filter matched.
+        var found = mongo.getCollection(COLLECTION)
+                .find(new Document("_id", new ObjectId(id)).append("members.userId", userId))
+                .projection(new Document("members.$", 1))
+                .first();
+        if (found == null) {
+            return Optional.empty();
+        }
+        var m = found.getList("members", Document.class).getFirst();
+        return Optional.of(new MemberCursors(
+                userId,
+                longOr(m, "joinedSeq", 0L),
+                longOr(m, "lastDeliveredSeq", null),
+                longOr(m, "lastReadSeq", null)));
+    }
+
     private static Long longOr(Document d, String field, Long absent) {
         var n = d.get(field, Number.class);
         // Long.valueOf, not longValue(): a mixed ternary would unbox a null "absent".

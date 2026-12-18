@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import ma.hdra.messaging.application.ConversationRepository.MemberCursors;
 import ma.hdra.messaging.application.ConversationRuleException.Kind;
 import ma.hdra.messaging.domain.Conversation;
 import ma.hdra.messaging.domain.ConversationType;
@@ -233,6 +234,11 @@ class ConversationServiceTest {
 
         @Override
         public List<Conversation> findForMember(String userId, int limit) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<MemberCursors> findCursors(String id, String userId) {
             throw new UnsupportedOperationException();
         }
 
