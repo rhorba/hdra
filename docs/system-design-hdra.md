@@ -101,7 +101,7 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | C↔S | `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
-**4409** replaced by a newer socket from the same device · **4429** too many connections: the user already has 5 live devices (story 4.3; `hdra.gateway.max-sockets-per-user`), so retry slowly until one closes · **1009** frame over 16 KB · **4503** tokens cannot be verified right now (identity provider down), so retry with backoff. A socket silent for 60 s is closed (two missed pings).
+**4409** replaced by a newer socket from the same device · **4429** too many connections: the user already has 5 live devices (story 4.3; `hdra.gateway.max-sockets-per-user`), so retry slowly until one closes · **1009** frame over 16 KB · **4503** retry with backoff: tokens cannot be verified right now (identity provider down), or the node is shutting down (story 6.1, reason "server restarting"). A socket silent for 60 s is closed (two missed pings).
 
 ### REST (`/api/v1`, OpenAPI)
 `POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
@@ -222,7 +222,7 @@ Grafana dashboard JSON in the repo. Logs via Loki.
 
 ### Feature flags and rollouts
 A `featureFlags` collection with percentage rollout (hash of userId) gates the AI summary and new protocol frames.
-Story 5.1: a user is in when listed in `allowUsers`, or when the first 4 bytes of SHA-256(`flag:userId`) mod 100 < `percent` (salting with the flag name gives each flag its own cohort); `enabled:false` beats both. Each pod caches the flags for 30 s (`hdra.flags.cache-ttl`) with one reloader; if Mongo fails it keeps the last flags and retries after 5 s. An admin change invalidates the local cache and publishes the flag name on the Redis channel `hdra:flags:changed`, so every pod reloads at once (a publish failure is logged and does not fail the change); a lost message costs at most one TTL. Rollouts on k3s are rolling updates with `preStop` draining: the server sends `reconnect` frames so clients move before the pod dies.
+Story 5.1: a user is in when listed in `allowUsers`, or when the first 4 bytes of SHA-256(`flag:userId`) mod 100 < `percent` (salting with the flag name gives each flag its own cohort); `enabled:false` beats both. Each pod caches the flags for 30 s (`hdra.flags.cache-ttl`) with one reloader; if Mongo fails it keeps the last flags and retries after 5 s. An admin change invalidates the local cache and publishes the flag name on the Redis channel `hdra:flags:changed`, so every pod reloads at once (a publish failure is logged and does not fail the change); a lost message costs at most one TTL. Rollouts on k3s are rolling updates with draining (story 6.1): readiness drops, `preStop` waits 10 s for Traefik to drop the pod, then the gateway refuses new sockets and closes open ones with close code 4503 ("server restarting", no `reconnect` frame: the close code is the signal). Clients reconnect with backoff to another replica and `sync` from their cursors.
 
 ---
 

@@ -217,3 +217,7 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: PR #26 merged (story 5.3). Sprint 5 recording: 23 webm from main CI run 50668690877 in .recordings/s5-e2e-2026-12-20/ (e2e re-run after a Maven Central 429). Sprint 5 complete.
 - Next: sprint 6 — 6.1 Helm chart, shared-infra values, Argo CD app. Branch from chore/s5-recording (or merge it) so the recording log reaches main.
 - Notes: open issue RateLimiterRedisIT flake; full verify needs JAVA_TOOL_OPTIONS=-Xmx1536m; local JDK 25 vs CI 21.
+
+### [2026-12-20 21:20] SESSION_END — usage limit
+- Done: 6.1 Batch 1 (drain, runtime web config, web image, CI images job) and Batch 2 (chart, Mongo StatefulSet, Argo CD, validate.sh, CI deploy job, README). All uncommitted on feature/6.1-helm-chart.
+- Next: Batch 3 — Nuzul worktree branch feature/hdra-shared-infra (NetworkPolicies for hdra API → Redis/Kafka/Keycloak, hdra realm import, Trivy helm kube version flag); docs (devops: StatefulSet not operator, 768 Mi API, drain; security: shared passwordless Redis gap, image hardening; system design rollout); VERIFY (api + web tests, coverage ≥80%, validate.sh, security) then SHIP (commit, PR, CI green).

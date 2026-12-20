@@ -107,3 +107,10 @@
 - Scope (system design §Sharding and cleanup): nightly hard-delete of soft-deleted messages after 30 days; remove media objects with no message after 24 h, full images and `{key}-thumb` (security §8 known gap).
 - Facts: `jobs` module is empty; `messages {deletedAt:1}` partial index exists; no `media.key` index; MediaStore has no list; no @Scheduled anywhere yet; Spring Batch artifacts in local m2. Env vars: none new expected (retention/cron as hdra.jobs.* properties with defaults).
 - Specialists: backend-dev (lead), DBA (index + delete semantics), security (§8), devops (lifecycle rule, multi-pod lock).
+
+### [2026-12-20 19:55] [UNDERSTAND] — story 6.1 Helm chart, shared-infra values, Argo CD app
+- Track: Standard (deploy work; never Quick). Branch feature/6.1-helm-chart off chore/s5-recording.
+- Today: no chart, no web image (no Dockerfile/nginx), no image push to GHCR (CI builds the API tarball for Trivy only), no preStop/drain or reconnect frame in the gateway (devops doc + system design promise both). Mongo prod = devops doc's Community Operator, 1-member RS.
+- Shared infra exists only as Nuzul manifests (nothing applied to a cluster yet): nuzul-redis (no password; NetworkPolicy admits only Nuzul API pods), Strimzi Kafka `nuzul` plain 9092 (no auth/TLS), Keycloak `nuzul-keycloak` at auth.nuzul.example. Sharing needs changes in the Nuzul repo (NetworkPolicies, hdra realm import). Nuzul has uncommitted work in progress: do not edit it without the owner.
+- Pattern to follow: ../nuzul/deploy (helm/, platform/, argocd/ app of apps, validate.sh, CI job deploy with helm lint + kubeconform + Trivy config).
+- Env vars for prod (rule 10): domain(s), OIDC issuer, AI provider/key, AWS keys (6.2), master key: secrets created by hand in the cluster, never given to Claude.

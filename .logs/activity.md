@@ -796,3 +796,23 @@
 ### [2026-12-20 19:43] [SHIP] — sprint 5 recording logged
 - Summary: branch chore/s5-recording pushed (logs only); merges with the next PR, as sprint 4's did.
 - Status: complete
+
+### [2026-12-20 20:10] [PLAN] — story 6.1 (approved)
+- Batch 1 app + images (graceful drain, runtime web config, nginx web image, GHCR push + tag bump) · Batch 2 chart + Mongo StatefulSet + Argo CD + validate.sh/CI deploy job · Batch 3 Nuzul branch (worktree), docs, verify, ship.
+- Out: Mongo backups (6.2), HPA, External Secrets, monitoring (6.3).
+
+### [2026-12-20 20:50] [EXECUTE] — 6.1 Batch 1 app + images done
+- Drain: GatewayHandler.drain (refuse new sockets, close open ones 4503 "server restarting", wait ≤ hdra.gateway.drain-timeout 10s); GatewayDrain SmartLifecycle at DEFAULT_PHASE (stops first); server.shutdown=graceful, timeout-per-shutdown-phase 15s. GatewayDrainTest 5/5; gateway + modularity 19/19.
+- Web runtime config: loadConfig prefers window.__HDRA_CONFIG__ (public/config.js placeholder, /config.js before the bundle). config.test 4/4, lint + build clean, no inline script/style in dist.
+- Web image: web/Dockerfile (node:22 build on BUILDPLATFORM → nginx-unprivileged 1.29, uid 101), docker/40-hdra-config.sh writes config.js + CSP from HDRA_WEB_* (validated), security headers in every location, query-free access log, /healthz. test-config.sh all pass; image smoke-tested (headers, SPA fallback, refuses to start without authority).
+- CI images job: api + web built and Trivy-scanned on every run, pushed :sha + :latest to GHCR on main (amd64 + arm64); Jib from.platforms amd64+arm64 (dockerBuild still picks the host's).
+
+### [2026-12-20 21:20] [EXECUTE] — 6.1 Batch 2 chart + platform + Argo CD done
+- deploy/helm/hdra: api (2 replicas, HDRA_NODE_ID downward API, MONGO_URI from hdra-mongo Secret, preStop sleep 10 s, grace 45 s, 768 Mi), web (config.js readiness, /healthz liveness), Services, PDBs, Ingress /api/ + /ws + /, NetworkPolicies, ConfigMaps, ServiceAccounts; global.requirePinnedTags makes prod refuse an empty tag. Prod AI_PROVIDER stays ollama (anthropic without key refuses start, story 5.2).
+- deploy/platform/mongo.yaml: StatefulSet mongo:7.0, rs0, keyfile init copy, read-only root, PostSync rs-init Job (idempotent), NetworkPolicy. Tested in Docker as uid 999 read-only: rs-init twice OK, app user tx OK, other DB refused.
+- deploy/argocd: hdra-root, hdra-platform (wave -1, manual), hdra (wave 0, manual). deploy/README.md runbook + accepted findings.
+- validate.sh: lint + kubeconform both value sets (13 valid each), platform/argocd 8 valid, unpinned-tag refusal. CI job deploy added. Trivy config: 0 HIGH+ (KSV-0109 false positive ignored, scoped); chart only scanned with TRIVY_HELM_KUBE_VERSION (Trivy's helm defaults to k8s 1.20 and silently skips) — Nuzul likely has the same blind spot, raise in Batch 3.
+
+### [2026-12-20 22:00] [EXECUTE] — 6.1 Batch 3 Nuzul + docs done
+- Nuzul PR #38 (feature/hdra-shared-infra, worktree ../nuzul-hdra-infra from origin/main): Redis NetworkPolicy admits hdra API pods; README "Shared with Hdra"; CI Trivy helm kube version. Nuzul's own phases logged in that branch.
+- Docs: security §9 (workload hardening, network, secrets, web CSP, accepted gap: passwordless shared Redis); devops runtime table + deployment paragraph; system design rollout + 4503 meanings; deploy/README realm note pending in README.
