@@ -226,3 +226,13 @@
 - Coverage: 96.34% lines (JaCoCo, unit + IT, from the full run); new jobs classes 100% except SchedulingConfig.Nightly (cron wrapper, off in tests) and M013's duplicate-sequence branch.
 - Security: no new endpoint; deletes double-guarded (tombstone + cutoff in the Mongo filter, media layout regex in MediaInventory); listing confined to media/; logs carry job names, dates, counts, execution ids only; S3 errors logged by code. New dep spring-boot-starter-batch 4.1.2 / Batch 6.0.6 (Trivy runs in CI).
 - Status: pass
+
+### [2026-12-20 17:15] [ISSUE] — CI red on PR #26: zone test depended on Morocco's tz rules
+- CleanupStepsTest expected Africa/Casablanca = UTC+1 on 2026-12-20; CI's JDK 21 tzdata gives UTC+0 (local JDK 25 gives +1). Morocco's offset is a projected rule, so the test was wrong, not the code.
+- Fix: zone tests use Asia/Tokyo (fixed +9). Note: local JDK is 25, CI is 21.
+- Status: fixed
+
+### [2026-12-20 17:16] [VERIFY] — CI fix for story 5.3 zone tests
+- Tests: CleanupStepsTest 9/9, CleanupSchedulerTest 4/4 (only test files changed; main code identical to the full verify of 17:22).
+- Security: no production change.
+- Status: pass

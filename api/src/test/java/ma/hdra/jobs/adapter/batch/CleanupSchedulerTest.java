@@ -78,10 +78,10 @@ class CleanupSchedulerTest {
     @Test
     void theRunDateIsTheDateInTheConfiguredZone() throws Exception {
         var justBeforeUtcMidnight = Clock.fixed(Instant.parse("2026-12-20T23:30:00Z"), LOCAL);
-        var casablanca = new JobsProperties(
+        var tokyo = new JobsProperties(
                 true,
                 "0 30 3 * * *",
-                "Africa/Casablanca",
+                "Asia/Tokyo",
                 Duration.ofDays(30),
                 Duration.ofHours(24),
                 500,
@@ -96,7 +96,7 @@ class CleanupSchedulerTest {
                         CleanupStepsTest.properties(500, Duration.ofHours(24)),
                         justBeforeUtcMidnight)
                 .runNightly();
-        new CleanupScheduler(operator, repository, List.of(mediaJob), casablanca, justBeforeUtcMidnight).runNightly();
+        new CleanupScheduler(operator, repository, List.of(mediaJob), tokyo, justBeforeUtcMidnight).runNightly();
 
         verify(operator).start(messagesJob, CleanupScheduler.parameters(LocalDate.of(2026, 12, 20)));
         verify(operator).start(mediaJob, CleanupScheduler.parameters(LocalDate.of(2026, 12, 21)));

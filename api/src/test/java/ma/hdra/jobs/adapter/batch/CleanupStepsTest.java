@@ -215,8 +215,8 @@ class CleanupStepsTest {
     void cutoffsCountBackFromTheRunDatesMidnightInTheZone() {
         assertThat(RunDate.cutoff("2026-12-20", "UTC", Duration.ofDays(30)))
                 .isEqualTo(Instant.parse("2026-11-20T00:00:00Z"));
-        assertThat(RunDate.cutoff("2026-12-20", "Africa/Casablanca", Duration.ofHours(24)))
-                .isEqualTo(Instant.parse("2026-12-18T23:00:00Z"));
+        assertThat(RunDate.cutoff("2026-12-20", "Asia/Tokyo", Duration.ofHours(24)))
+                .isEqualTo(Instant.parse("2026-12-18T15:00:00Z"));
     }
 
     @Test

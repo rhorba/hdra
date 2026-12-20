@@ -763,3 +763,10 @@
 ### [2026-12-20 17:30] [SHIP] — story 5.3 cleanup jobs
 - Summary: branch feature/5.3-cleanup-jobs pushed; PR opened against main; CI watched below.
 - Status: complete
+
+### [2026-12-20 17:17] [CI] — PR #26 run 50653882103 RED, fixing
+- api job: CleanupStepsTest zone assertion (Casablanca tzdata differs JDK 21 vs 25). web, e2e, security green; images skipped.
+
+### [2026-12-20 17:18] [SHIP] — story 5.3 CI fix pushed
+- Summary: test(jobs) zone tests on Asia/Tokyo, pushed to feature/5.3-cleanup-jobs.
+- Status: complete

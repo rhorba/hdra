@@ -33,3 +33,4 @@
 - [2026-12-17] Coverage: 97% (api line 96.9%, shared.flags 98.3%; jacoco check met)
 - [2026-12-18] Coverage: 96% (api JaCoCo lines 96.45%, unit + IT; web statements 97.79%) — story 5.2
 - [2026-12-20] Coverage: 96.34% (api lines, unit + IT; story 5.3)
+- [2026-12-20] Coverage: 96.34% (unchanged: CI fix touches tests only; measured on the same main code)
