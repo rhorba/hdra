@@ -42,7 +42,10 @@ class RouteTableRedisIT {
     }
 
     RouteTable routes(String nodeId, Duration ttl) {
-        return new RouteTable(redis, nodeId, new GatewayProperties(List.of(), Duration.ofSeconds(5), ttl, ttl, 5));
+        return new RouteTable(
+                redis,
+                nodeId,
+                new GatewayProperties(List.of(), Duration.ofSeconds(5), ttl, ttl, 5, Duration.ofSeconds(1)));
     }
 
     @AfterEach

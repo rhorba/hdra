@@ -49,6 +49,11 @@ class GatewayPropertiesTest {
 
     private static GatewayProperties properties(int maxSocketsPerUser) {
         return new GatewayProperties(
-                List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), Duration.ofSeconds(60), maxSocketsPerUser);
+                List.of(),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(60),
+                Duration.ofSeconds(60),
+                maxSocketsPerUser,
+                Duration.ofSeconds(10));
     }
 }
