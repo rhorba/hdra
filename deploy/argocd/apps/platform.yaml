@@ -1,0 +1,20 @@
+# MongoDB (deploy/platform). Manual sync: a prune here could delete the database's StatefulSet.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hdra-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rhorba/hdra.git
+    targetRevision: main
+    path: deploy/platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hdra
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

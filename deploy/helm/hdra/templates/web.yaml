@@ -1,0 +1,112 @@
+{{- $ctx := dict "root" . "component" "web" }}
+{{- $web := .Values.web }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hdra.name" $ctx }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $web.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "hdra.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hdra.labels" $ctx | nindent 8 }}
+      annotations:
+        # config.js and the CSP are rendered at start: restart the pods when their inputs change
+        checksum/config: {{ include (print $.Template.BasePath "/configmaps.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "hdra.name" $ctx }}
+      automountServiceAccountToken: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
+        runAsUser: {{ $web.runAsUser }}
+        runAsGroup: {{ $web.runAsGroup }}
+        fsGroup: {{ $web.runAsGroup }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "hdra.selectorLabels" $ctx | nindent 14 }}
+      containers:
+        - name: web
+          image: {{ include "hdra.image" (dict "root" . "image" $web.image) }}
+          imagePullPolicy: {{ $web.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $web.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "hdra.name" $ctx }}
+          # config.js is written at start (web/docker/40-hdra-config.sh): served means configured
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /config.js
+              port: http
+            periodSeconds: 5
+          resources:
+            {{- toYaml $web.resources | nindent 12 }}
+          volumeMounts:
+            # Read-only root filesystem: the start script writes config.js and csp.conf here
+            - name: runtime-config
+              mountPath: /usr/share/nginx/config
+            # nginx-unprivileged keeps its pid file and temp paths under /tmp
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: runtime-config
+          emptyDir:
+            sizeLimit: 1Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 50Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hdra.name" $ctx }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "hdra.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "hdra.name" $ctx }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+spec:
+  minAvailable: {{ $web.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "hdra.selectorLabels" $ctx | nindent 6 }}

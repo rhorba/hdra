@@ -1,0 +1,31 @@
+# Production release on the k3s node shared with Nuzul (namespace hdra), synced by hand in Argo CD
+# (deploy/argocd/apps/hdra.yaml). Image tags: the commit SHA that CI pushed to GHCR on main; bump both by PR. Empty
+# until the first push to main (no image exists before): the render fails until they are set (requirePinnedTags).
+# Hosts are placeholders until the domain is chosen: replace hdra.example and auth.nuzul.example here.
+
+global:
+  requirePinnedTags: true
+
+api:
+  image:
+    tag: ""
+  env:
+    APP_CORS_ORIGIN: https://hdra.example
+    OIDC_ISSUER_URI: https://auth.nuzul.example/realms/hdra
+    # No hosted provider yet: anthropic or openai without ai-api-key in the hdra-app Secret refuses to start (story
+    # 5.2, AiConfig). Add the key first, then switch here (deploy/README.md, "AI summaries").
+    AI_PROVIDER: ollama
+
+web:
+  image:
+    tag: ""
+  env:
+    HDRA_WEB_OIDC_AUTHORITY: https://auth.nuzul.example/realms/hdra
+
+ingress:
+  host: hdra.example
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    enabled: true
+    secretName: hdra-tls

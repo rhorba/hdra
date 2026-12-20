@@ -1,0 +1,14 @@
+{{- /* Plain settings of each workload, as env vars (no secret values: those are secretKeyRefs in the Deployments) */}}
+{{- range $component := list "api" "web" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "hdra.name" (dict "root" $ "component" $component) }}
+  labels:
+    {{- include "hdra.labels" (dict "root" $ "component" $component) | nindent 4 }}
+data:
+  {{- range $key, $value := (index $.Values $component).env }}
+  {{ $key }}: {{ $value | toString | quote }}
+  {{- end }}
+{{- end }}

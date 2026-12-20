@@ -1,0 +1,24 @@
+# App of apps: the only object applied by hand (kubectl apply -n argocd -f deploy/argocd/root.yaml). It syncs the
+# Applications in deploy/argocd/apps, in sync-wave order:
+#   -1 hdra-platform (deploy/platform: MongoDB)   manual sync: it holds the data
+#    0 hdra (deploy/helm/hdra + values-prod.yaml)   manual sync: the prod approval step of the devops doc
+# Redis, Kafka, Keycloak, cert-manager and Argo CD itself come from Nuzul's root (../nuzul/deploy/argocd), which runs
+# first on the shared node. Waves order Applications only with Nuzul's Application health customization (its README).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hdra-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rhorba/hdra.git
+    targetRevision: main
+    path: deploy/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

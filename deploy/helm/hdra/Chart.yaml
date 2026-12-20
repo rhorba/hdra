@@ -1,0 +1,10 @@
+apiVersion: v2
+name: hdra
+description: >-
+  Hdra real-time chat: the API (Spring Boot, raw WebSocket) and the web app (React on unprivileged nginx). MongoDB is
+  in deploy/platform; Redis, Kafka and Keycloak are Nuzul's, shared on the same k3s node (devops doc).
+type: application
+version: 0.1.0
+# The app version is the image tag: values-prod.yaml pins both images to one commit SHA
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
