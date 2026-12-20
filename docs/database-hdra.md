@@ -24,7 +24,10 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 |---|---|
 | `messages {conversationId:1, seq:-1}` UNIQUE | History pages, sync range reads, no two messages with one seq |
 | `messages {conversationId:1, senderId:1, clientMsgId:1}` UNIQUE | Dedupe of retries |
-| `messages {deletedAt:1}` partial (exists) | Cleanup job |
+| `messages {deletedAt:1}` partial (exists) | Cleanup job: tombstones older than the retention |
+| `messages {"media.key":1}` partial (exists) | Orphan media sweep: does a message still point at this object (story 5.3, M014) |
+| `BATCH_JOB_INSTANCE {jobName:1, jobKey:1}` UNIQUE | One instance per job per night: the lock between pods (story 5.3, M013) |
+| `BATCH_JOB_EXECUTION {jobInstanceId:1}` UNIQUE partial (status STARTING/STARTED/STOPPING) | At most one running execution per instance, so a restart cannot run twice (M013) |
 | `conversations {"members.userId":1, updatedAt:-1}` | Conversation list, sync |
 | `conversations {directKey:1}` UNIQUE sparse | One DIRECT conversation per pair (`directKey` = sorted userIds) |
 | `conversationKeys {conversationId:1, version:1}` UNIQUE | One data key per conversation version; latest = highest version |
@@ -47,8 +50,11 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 6. **History and sync return only `seq > joinedSeq`** of the caller's member entry, so a member never reads what was sent before they joined (story 1.5). Sync (3.1) reads the caller's conversations through `members.userId_updatedAt`, projecting only `lastSeq` and each member's `joinedSeq` and cursors, then reads messages forward on `{conversationId, seq}`.
 7. **Delete for everyone is one multi-document transaction** (story 4.4, the first one): conditional tombstone on the message (sender, TEXT/IMAGE, not deleted), then `$inc` of `lastSeq` (rule 1 still holds), then the DELETE event insert. Majority commit, `maxCommitTime` 2 s. The conditional tombstone is the race guard: of two concurrent deletes, the second hits a WriteConflict, reruns, matches nothing and writes nothing. Our own retry loop (4 attempts, short jittered backoff; 2 commit retries on an unknown result) answers BUSY (503) rather than holding the request for the driver's 120 s. Store objects are removed only after the commit. History hides DELETE events in the query and shows tombstones with `deleted: true`; sync returns both. Integrity tests need a replica set (Testcontainers `.withReplicaSet()`).
 
+8. **Hard delete is the cleanup job's only, and only of tombstones** (story 5.3). `deletedMessagesJob` removes messages whose `deletedAt` is older than 30 days (`hdra.jobs.deleted-retention`), filtered again on `_id` **and** `deletedAt < cutoff` in the delete itself, so no live message can go. DELETE events have no `deletedAt` and are kept: sync and long-offline clients still need them, and the seq gap the removed tombstone leaves is legal (rule 5). Removing a tombstone frees its `clientMsgId` for the dedupe index (accepted, security doc §8).
+9. **Spring Batch metadata lives in `BATCH_*` collections** (story 5.3, M013, Batch 6's `schema-mongodb.js` plus the two unique indexes above). Batch writes them through its own `MongoTemplate` (map-key dots stored as `_._`, the app's conversions); no other module reads or writes them. Each night is one job instance per job, its only identifying parameter `runDate`; cutoffs count back from that date's midnight, so a restart sees the same items.
+
 ## 4. Integrity tests (Testcontainers)
-Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases · a member added at `lastSeq` N has `joinedSeq` N · the backfill gives pre-1.5 members `joinedSeq` 0 · two concurrent deletes of one message store one event · a delete that fails after the tombstone leaves the message intact.
+Duplicate seq rejected · duplicate clientMsgId rejected · a third DIRECT member rejected by the validator · `$max` cursor never decreases · a member added at `lastSeq` N has `joinedSeq` N · the backfill gives pre-1.5 members `joinedSeq` 0 · two concurrent deletes of one message store one event · a delete that fails after the tombstone leaves the message intact · the cleanup job removes only tombstones past the retention (not DELETE events, live messages or a tombstone exactly at the cutoff) · a second live execution of one Batch instance is refused.
 
 ## 5. Redis keys
 `route:{userId}` hash deviceId → nodeId, **per-field** TTL 60 s (`HEXPIRE`, Redis ≥ 7.4) set on auth and refreshed on every ping; at auth one Lua script admits the device only if it is already a field or the user has fewer than 5 live devices (story 4.3). `HLEN` still counts fields that expired but were not yet deleted, so at the cap the script confirms with `HKEYS`, which skips them;

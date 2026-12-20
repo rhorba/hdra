@@ -60,6 +60,9 @@ coalesced (300 ms); READ is sent only while a conversation is open and the tab i
 The provider is chosen by configuration (Anthropic, OpenAI or Ollama). The prompt receives only the last ≤ 200 unread messages, decrypted in memory, and nothing is stored.
 Built in story 5.2: `AI_PROVIDER` sets `spring.ai.model.chat` (Spring AI 2.1.1; every other model type `none`); `echo` is an offline port for tests and the CI e2e; anthropic/openai refuse to start with a blank `AI_API_KEY`. `ma.hdra.ai` reads conversation data only through the public `ma.hdra.messaging.CatchUp` port, which applies membership, the group opt-in and the join boundary and returns the decrypted window; the ai module adds the flag, the daily quota (Redis), the breaker and the prompt.
 
+### Cleanup jobs (story 5.3)
+`ma.hdra.jobs` runs two Spring Batch 6 jobs with the job repository in MongoDB (`MongoDefaultBatchConfiguration`, own `MongoTemplate` and `MongoTransactionManager`, no JDBC). It touches data only through public ports: `messaging.DeletedMessages` and `messaging.MediaReferences`, and `media.MediaInventory`, which owns the key layout and refuses to delete outside it. Boot never launches jobs at startup (`spring.batch.job.enabled=false`); `CleanupScheduler` starts them on a cron where `hdra.jobs.enabled`.
+
 ### ADR-7: Own MongoDB migration runner, not Mongock
 Mongock's last release (5.5.1, March 2025) has no Spring Data 5 / Boot 4 driver. `shared.migration` holds a small runner instead:
 modules declare `Migration` beans (`id` + `apply(MongoTemplate)`); at startup they run once each in id order, recorded in
