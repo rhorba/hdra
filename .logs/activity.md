@@ -770,3 +770,10 @@
 ### [2026-12-20 17:18] [SHIP] — story 5.3 CI fix pushed
 - Summary: test(jobs) zone tests on Asia/Tokyo, pushed to feature/5.3-cleanup-jobs.
 - Status: complete
+
+### [2026-12-20 17:33] [CI] — PR #26 run 50655324126 RED, fixing
+- api: build + all tests green; SonarCloud quality gate FAILED (new_reliability_rating 3, java:S8700 in CleanupScheduler). web, e2e, security green; images skipped.
+
+### [2026-12-20 17:38] [SHIP] — story 5.3 Sonar fix pushed
+- Summary: fix(jobs) zone-aware run duration, pushed to feature/5.3-cleanup-jobs.
+- Status: complete

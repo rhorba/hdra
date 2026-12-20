@@ -110,8 +110,12 @@ class CleanupScheduler {
             written += step.getWriteCount();
             filtered += step.getFilterCount();
         }
+        // Batch stamps local date-times in the JVM's zone; placed in it, a run across a DST change measures right.
+        var zone = ZoneId.systemDefault();
         var took = execution.getStartTime() != null && execution.getEndTime() != null
-                ? Duration.between(execution.getStartTime(), execution.getEndTime())
+                ? Duration.between(
+                        execution.getStartTime().atZone(zone),
+                        execution.getEndTime().atZone(zone))
                 : Duration.ZERO;
         if (execution.getStatus() == BatchStatus.COMPLETED) {
             log.info(

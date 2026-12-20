@@ -236,3 +236,13 @@
 - Tests: CleanupStepsTest 9/9, CleanupSchedulerTest 4/4 (only test files changed; main code identical to the full verify of 17:22).
 - Security: no production change.
 - Status: pass
+
+### [2026-12-20 17:35] [ISSUE] — CI red on PR #26: SonarCloud gate, new reliability C
+- java:S8700 (BUG, major) CleanupScheduler: Duration.between on LocalDateTime start/end, wrong by an hour across a DST change. Tests themselves were green on CI (run 50655324126).
+- Fix: place both in ZoneId.systemDefault() (Batch stamps JVM-local times) before measuring. Log line only.
+- Status: fixed
+
+### [2026-12-20 17:37] [VERIFY] — Sonar fix for story 5.3
+- Tests: CleanupSchedulerTest 4/4, CleanupJobsIT 8/8.
+- Security: no change in behaviour; duration in a log line only.
+- Status: pass
