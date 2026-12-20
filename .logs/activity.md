@@ -739,3 +739,44 @@
 - Summary: feature/5.2-ai-summary pushed at 1a98dba, PR https://github.com/rhorba/hdra/pull/25
 - CI: api verify + SonarCloud GREEN (after re-run of a Maven Central 429), e2e GREEN (summary spec included), web GREEN, security Trivy GREEN; images + Trivy still running at session end.
 - Status: complete (awaiting owner merge). No recording: sprint 5 not finished (5.3 left).
+
+### [2026-12-20 10:30] [PLAN] — story 5.3 cleanup jobs (approved)
+- Batch 1 foundation (deps + Mongo job repo + scheduling props, M013 BATCH_* collections, M014 media.key index, MediaStore list/deleteAll) · Batch 2 jobs (deletedMessagesJob, orphanMediaJob, CleanupScheduler) · Batch 3 tests, docs, verify, ship.
+- Out of scope: admin trigger endpoint, dashboard, S3 lifecycle change.
+
+### [2026-12-20 11:05] [EXECUTE] — 5.3 Batch 1 foundation done
+- spring-boot-starter-batch (Batch 6.0.6) + spring-batch-test; BatchConfig extends MongoDefaultBatchConfiguration with its own batchTransactionManager (no global transactionManager); spring.batch.job.enabled=false; JobsProperties (hdra.jobs.*), HDRA_JOBS_ENABLED in .env.example.
+- M013 BATCH_* collections + sequences + indexes, two unique: {jobName,jobKey} and live-execution-per-instance (partial on status in STARTING/STARTED/STOPPING) = cross-pod lock. M014 messages {media.key} partial.
+- messaging API: DeletedMessages, MediaReferences (MongoCleanupQueries). media API: MediaInventory (layout regex, refuses foreign keys); MediaStore.list/deleteAll (S3 ListObjectsV2 / DeleteObjects quiet).
+- Checked: HdraApiApplicationIT green (migrations 013/014 applied). Docker Desktop had to be started.
+
+### [2026-12-20 11:25] [EXECUTE] — 5.3 Batch 2 jobs done
+- deletedMessagesJob (DeletedMessagesReader page-at-a-time with no-progress guard, DeletedMessagesWriter guarded purge) and orphanMediaJob (OrphanMediaReader paged listing, OrphanMediaProcessor age+layout filter, OrphanMediaWriter one $in lookup + one bulk delete per chunk); step-scoped, runDate the only identifying parameter, cutoffs from its midnight (RunDate). Counter hdra.jobs.removed{job}.
+- CleanupScheduler: recovers executions stale > 2h via JobOperator.recover, maps AlreadyComplete / AlreadyRunning / DuplicateKey to skips, one job's failure never stops the other; SchedulingConfig @Scheduled only when hdra.jobs.enabled.
+- Fixes found by the IT: Batch gets its own MongoTemplate (map-key dot replacement for `batch.version`, the app's MongoCustomConversions for java.time).
+- CleanupJobsIT 8/8 green (pulled forward from Batch 3).
+
+### [2026-12-20 11:45] [EXECUTE] — 5.3 Batch 3 tests + docs
+- Unit: CleanupStepsTest (9), CleanupSchedulerTest (4), MediaInventoryServiceTest (3), all green.
+- Docs: database (index table, rules 8–9, integrity tests), system design (cleanup as built), security §8 (leftover objects closed; tombstone/clientMsgId and 24 h upload gaps accepted), architecture (cleanup jobs section).
+
+### [2026-12-20 17:30] [SHIP] — story 5.3 cleanup jobs
+- Summary: branch feature/5.3-cleanup-jobs pushed; PR opened against main; CI watched below.
+- Status: complete
+
+### [2026-12-20 17:17] [CI] — PR #26 run 50653882103 RED, fixing
+- api job: CleanupStepsTest zone assertion (Casablanca tzdata differs JDK 21 vs 25). web, e2e, security green; images skipped.
+
+### [2026-12-20 17:18] [SHIP] — story 5.3 CI fix pushed
+- Summary: test(jobs) zone tests on Asia/Tokyo, pushed to feature/5.3-cleanup-jobs.
+- Status: complete
+
+### [2026-12-20 17:33] [CI] — PR #26 run 50655324126 RED, fixing
+- api: build + all tests green; SonarCloud quality gate FAILED (new_reliability_rating 3, java:S8700 in CleanupScheduler). web, e2e, security green; images skipped.
+
+### [2026-12-20 17:38] [SHIP] — story 5.3 Sonar fix pushed
+- Summary: fix(jobs) zone-aware run duration, pushed to feature/5.3-cleanup-jobs.
+- Status: complete
+
+### [2026-12-20 17:47] [CI] — PR #26 GREEN on 42c6870
+- api verify + SonarCloud (gate passed), web, e2e, security Trivy, images build + Trivy: all pass. Awaiting owner merge.

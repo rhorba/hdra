@@ -8,6 +8,10 @@ spring:
   mongodb:
     # Replica set required (transactions, change streams). Defaults match compose.yaml host ports.
     uri: ${MONGO_URI:mongodb://localhost:27017/hdra?directConnection=true}
+  batch:
+    job:
+      # Story 5.3: Boot must never launch a job at startup; CleanupScheduler starts them at hdra.jobs.cron.
+      enabled: false
   mvc:
     # RFC 9457 application/problem+json for every 4xx/5xx the API returns.
     problemdetails:
@@ -172,3 +176,16 @@ hdra:
     max-bytes: 5242880
     allowed-types: image/jpeg,image/png,image/webp
     url-ttl: 10m
+  # Story 5.3: nightly cleanup (system design §Sharding and cleanup). Each night is one Spring Batch job instance per
+  # job, named by its date in zone; the unique indexes of M013 let only one pod run it, and a failed night restarts at
+  # the next start that day. Cutoffs count back from that night's midnight, so a restart checks the same items.
+  jobs:
+    enabled: ${HDRA_JOBS_ENABLED:true}
+    cron: "0 30 3 * * *"
+    zone: UTC
+    # Tombstones of messages deleted for everyone (DELETE events stay).
+    deleted-retention: 30d
+    # Store objects no message points at; far above the 10 min presign TTL.
+    orphan-age: 24h
+    chunk-size: 500
+    stale-after: 2h

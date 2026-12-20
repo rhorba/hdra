@@ -17,3 +17,6 @@ hdra:
     read:
       burst: 100000
       per-minute: 100000
+  # Story 5.3: no scheduled cleanup in tests; CleanupJobsIT launches the jobs itself.
+  jobs:
+    enabled: false

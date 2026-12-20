@@ -203,3 +203,12 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 5.2 AI catch-up summary in 3 batches + docs (opt-in PATCH + M012; POST /summary with flag, quota, breaker, prompt hardening, afterSeq; web badge/switch/pill/SummaryCard; e2e on echo). Full verify: api 466 unit + 348 IT, 96.45% lines; web 262, 97.79%. PR #25: CI green except images + Trivy still running at end.
 - Next: check PR #25's images + Trivy job; owner merges. Then 5.3 Spring Batch cleanup jobs (deleted messages, orphan media incl. {key}-thumb, security §8) — last story of sprint 5, then sprint 5 recording (rule 9).
 - Notes: subagents must never remove containers by generic Testcontainers label (killed a Nuzul run on 2026-12-18). ChatHome/Photos component tests can flake under load (1 s findBy).
+
+### [2026-12-20 10:00] SESSION_START
+- Resumed from 2026-12-18 SESSION_END. PR #25 confirmed merged, all 5 checks green.
+- Working on: story 5.3 cleanup jobs, branch feature/5.3-cleanup-jobs off main.
+
+### [2026-12-20 17:48] SESSION_END
+- Done: story 5.3 cleanup jobs (Spring Batch 6, Mongo job repository, M013/M014, deletedMessagesJob + orphanMediaJob + CleanupScheduler, docs). Local verify: api unit 482, IT 354/356 (RateLimiterRedisIT timing flake under memory pressure, rerun green), 96.34% lines. PR #26: two CI fixes (Casablanca tzdata JDK 21 vs 25 in a test; Sonar S8700 duration), now all 5 checks green.
+- Next: owner merges PR #26 → sprint 5 complete → sprint 5 Playwright video recording (rule 9) → sprint 6 (6.1 Helm chart).
+- Notes: full verify needs JAVA_TOOL_OPTIONS=-Xmx1536m (MAVEN_OPTS alone got reaped). Local JDK 25 vs CI 21. Open issue: RateLimiterRedisIT flake. Docker Desktop must be running for ITs.

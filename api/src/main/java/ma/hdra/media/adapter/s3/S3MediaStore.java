@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import ma.hdra.media.application.MediaStore;
 import org.slf4j.Logger;
@@ -17,7 +18,9 @@ import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Error;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -29,6 +32,9 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 class S3MediaStore implements MediaStore {
 
     private static final Logger log = LoggerFactory.getLogger(S3MediaStore.class);
+
+    /** S3's DeleteObjects limit. */
+    static final int MAX_DELETE = 1000;
 
     private final S3Client s3;
     private final S3Presigner presigner;
@@ -112,6 +118,38 @@ class S3MediaStore implements MediaStore {
     @Override
     public void delete(String key) {
         s3.deleteObject(r -> r.bucket(bucket).key(key));
+    }
+
+    @Override
+    public Page list(String prefix, String token, int limit) {
+        var page = s3.listObjectsV2(
+                r -> r.bucket(bucket).prefix(prefix).maxKeys(limit).continuationToken(token));
+        var objects = page.contents().stream()
+                .map(o -> new Listed(o.key(), o.lastModified()))
+                .toList();
+        return new Page(objects, Boolean.TRUE.equals(page.isTruncated()) ? page.nextContinuationToken() : null);
+    }
+
+    /** Quiet mode: the store answers only with the keys it failed on, so a big delete has a small response. */
+    @Override
+    public void deleteAll(List<String> keys) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        if (keys.size() > MAX_DELETE) {
+            throw new IllegalArgumentException("At most " + MAX_DELETE + " keys per delete");
+        }
+        var ids = keys.stream()
+                .map(k -> ObjectIdentifier.builder().key(k).build())
+                .toList();
+        var result = s3.deleteObjects(
+                r -> r.bucket(bucket).delete(d -> d.objects(ids).quiet(true)));
+        if (result.hasErrors() && !result.errors().isEmpty()) {
+            // Codes only: keys name conversations.
+            var codes = result.errors().stream().map(S3Error::code).distinct().toList();
+            throw new IllegalStateException(
+                    "Store failed to delete " + result.errors().size() + " of " + keys.size() + " keys: " + codes);
+        }
     }
 
     /** Local and test stores only ({@code hdra.media.create-bucket}); prod buckets come from Terraform (story 6.2). */

@@ -73,6 +73,12 @@
 			<artifactId>spring-modulith-starter-core</artifactId>
 		</dependency>
 
+		<!-- Story 5.3: nightly cleanup jobs; job metadata lives in MongoDB (MongoDefaultBatchConfiguration), no JDBC. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-batch</artifactId>
+		</dependency>
+
 		<!-- Story 1.4: token buckets; story 4.3 keeps them in Redis (Lettuce from spring-boot-starter-data-redis)
 		     so a user's allowance is global across nodes. -->
 		<dependency>
@@ -171,6 +177,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.batch</groupId>
+			<artifactId>spring-batch-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

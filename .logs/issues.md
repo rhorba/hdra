@@ -214,3 +214,35 @@
 - Tests: SummaryServiceTest/CatchUpServiceTest/ConversationServiceTest/ModularityTest 37 + SummaryApiIT/ConversationSettingsIT 23 passed / 0 failed; e2e typecheck + prettier green.
 - Security: pass — log lines now use the stored id only.
 - Status: pass
+
+### [2026-12-20 17:20] [ISSUE] — RateLimiterRedisIT flakes under memory pressure
+- Seen: full verify 2 failures (twoNodesShareOneAllowance, usersAndScopesAreIndependent: 21st token allowed), then isolated run 1 failure (Redis not connected within 10 s). ~3.6 GB free RAM.
+- Cause: timing. Burst 20 refills 2/s, so 20 acquires slower than ~0.5 s let one more through; connection waits are bounded at 10 s. Untouched by story 5.3.
+- Evidence: two isolated reruns 7/7 green. Option later: freeze refill (tiny per-minute) in this IT.
+- Status: open (pre-existing, not blocking)
+
+### [2026-12-20 17:22] [VERIFY] — story 5.3 cleanup jobs
+- Tests: api unit 482 passed / 0 failed; api IT 356 run, 354 passed, 2 failed in RateLimiterRedisIT (timing flake above, rerun 7/7 green twice); CleanupJobsIT 8/8. Web untouched.
+- Coverage: 96.34% lines (JaCoCo, unit + IT, from the full run); new jobs classes 100% except SchedulingConfig.Nightly (cron wrapper, off in tests) and M013's duplicate-sequence branch.
+- Security: no new endpoint; deletes double-guarded (tombstone + cutoff in the Mongo filter, media layout regex in MediaInventory); listing confined to media/; logs carry job names, dates, counts, execution ids only; S3 errors logged by code. New dep spring-boot-starter-batch 4.1.2 / Batch 6.0.6 (Trivy runs in CI).
+- Status: pass
+
+### [2026-12-20 17:15] [ISSUE] — CI red on PR #26: zone test depended on Morocco's tz rules
+- CleanupStepsTest expected Africa/Casablanca = UTC+1 on 2026-12-20; CI's JDK 21 tzdata gives UTC+0 (local JDK 25 gives +1). Morocco's offset is a projected rule, so the test was wrong, not the code.
+- Fix: zone tests use Asia/Tokyo (fixed +9). Note: local JDK is 25, CI is 21.
+- Status: fixed
+
+### [2026-12-20 17:16] [VERIFY] — CI fix for story 5.3 zone tests
+- Tests: CleanupStepsTest 9/9, CleanupSchedulerTest 4/4 (only test files changed; main code identical to the full verify of 17:22).
+- Security: no production change.
+- Status: pass
+
+### [2026-12-20 17:35] [ISSUE] — CI red on PR #26: SonarCloud gate, new reliability C
+- java:S8700 (BUG, major) CleanupScheduler: Duration.between on LocalDateTime start/end, wrong by an hour across a DST change. Tests themselves were green on CI (run 50655324126).
+- Fix: place both in ZoneId.systemDefault() (Batch stamps JVM-local times) before measuring. Log line only.
+- Status: fixed
+
+### [2026-12-20 17:37] [VERIFY] — Sonar fix for story 5.3
+- Tests: CleanupSchedulerTest 4/4, CleanupJobsIT 8/8.
+- Security: no change in behaviour; duration in a log line only.
+- Status: pass

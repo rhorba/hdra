@@ -3,6 +3,7 @@ package ma.hdra.media.application;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -49,6 +50,25 @@ public interface MediaStore {
 
     /** Story 4.4: removes the object under {@code key}; nothing stored there is not an error (S3 DELETE semantics). */
     void delete(String key);
+
+    /** Story 5.3: one key the store holds, and when it was last written. */
+    record Listed(String key, Instant lastModified) {}
+
+    /** Story 5.3: one page of a listing; {@code next} is null on the last page. */
+    record Page(List<Listed> objects, String next) {}
+
+    /**
+     * Story 5.3, the orphan media sweep: up to {@code limit} keys under {@code prefix} in key order, starting where
+     * {@code token} (a previous page's {@code next}, or null for the first page) left off.
+     */
+    Page list(String prefix, String token, int limit);
+
+    /**
+     * Story 5.3: removes every key in {@code keys} (at most 1000) in one request; keys not stored are not an error.
+     *
+     * @throws RuntimeException when the request fails or the store reports a key it could not delete
+     */
+    void deleteAll(List<String> keys);
 
     /** The object is larger than the caller allowed. Permanent for that object. */
     final class TooLargeException extends RuntimeException {
