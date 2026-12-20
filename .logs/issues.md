@@ -246,3 +246,8 @@
 - Tests: CleanupSchedulerTest 4/4, CleanupJobsIT 8/8.
 - Security: no change in behaviour; duration in a log line only.
 - Status: pass
+
+### [2026-12-20 19:42] [VERIFY] — sprint 5 recording log
+- Tests: main CI run 50668690877 all 5 jobs green (e2e 23 recorded flows passed).
+- Security: logs only; recordings stay gitignored (test users, no real data).
+- Status: pass

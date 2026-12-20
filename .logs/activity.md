@@ -780,3 +780,19 @@
 
 ### [2026-12-20 17:47] [CI] — PR #26 GREEN on 42c6870
 - api verify + SonarCloud (gate passed), web, e2e, security Trivy, images build + Trivy: all pass. Awaiting owner merge.
+
+### [2026-12-20 19:32] [CI] — main run 50668690877 (merge of PR #26): e2e RED, infra
+- e2e job: Maven Central answered 429 on every retry while Jib built the API image; Playwright never ran. api, web, security, images green. Not a code failure: re-ran failed jobs.
+
+### [2026-12-20 19:40] [CI] — main run 50668690877 GREEN after re-run
+- e2e re-run passed (Maven Central 429 did not recur); all 5 jobs green on merge commit 0172fa7.
+
+### [2026-12-20 19:41] VIDEO_RECORDED — Sprint 5
+- .recordings/s5-e2e-2026-12-20/ (23 webm, from CI run 50668690877 artifact e2e-videos; gitignored).
+- Scenarios: directory setup (4 users); 1:1 ticks when the peer comes online; second device + read counted once; offline → online outbox; group read; delete for everyone live + offline device via sync (4.4); photo thumbnail then full image (4.1); phone list/back layout; AI catch-up summary — admin opts the group in, the pill offers a summary labelled AI (5.2, new this sprint).
+- Not filmable: 5.1 flags (admin API) and 5.3 cleanup jobs (nightly backend); covered by FeatureFlags tests and CleanupJobsIT.
+- Sprint 5 complete.
+
+### [2026-12-20 19:43] [SHIP] — sprint 5 recording logged
+- Summary: branch chore/s5-recording pushed (logs only); merges with the next PR, as sprint 4's did.
+- Status: complete

@@ -212,3 +212,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: story 5.3 cleanup jobs (Spring Batch 6, Mongo job repository, M013/M014, deletedMessagesJob + orphanMediaJob + CleanupScheduler, docs). Local verify: api unit 482, IT 354/356 (RateLimiterRedisIT timing flake under memory pressure, rerun green), 96.34% lines. PR #26: two CI fixes (Casablanca tzdata JDK 21 vs 25 in a test; Sonar S8700 duration), now all 5 checks green.
 - Next: owner merges PR #26 → sprint 5 complete → sprint 5 Playwright video recording (rule 9) → sprint 6 (6.1 Helm chart).
 - Notes: full verify needs JAVA_TOOL_OPTIONS=-Xmx1536m (MAVEN_OPTS alone got reaped). Local JDK 25 vs CI 21. Open issue: RateLimiterRedisIT flake. Docker Desktop must be running for ITs.
+
+### [2026-12-20 19:44] SESSION_END
+- Done: PR #26 merged (story 5.3). Sprint 5 recording: 23 webm from main CI run 50668690877 in .recordings/s5-e2e-2026-12-20/ (e2e re-run after a Maven Central 429). Sprint 5 complete.
+- Next: sprint 6 — 6.1 Helm chart, shared-infra values, Argo CD app. Branch from chore/s5-recording (or merge it) so the recording log reaches main.
+- Notes: open issue RateLimiterRedisIT flake; full verify needs JAVA_TOOL_OPTIONS=-Xmx1536m; local JDK 25 vs CI 21.
