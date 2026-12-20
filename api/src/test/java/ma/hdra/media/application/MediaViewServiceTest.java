@@ -55,6 +55,16 @@ class MediaViewServiceTest {
         }
 
         @Override
+        public Page list(String prefix, String token, int limit) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void deleteAll(java.util.List<String> keys) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void delete(String key) {
             throw new UnsupportedOperationException();
         }

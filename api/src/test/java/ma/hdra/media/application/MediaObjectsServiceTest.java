@@ -51,6 +51,16 @@ class MediaObjectsServiceTest {
         }
 
         @Override
+        public Page list(String prefix, String token, int limit) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void deleteAll(java.util.List<String> keys) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void delete(String key) {
             deletes.add(key);
         }
@@ -139,6 +149,16 @@ class MediaObjectsServiceTest {
 
                     @Override
                     public void put(String key, byte[] bytes, String contentType) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public Page list(String prefix, String token, int limit) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public void deleteAll(java.util.List<String> keys) {
                         throw new UnsupportedOperationException();
                     }
 
