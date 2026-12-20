@@ -139,3 +139,8 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Chosen: 🟡 Balanced — backend (endpoint, AiSummaryPort on Spring AI ChatClient, opt-in toggle, flag gate, 10/day cap, circuit breaker + timeout, authz case) + web (flags fetch, opt-in toggle with disclosure, ">30 unread" pill, SummaryCard). Blocking request, fake port in IT/e2e.
 - Rejected: 🟢 backend only (no demo); 🔴 streaming + cache + Ollama in CI (YAGNI).
 - Provider: Ollama default locally (owner gave terse approval → recommended); AI_PROVIDER selects anthropic/openai/ollama.
+
+### [2026-12-20 10:20] [BRAINSTORM] — story 5.3 cleanup jobs approach
+- Options: 🟢 @Scheduled + Redis lock, no Batch · 🟡 Spring Batch, resourceless repository · 🔴 Spring Batch with MongoDB job repository.
+- Picked: 🔴 (owner). Spring Batch 6.0.6 via spring-boot-starter-batch + MongoDefaultBatchConfiguration; BATCH_* collections by our migration runner (ADR-7).
+- Hard delete removes tombstones only (deletedAt set); DELETE events stay for sync. Freed clientMsgId dedupe key after 30 days = accepted gap (owner gave no objection; recommended option taken).

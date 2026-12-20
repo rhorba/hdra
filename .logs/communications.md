@@ -101,3 +101,9 @@
 - Scope (stories S5, system design §1.7, ADR-6, UX journey 5, security §2/§4): POST /api/v1/conversations/{id}/summary for groups, flag-gated (5.1), opt-in per group (summaryEnabled), ≤200 unread messages decrypted in memory, nothing stored, 10/day/user cap, circuit breaker → "summary unavailable", MembershipAuthzIT case, prompt-injection framing.
 - Track: Standard — feature across api + web, touches authz and data leaving the server; docs and ADR-6 already exist, so no new document chain.
 - Env: AI_PROVIDER / AI_API_KEY / AI_MODEL already in .env.example; values asked of owner.
+
+### [2026-12-20 10:05] [UNDERSTAND] — story 5.3 cleanup jobs
+- Track: Standard (data deletion in Mongo and the object store; never Quick).
+- Scope (system design §Sharding and cleanup): nightly hard-delete of soft-deleted messages after 30 days; remove media objects with no message after 24 h, full images and `{key}-thumb` (security §8 known gap).
+- Facts: `jobs` module is empty; `messages {deletedAt:1}` partial index exists; no `media.key` index; MediaStore has no list; no @Scheduled anywhere yet; Spring Batch artifacts in local m2. Env vars: none new expected (retention/cron as hdra.jobs.* properties with defaults).
+- Specialists: backend-dev (lead), DBA (index + delete semantics), security (§8), devops (lifecycle rule, multi-pod lock).

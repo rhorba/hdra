@@ -214,3 +214,15 @@
 - Tests: SummaryServiceTest/CatchUpServiceTest/ConversationServiceTest/ModularityTest 37 + SummaryApiIT/ConversationSettingsIT 23 passed / 0 failed; e2e typecheck + prettier green.
 - Security: pass — log lines now use the stored id only.
 - Status: pass
+
+### [2026-12-20 17:20] [ISSUE] — RateLimiterRedisIT flakes under memory pressure
+- Seen: full verify 2 failures (twoNodesShareOneAllowance, usersAndScopesAreIndependent: 21st token allowed), then isolated run 1 failure (Redis not connected within 10 s). ~3.6 GB free RAM.
+- Cause: timing. Burst 20 refills 2/s, so 20 acquires slower than ~0.5 s let one more through; connection waits are bounded at 10 s. Untouched by story 5.3.
+- Evidence: two isolated reruns 7/7 green. Option later: freeze refill (tiny per-minute) in this IT.
+- Status: open (pre-existing, not blocking)
+
+### [2026-12-20 17:22] [VERIFY] — story 5.3 cleanup jobs
+- Tests: api unit 482 passed / 0 failed; api IT 356 run, 354 passed, 2 failed in RateLimiterRedisIT (timing flake above, rerun 7/7 green twice); CleanupJobsIT 8/8. Web untouched.
+- Coverage: 96.34% lines (JaCoCo, unit + IT, from the full run); new jobs classes 100% except SchedulingConfig.Nightly (cron wrapper, off in tests) and M013's duplicate-sequence branch.
+- Security: no new endpoint; deletes double-guarded (tombstone + cutoff in the Mongo filter, media layout regex in MediaInventory); listing confined to media/; logs carry job names, dates, counts, execution ids only; S3 errors logged by code. New dep spring-boot-starter-batch 4.1.2 / Batch 6.0.6 (Trivy runs in CI).
+- Status: pass

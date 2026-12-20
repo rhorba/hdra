@@ -40,3 +40,6 @@
 ### [2026-12-18 14:30] [CORRECTION] — 5.2 summary window vs read-on-open
 - Found: web marks a conversation read as soon as it opens (ChatView markRead), so a summary requested from inside the chat would always see an empty window.
 - Change: POST /summary takes optional afterSeq (the read cursor the client snapshotted at open); window = seq > max(afterSeq ?? lastReadSeq, join boundary) — never earlier than join, so no new data exposure. Added to Batch 3.
+
+### [2026-12-20 11:25] [CORRECTION] — 5.3 plan order
+- CleanupJobsIT (task 3.2) written during Batch 2 to prove the Batch wiring against real Mongo/SeaweedFS; it found two config bugs (dotted map keys, missing conversions). Batch 3 keeps unit tests, docs, verify, ship.
