@@ -32,4 +32,34 @@ describe('loadConfig', () => {
       wsUrl: 'wss://api.example/ws',
     })
   })
+
+  it('prefers the runtime config the web image writes, and skips its empty values', () => {
+    const config = loadConfig(
+      { VITE_OIDC_AUTHORITY: 'https://build.example/realms/hdra', VITE_OIDC_CLIENT_ID: 'build' },
+      { protocol: 'https:', host: 'hdra.example' },
+      {
+        oidcAuthority: 'https://auth.nuzul.example/realms/hdra',
+        oidcClientId: '',
+        apiUrl: '',
+        wsUrl: '',
+      },
+    )
+    expect(config).toEqual({
+      oidcAuthority: 'https://auth.nuzul.example/realms/hdra',
+      oidcClientId: 'build',
+      apiUrl: '',
+      wsUrl: 'wss://hdra.example/ws',
+    })
+  })
+
+  it('reads window.__HDRA_CONFIG__ when no runtime config is passed', () => {
+    window.__HDRA_CONFIG__ = { oidcClientId: 'from-window' }
+    try {
+      expect(loadConfig({}, { protocol: 'http:', host: 'localhost' }).oidcClientId).toBe(
+        'from-window',
+      )
+    } finally {
+      delete window.__HDRA_CONFIG__
+    }
+  })
 })
