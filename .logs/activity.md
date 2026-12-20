@@ -777,3 +777,6 @@
 ### [2026-12-20 17:38] [SHIP] — story 5.3 Sonar fix pushed
 - Summary: fix(jobs) zone-aware run duration, pushed to feature/5.3-cleanup-jobs.
 - Status: complete
+
+### [2026-12-20 17:47] [CI] — PR #26 GREEN on 42c6870
+- api verify + SonarCloud (gate passed), web, e2e, security Trivy, images build + Trivy: all pass. Awaiting owner merge.

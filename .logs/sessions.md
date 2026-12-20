@@ -207,3 +207,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-20 10:00] SESSION_START
 - Resumed from 2026-12-18 SESSION_END. PR #25 confirmed merged, all 5 checks green.
 - Working on: story 5.3 cleanup jobs, branch feature/5.3-cleanup-jobs off main.
+
+### [2026-12-20 17:48] SESSION_END
+- Done: story 5.3 cleanup jobs (Spring Batch 6, Mongo job repository, M013/M014, deletedMessagesJob + orphanMediaJob + CleanupScheduler, docs). Local verify: api unit 482, IT 354/356 (RateLimiterRedisIT timing flake under memory pressure, rerun green), 96.34% lines. PR #26: two CI fixes (Casablanca tzdata JDK 21 vs 25 in a test; Sonar S8700 duration), now all 5 checks green.
+- Next: owner merges PR #26 → sprint 5 complete → sprint 5 Playwright video recording (rule 9) → sprint 6 (6.1 Helm chart).
+- Notes: full verify needs JAVA_TOOL_OPTIONS=-Xmx1536m (MAVEN_OPTS alone got reaped). Local JDK 25 vs CI 21. Open issue: RateLimiterRedisIT flake. Docker Desktop must be running for ITs.
