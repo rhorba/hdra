@@ -816,3 +816,9 @@
 ### [2026-12-20 22:00] [EXECUTE] — 6.1 Batch 3 Nuzul + docs done
 - Nuzul PR #38 (feature/hdra-shared-infra, worktree ../nuzul-hdra-infra from origin/main): Redis NetworkPolicy admits hdra API pods; README "Shared with Hdra"; CI Trivy helm kube version. Nuzul's own phases logged in that branch.
 - Docs: security §9 (workload hardening, network, secrets, web CSP, accepted gap: passwordless shared Redis); devops runtime table + deployment paragraph; system design rollout + 4503 meanings; deploy/README realm note pending in README.
+
+### [2026-12-20 22:15] [SHIP] — Story 6.1 Helm chart, drain, web image, Argo CD
+- Summary: feature/6.1-helm-chart (d85f93f..535d69b) pushed, PR #27; depends on rhorba/nuzul#38 (green). CI being watched.
+- Status: complete
+
+### [2026-12-20 22:20] [CI] — PR #27 feature/6.1-helm-chart (535d69b): green 6/6 (api + Sonar, web, e2e, security, deploy, images); Trivy config scanned all 6 chart templates + mongo.yaml, 0 HIGH+

@@ -221,3 +221,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-20 21:20] SESSION_END — usage limit
 - Done: 6.1 Batch 1 (drain, runtime web config, web image, CI images job) and Batch 2 (chart, Mongo StatefulSet, Argo CD, validate.sh, CI deploy job, README). All uncommitted on feature/6.1-helm-chart.
 - Next: Batch 3 — Nuzul worktree branch feature/hdra-shared-infra (NetworkPolicies for hdra API → Redis/Kafka/Keycloak, hdra realm import, Trivy helm kube version flag); docs (devops: StatefulSet not operator, 768 Mi API, drain; security: shared passwordless Redis gap, image hardening; system design rollout); VERIFY (api + web tests, coverage ≥80%, validate.sh, security) then SHIP (commit, PR, CI green).
+
+### [2026-12-20 22:20] SESSION_END — story 6.1 shipped
+- Done: 6.1 all 3 batches. Hdra PR #27 green (6/6); Nuzul PR #38 green (Redis NetworkPolicy for hdra API, Trivy helm fix). Owner merges both, Nuzul first.
+- Learned: Spring 7 test context cache pauses contexts (SmartLifecycle stop/start): lifecycle beans must be restartable. Trivy's Helm defaults to k8s 1.20 and silently skips charts with kubeVersion.
+- Next: after merge — create Secrets hdra-mongo/hdra-app, hdra realm by hand, first main push builds images, PR pinning values-prod tags, sync hdra-platform then hdra. Then story 6.2 (Terraform S3/CloudFront, mongodump backups). Worktree ../nuzul-hdra-infra can be removed after #38 merges.
