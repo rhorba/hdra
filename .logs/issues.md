@@ -283,3 +283,6 @@
 - Security: pass — least-privilege IAM (backup write-only), private bucket via OAC, key never in state/logs, no secrets in tree (only PEM header constants and a negative fixture). tflint/Checkov/kubeconform/Trivy run in CI only.
 - Coverage: line 96.3%, branch 87.8% (JaCoCo from this run's exec)
 - Status: pass
+
+### [2026-12-21 14:40] CI red on PR #29 — Checkov CKV_AWS_259
+- terraform job: HSTS response header policy lacked `preload`. Fix: `preload = true` (harmless on *.cloudfront.net; only matters if a domain is submitted to the preload list). terraform test 10/10 still pass. Other jobs at the time: deploy, web, security pass.
