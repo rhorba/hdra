@@ -4,7 +4,7 @@ Owner: DevOps · Status: DRAFT
 
 ## CI (GitHub Actions)
 The same shape as Nuzul: `./mvnw verify` + JaCoCo → SonarCloud gate; `web` lint/test/build; Jib + nginx images → Trivy → GHCR;
-helm lint + kubeconform; terraform validate; Playwright two-user E2E on `main` with video.
+helm lint + kubeconform; Terraform (fmt, validate, `terraform test` on mock providers, tflint, Checkov; story 6.2); Playwright two-user E2E on `main` with video.
 
 ## Runtime on k3s
 | Component | Notes | Memory |
@@ -23,9 +23,21 @@ Deployment (story 6.1): `deploy/` — Helm chart `helm/hdra`, `platform/mongo.ya
 by hand), `validate.sh` = CI job `deploy`. Images go to GHCR as `:<sha>` and `:latest` from `main` (amd64 + arm64);
 `values-prod.yaml` pins a SHA, bumped by PR (no bot commit). Runbook: `deploy/README.md`.
 
-## AWS (Terraform)
-S3 bucket `hdra-media-<suffix>` (private; lifecycle deletes `orphan/` after 1 day) · CloudFront with OAC and a **trusted key group** for signed URLs ·
-IAM scoped to put/get on the bucket. A KMS key is optional (extension).
+## AWS (Terraform, story 6.2)
+`infra/terraform/`: root `bootstrap` (state bucket `hdra-tfstate-<suffix>`, KMS-encrypted, applied once with local state) and root `aws`
+(remote state in that bucket, `use_lockfile`). Region eu-west-3. Runbook: `infra/terraform/README.md`; wiring into the cluster: `deploy/README.md`.
+
+- **Media** `hdra-media-<suffix>`: private, SSE-S3, BucketOwnerEnforced, TLS-only policy, **no versioning** (a delete for everyone must
+  really erase; story 4.4) and no expiry rule (the nightly orphan sweep of story 5.3 removes unsent uploads, not a lifecycle on `orphan/`).
+  CORS allows only `PUT` from the web origins, for presigned uploads.
+- **CloudFront**: OAC (sign always) reads `media/*` only; viewers need a URL signed by the **trusted key group** `hdra-media`
+  (canned policy, 10 min). HTTPS only, GET/HEAD, CachingOptimized, nosniff/DENY/HSTS/no-referrer headers, PriceClass_100.
+  The RSA key pair is made with openssl outside Terraform; only the public half is a variable.
+- **Backups** `hdra-backups-<suffix>`: versioned, `prevent_destroy`, `mongodump/` expires after 30 days, old versions after 7.
+- **IAM users** (the cluster is not on AWS, so keys, made by hand after apply): `hdra-app` — list the bucket, put/get/delete on `media/*`;
+  `hdra-backup` — `PutObject` on `mongodump/*` only, so a leaked key cannot read or delete a backup.
+- **Nightly dump**: CronJob `hdra-mongo-backup` (`deploy/platform`, 02:15 UTC, ships suspended): `mongodump --oplog --gzip` as a user
+  with the built-in `backup` role, then `aws s3 cp`. Restore drill in `deploy/README.md`.
 
 ## Environment variables (CTS rule 10)
 ```
@@ -37,7 +49,9 @@ HDRA_NODE_ID (pod name via downward API)
 HDRA_MASTER_KEY (base64 32 bytes)
 HDRA_MASTER_KEY_PREVIOUS (optional, base64 32 bytes; only during a master key rotation, see security doc §5)
 S3_BUCKET, S3_REGION, S3_ENDPOINT, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
-CDN_BASE_URL, CDN_KEY_PAIR_ID, CDN_PRIVATE_KEY
+CDN_BASE_URL, CDN_KEY_PAIR_ID, CDN_PRIVATE_KEY (all three or none; none = S3 presigned view URLs. Story 6.2)
+HDRA_WEB_CDN_ORIGIN (web image, optional: the CDN origin added to the CSP img-src)
+Backup CronJob (Secrets, not app env): hdra-mongo backup-username/backup-password; hdra-backup bucket, aws-access-key-id, aws-secret-access-key
 AI_PROVIDER (anthropic|openai|ollama), AI_API_KEY, AI_MODEL
 APP_CORS_ORIGIN
 SONAR_TOKEN (CI secret)
