@@ -37,3 +37,4 @@
 - [2026-12-20] Coverage: 96.34% (one log-line change since the full measurement; CleanupScheduler stays fully covered by its tests)
 - [2026-12-20] Coverage: n/a — logs only (sprint 5 recording entry)
 - [2026-12-20] Coverage: 96.26% (api line, unit + IT, JaCoCo); web 98.92% lines — story 6.1
+- [2026-12-21] Coverage: n/a — deploy values and validation script only, no application code
