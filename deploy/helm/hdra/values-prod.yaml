@@ -1,6 +1,6 @@
 # Production release on the k3s node shared with Nuzul (namespace hdra), synced by hand in Argo CD
-# (deploy/argocd/apps/hdra.yaml). Image tags: the commit SHA that CI pushed to GHCR on main; bump both by PR. Empty
-# until the first push to main (no image exists before): the render fails until they are set (requirePinnedTags).
+# (deploy/argocd/apps/hdra.yaml). Image tags: the full commit SHA that CI pushed to GHCR on main; bump both together
+# by PR. The render fails if either is empty (requirePinnedTags).
 # Hosts are placeholders until the domain is chosen: replace hdra.example and auth.nuzul.example here.
 
 global:
@@ -8,7 +8,7 @@ global:
 
 api:
   image:
-    tag: ""
+    tag: fe69d84126f5487b463b272f9a7eb7db62b80643
   env:
     APP_CORS_ORIGIN: https://hdra.example
     OIDC_ISSUER_URI: https://auth.nuzul.example/realms/hdra
@@ -18,7 +18,7 @@ api:
 
 web:
   image:
-    tag: ""
+    tag: fe69d84126f5487b463b272f9a7eb7db62b80643
   env:
     HDRA_WEB_OIDC_AUTHORITY: https://auth.nuzul.example/realms/hdra
 
