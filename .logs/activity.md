@@ -851,3 +851,9 @@
 - 2.2 inline: chart CDN_BASE_URL/CDN_KEY_PAIR_ID env, CDN_PRIVATE_KEY from optional hdra-app key cdn-private-key; web HDRA_WEB_CDN_ORIGIN → img-src only (https), test-config.sh green (+3 cases).
 - Spec review dispatched.
 - [2026-12-21 14:50] Spec review PASS; quality review PASS (2 low). Lows fixed inline: base URL port other than 443 refused at startup; test signs a key needing encoding and verifies the encoded resource. CloudFrontSignerTest 16/16.
+
+### [2026-12-21 15:40] [EXECUTE] — 6.2 Batch 3 done (backups)
+- HANDOFF: DevOps → DBA (dump CronJob + restore runbook; constraints: Trivy/kubeconform, tight node memory, master key not in dump).
+- deploy/platform/mongo-backup.yaml (suspended): init mongodump --oplog --gzip as read-only user (role backup) → emptyDir 2Gi → amazon/aws-cli:2.44.5 upload with hdra-backup. rs-init.js creates the backup user idempotently (optional Secret keys); Mongo NetworkPolicy admits mongo-backup pods.
+- Local test (throwaway auth+keyfile RS): rs-init retry then create then idempotent; backup user write refused; dump + restore --oplogReplay: 500 msgs, maxSeq, nextSeq, unique index equal. aws-cli image runs as uid 999, read-only root, reached AWS. Test containers removed.
+- deploy/README.md: Secret keys, "Media" and "Backups" runbooks, restore drill; scan table updated.

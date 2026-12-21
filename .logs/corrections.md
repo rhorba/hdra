@@ -53,3 +53,7 @@
 
 ### [2026-12-21 13:30] CORRECTION — 6.2: no orphan/ lifecycle on media
 - Devops doc planned "lifecycle deletes orphan/ after 1 day". Story 5.3 sweeps unsent uploads in the app (orphanMediaJob, media/ prefix), so S3 has no orphan/ prefix. Media keeps only abort-multipart. Doc fixed in Batch 4.
+
+### [2026-12-21 15:40] CORRECTION — 6.2 Batch 3 shape
+- Planned a chart CronJob (backup.enabled) streaming to S3. Mongo lives in deploy/platform (plain manifests), so the CronJob sits there and ships suspend: true (switched on by PR). Dump goes through a size-limited emptyDir (init container → upload container) rather than a pipe: two images (mongo, aws-cli), no custom image to build.
+- Found: mongorestore --oplogReplay refuses --nsExclude; the runbook restores whole archives.

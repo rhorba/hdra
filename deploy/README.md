@@ -28,6 +28,8 @@ kubectl -n hdra create secret generic hdra-mongo \
   --from-literal=root-password="$(openssl rand -hex 24)" \
   --from-literal=app-username=hdra \
   --from-literal=app-password="$(openssl rand -hex 24)" \
+  --from-literal=backup-username=backup \
+  --from-literal=backup-password="$(openssl rand -hex 24)" \
   --from-literal=keyfile="$(openssl rand -base64 756 | tr -d '\n')"
 
 # The API: message-body master key (security doc §5) and, when they exist, AWS and AI keys
@@ -39,7 +41,12 @@ kubectl -n hdra create secret generic hdra-app \
 **Back up `master-key` outside the cluster.** Without it every stored message body is unreadable (security doc §5).
 
 Optional keys of `hdra-app`: `master-key-previous` (rotation only), `aws-access-key-id` and `aws-secret-access-key`
-(story 6.2 creates the IAM user; until then presign and thumbnails fail, chat works), `ai-api-key`.
+(IAM user `hdra-app`, see "Media"; until then presign and thumbnails fail, chat works), `cdn-private-key`, `ai-api-key`.
+
+`backup-username` and `backup-password` of `hdra-mongo`: the rs-init Job creates that read-only user (built-in role
+`backup`) on its next run. A Secret made without them still syncs; there is just no backup user. To add them later:
+`kubectl -n hdra patch secret hdra-mongo --type merge -p '{"stringData":{"backup-username":"backup","backup-password":"<hex>"}}'`,
+then sync `hdra-platform` (the PostSync Job runs again).
 
 ### Keycloak realm
 
@@ -70,6 +77,72 @@ Rollout (story 6.1 drain): `maxUnavailable: 0`, so a new pod is ready before an 
 with **4503 "server restarting"**. Clients reconnect with backoff to another replica and catch up through sync
 (seq gaps are legal). Open REST calls finish under Spring's graceful shutdown. The grace period (45 s) covers all three.
 
+## Media (S3 and CloudFront, story 6.2)
+
+`infra/terraform/README.md` creates the bucket, the CDN and the IAM user `hdra-app`, and the signing key pair. Then:
+
+```bash
+kubectl -n hdra patch secret hdra-app --type merge -p "$(jq -n \
+  --arg id "<hdra-app access key id>" --arg secret "<hdra-app secret access key>" \
+  --rawfile pem cdn-private-key.pem \
+  '{stringData: {"aws-access-key-id": $id, "aws-secret-access-key": $secret, "cdn-private-key": $pem}}')"
+```
+
+By PR, in `values-prod.yaml`, from the Terraform outputs: `api.env.S3_BUCKET` (`media_bucket`), `api.env.CDN_BASE_URL`
+(`cdn_base_url`), `api.env.CDN_KEY_PAIR_ID` (`cdn_key_pair_id`), `web.env.HDRA_WEB_MEDIA_ORIGIN`
+(`media_upload_origin`) and `web.env.HDRA_WEB_CDN_ORIGIN` (`cdn_base_url`). The three API settings go together: the
+API refuses to start with only some of them, a base that is not `https://host`, or a key that is not PKCS#8 RSA
+(OpenSSL 3's `genrsa` writes PKCS#8; older ones: `openssl pkcs8 -topk8 -nocrypt`). The PEM must keep real newlines,
+which `--rawfile` does. Without a CDN, views stay S3 presigned GETs.
+
+Check: send an image, open it, and see the `<img>` load from `*.cloudfront.net` with `Expires`, `Signature` and
+`Key-Pair-Id`; the same URL with the `Signature` changed answers 403.
+
+## Backups (story 6.2)
+
+`platform/mongo-backup.yaml`: at 02:15 UTC, `mongodump --oplog --gzip` of the whole instance as the read-only
+`backup` user, uploaded to `s3://hdra-backups-<suffix>/mongodump/<time>.archive.gz` by the write-only IAM user
+`hdra-backup`. S3 keeps 30 days. The dump holds message bodies encrypted: **restoring needs the master key** from its
+separate backup (security doc §5). It ships suspended.
+
+1. `aws iam create-access-key --user-name hdra-backup`, then
+   ```bash
+   kubectl -n hdra create secret generic hdra-backup \
+     --from-literal=bucket=<backups_bucket output> \
+     --from-literal=aws-access-key-id=<id> --from-literal=aws-secret-access-key=<secret>
+   ```
+2. `hdra-mongo` has `backup-username` and `backup-password` (see above), and the rs-init Job's log says
+   `backup user created` or `backup user exists`.
+3. By PR: `suspend: false` in `platform/mongo-backup.yaml`, then sync `hdra-platform`.
+4. First dump now instead of at 02:15: `kubectl -n hdra create job --from=cronjob/hdra-mongo-backup backup-first`,
+   then `kubectl -n hdra logs job/backup-first -c upload` shows `uploaded mongodump/<time>.archive.gz (<n> bytes)`.
+
+A failed run leaves a failed Job (`kubectl -n hdra get jobs -l app.kubernetes.io/name=mongo-backup`); the last three
+of each are kept.
+
+### Restore drill (do it once after the first dump, then after any Mongo upgrade)
+
+Into a scratch namespace, never over production. Use an operator's own AWS credentials: the backup user cannot read.
+
+```bash
+aws s3 cp s3://<backups bucket>/mongodump/<time>.archive.gz ./hdra.archive.gz
+kubectl create namespace hdra-restore
+kubectl -n hdra-restore run mongo --image=mongo:7.0 --port=27017      # no auth: scratch only
+kubectl -n hdra-restore wait --for=condition=Ready pod/mongo
+kubectl -n hdra-restore cp ./hdra.archive.gz mongo:/tmp/hdra.archive.gz
+kubectl -n hdra-restore exec mongo -- mongorestore --gzip --archive=/tmp/hdra.archive.gz --oplogReplay
+kubectl -n hdra-restore exec mongo -- mongosh --quiet --eval \
+  'const d=db.getSiblingDB("hdra"); printjson({messages: d.messages.estimatedDocumentCount(), conversations: d.conversations.estimatedDocumentCount()})'
+kubectl delete namespace hdra-restore
+```
+
+Compare the counts with production, record the date, dump name, time to restore and counts in `.logs/activity.md`.
+`--oplogReplay` restores the whole archive and refuses `--nsInclude`/`--nsExclude`. A production restore is the same
+`mongorestore` against `hdra-mongo-0` with `--drop`, as the root user, with the API scaled to 0.
+
+Tested locally on 2026-12-21 (mongo 7.0, keyfile + auth replica set): backup user dump, write refused for that user,
+restore with `--oplogReplay`, counts, sequence numbers and indexes equal.
+
 ## AI summaries
 
 `values-prod.yaml` runs `AI_PROVIDER: ollama` with no Ollama reachable: the app starts and summaries answer 503.
@@ -88,6 +161,6 @@ a Trivy config scan of this directory at HIGH and up.
 |---|---|---|
 | KSV-0109 (HIGH, ignored in `.trivyignore.yaml`) | `platform/mongo.yaml` | False positive: the init script's `pwd` field reads an env var |
 | KSV-0011 (LOW) no CPU limit | all containers | One shared node: CPU limits only throttle; requests set |
-| KSV-0020 / 0021 (LOW) uid/gid ≤ 10000 | api 1000, web 101, mongo 999 | The images' own users; non-root, no privilege escalation, all capabilities dropped |
+| KSV-0020 / 0021 (LOW) uid/gid ≤ 10000 | api 1000, web 101, mongo and backup 999 | The images' own users; non-root, no privilege escalation, all capabilities dropped |
 | KSV-0110 (LOW) default namespace | chart templates | Only in a bare render: Argo CD installs into `hdra` |
-| KSV-0125 (MEDIUM) untrusted registry | api, web | GHCR, our own images, built and scanned by CI |
+| KSV-0125 (MEDIUM) untrusted registry | api, web, backup upload | GHCR, our own images, built and scanned by CI; `amazon/aws-cli`, AWS's official image, pinned |
