@@ -151,3 +151,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Shared Redis stays passwordless for the demo: NetworkPolicy admits only Hdra API pods; recorded as an accepted gap in the security doc.
 - Prod values: placeholders (hdra.example, issuer https://auth.nuzul.example/realms/hdra); secrets created by hand in the cluster, never handed to Claude.
 - Nuzul changes on their own branch in a git worktree from Nuzul main, never touching Nuzul's uncommitted work.
+
+### [2026-12-21 10:35] DECISION — 6.1 bring-up: pin tags by plain PR
+- Options: 🟢 PR pinning both tags to the merge SHA / 🟡 + CI check that GHCR packages are public / 🔴 Argo CD Image Updater
+- Chosen: 🟢 (owner). Package visibility checked by hand after the first push; owner makes them public if needed.

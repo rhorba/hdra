@@ -822,3 +822,7 @@
 - Status: complete
 
 ### [2026-12-20 22:20] [CI] — PR #27 feature/6.1-helm-chart (535d69b): green 6/6 (api + Sonar, web, e2e, security, deploy, images); Trivy config scanned all 6 chart templates + mongo.yaml, 0 HIGH+
+
+### [2026-12-21 10:36] [PLAN] — 6.1 bring-up
+- B1: wait for main CI (fe69d84) green → check GHCR visibility → branch chore/pin-prod-tags, set both tags to full SHA, helm render check, PR, CI green.
+- B2 (owner, cluster): Secrets hdra-mongo/hdra-app, realm hdra, apply root.yaml, sync hdra-platform then hdra.
