@@ -230,3 +230,10 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-21 10:25] SESSION_START — resume after 6.1 merge
 - Context: Hdra #27 and Nuzul #38 merged 09:23 UTC. First main CI run (fe69d84) in progress; it pushes images to GHCR.
 - Plan: 6.1 bring-up (pin values-prod tags by PR, owner creates Secrets + realm, Argo sync), then story 6.2.
+
+### [2026-12-21 12:00] SESSION_END — 6.1 bring-up: tags pinned, cluster blocked on Nuzul
+- Done: main CI green (7/7), images public on GHCR at fe69d84. PR #28 (pin values-prod tags, validate.sh checks real pins) CI green, awaiting owner merge. OCI security list mizan-node: SSH rule source → 196.64.121.105/32 (port 22).
+- Found: mizan-node runs only Mizan (mizan-preprod, ns platform: kafka/keycloak/postgres/clamav, cert-manager v1.21.3). No Nuzul, no Redis. Owner chose A: deploy Nuzul first.
+- HANDOFF Hdra → Nuzul session: Nuzul's Argo apps include cert-manager in ns cert-manager, already installed by Mizan at the same version (v1.21.3): decide who owns it before syncing. Nuzul needs real domains (auth.nuzul.example placeholder is shared with Hdra). Access: ssh ubuntu@144.24.200.83, kubectl via `sudo k3s kubectl`, or tunnel 6443 for ~/.kube/oci-k3s.yaml. SSH rule pins one home IP: update it when the IP changes.
+- Next in Hdra: after Nuzul is healthy, Batch 2 (ns + Secrets, realm hdra, root.yaml, sync hdra-platform then hdra). Story 6.2 can start meanwhile. Worktree ../nuzul-hdra-infra removable.
+- Uncommitted→committed locally on chore/pin-prod-tags: logs only (push needs a new VERIFY).

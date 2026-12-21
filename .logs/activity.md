@@ -826,3 +826,10 @@
 ### [2026-12-21 10:36] [PLAN] — 6.1 bring-up
 - B1: wait for main CI (fe69d84) green → check GHCR visibility → branch chore/pin-prod-tags, set both tags to full SHA, helm render check, PR, CI green.
 - B2 (owner, cluster): Secrets hdra-mongo/hdra-app, realm hdra, apply root.yaml, sync hdra-platform then hdra.
+
+### [2026-12-21 10:58] [SHIP] — pin production image tags
+- Summary: branch chore/pin-prod-tags (446ffd1 + logs), PR opened; CI being watched.
+- Status: complete (pending CI)
+
+### [2026-12-21 11:10] CI_CHECK — PR #28 chore/pin-prod-tags
+- Status: GREEN (see run)

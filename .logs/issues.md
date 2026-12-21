@@ -265,3 +265,15 @@
 - Tests: helm lint --strict prod values pass; render shows both images at fe69d84…; emptying api or web tag is refused ("pin image.tag"). kubeconform not installed locally → covered by CI job deploy.
 - Security: diff is two tags, a comment and validate.sh; no secrets. Both GHCR images pull anonymously (HTTP 200), so no pull secret is needed.
 - Status: pass
+
+### [2026-12-21 11:25] BLOCKER — no SSH to the k3s node for 6.1 Batch 2
+- Node mizan-node 144.24.200.83 (user ubuntu, from OCI console). Ports 80/443 open, 22 and 6443 filtered from this machine.
+- Host key already in known_hosts, so SSH worked before: likely the VCN security list allows 22 only from an old public IP.
+- Status: open, owner decides how to restore access.
+- [2026-12-21 11:40] RESOLVED (owner approved option A): OCI security list mizan-node, port 22 rule source 196.75.112.116/32 → 196.64.121.105/32 (port unchanged, 4 ingress rules: 22, 443, 80, ICMP). SSH ubuntu@144.24.200.83 works; k3s node Ready v1.37.1.
+
+### [2026-12-21 11:50] BLOCKER — shared node has no Nuzul platform (6.1 Batch 2)
+- Node mizan-node runs Mizan (Argo app mizan-preprod, ns mizan + platform: kafka, keycloak, postgres, clamav). No nuzul namespace, no Nuzul Argo root, no Redis.
+- Hdra expects nuzul-redis.nuzul.svc, Nuzul's Kafka and Keycloak (auth.nuzul.example). First-deploy step 1 ("Nuzul's root synced and healthy") is not met.
+- Headroom fine: 17 GiB available of 23. Hosts still placeholders (hdra.example).
+- Nothing created on the cluster. Status: open, owner decides.
