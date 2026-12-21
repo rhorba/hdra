@@ -246,3 +246,17 @@
 - Tests: CleanupSchedulerTest 4/4, CleanupJobsIT 8/8.
 - Security: no change in behaviour; duration in a log line only.
 - Status: pass
+
+### [2026-12-20 19:42] [VERIFY] — sprint 5 recording log
+- Tests: main CI run 50668690877 all 5 jobs green (e2e 23 recorded flows passed).
+- Security: logs only; recordings stay gitignored (test users, no real data).
+- Status: pass
+
+### [2026-12-20 21:50] [ISSUE] — 6.1 drain never lifted after a context restart
+- Full verify: 22 ITs (ThumbnailIT, MembershipAuthzIT, DeleteFanoutIT, PresenceApiIT, UsersApiIT) got no frame within 5 s; ThumbnailIT passed alone. Cause: Spring Framework 7's test context cache pauses idle contexts (SmartLifecycle.stop) and restarts them; GatewayDrain.stop set draining and start never cleared it, so every new socket got 4503. Also a real bug for any stop/start.
+- Fix: GatewayHandler.resume(), called by GatewayDrain.start(); test aRestartedLifecycleAcceptsSocketsAgain (red, then green). Status: fixed, full verify rerun.
+
+### [2026-12-20 22:10] [VERIFY] — Story 6.1 Helm chart, drain, web image, Argo CD
+- Tests: api unit 488/488, IT 356/356 (full verify, BUILD SUCCESS); web 264/264, lint clean; deploy/validate.sh: chart 13+13 valid, platform/argocd 8 valid, unpinned-tag refusal; web/docker/test-config.sh all pass; web image smoke (headers, CSP, SPA fallback, refuses start without authority); Mongo manifest behaviour in Docker (read-only root uid 999, rs-init idempotent, app user scoped).
+- Security: pass — no secrets in diff; Trivy config 0 HIGH+ (KSV-0109 false positive scoped-ignored; LOW/MEDIUM accepted in deploy/README); non-root, read-only, caps dropped, no SA token everywhere; Mongo auth + keyfile, app user readWrite+dbAdmin on hdra only; ingress NetworkPolicies; CSP without unsafe-*; access log without query strings. Accepted gap: passwordless shared Redis (security doc §9), Nuzul PR #38 green.
+- Status: pass

@@ -1,0 +1,147 @@
+{{- $ctx := dict "root" . "component" "api" }}
+{{- $api := .Values.api }}
+{{- $mongo := .Values.mongo }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hdra.name" $ctx }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $api.replicas }}
+  revisionHistoryLimit: 5
+  # Never below the current count during a rollout: a new pod must be ready (migrations done) before an old one goes,
+  # and the old one drains its sockets (story 6.1) while the new one already takes reconnects.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "hdra.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hdra.labels" $ctx | nindent 8 }}
+      annotations:
+        # Restart the pods when their plain settings change
+        checksum/config: {{ include (print $.Template.BasePath "/configmaps.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "hdra.name" $ctx }}
+      automountServiceAccountToken: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
+        runAsUser: {{ $api.runAsUser }}
+        runAsGroup: {{ $api.runAsGroup }}
+        fsGroup: {{ $api.runAsGroup }}
+      # preStop sleep + drain timeout + graceful web shutdown (spring.lifecycle.timeout-per-shutdown-phase), with slack
+      terminationGracePeriodSeconds: {{ $api.terminationGracePeriodSeconds }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "hdra.selectorLabels" $ctx | nindent 14 }}
+      containers:
+        - name: api
+          image: {{ include "hdra.image" (dict "root" . "image" $api.image) }}
+          imagePullPolicy: {{ $api.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $api.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "hdra.name" $ctx }}
+          env:
+            # ADR-4: each replica's Redis channel node:{id}; the pod name is unique and stable for the pod's life
+            - name: HDRA_NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: JAVA_TOOL_OPTIONS
+              value: {{ $api.javaToolOptions | quote }}
+            {{- range $api.secretEnv }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secret }}
+                  key: {{ .key }}
+                  {{- if .optional }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            # Built from the two Secret values above ($(VAR) expands env vars defined earlier in this list)
+            - name: MONGO_URI
+              value: "mongodb://$(MONGO_USER):$(MONGO_PASSWORD)@{{ $mongo.host }}:27017/{{ $mongo.database }}?replicaSet={{ $mongo.replicaSet }}&authSource=admin"
+          # Health groups of Spring Boot (management.endpoint.health.probes.enabled). Readiness goes down as soon as
+          # shutdown starts, so the Service stops sending new sockets here before the drain closes the open ones.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ $api.probes.startup.periodSeconds }}
+            failureThreshold: {{ $api.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ $api.probes.liveness.periodSeconds }}
+            failureThreshold: {{ $api.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: {{ $api.probes.readiness.periodSeconds }}
+            failureThreshold: {{ $api.probes.readiness.failureThreshold }}
+          lifecycle:
+            # Story 6.1: give the endpoints controller and Traefik time to drop this pod before SIGTERM starts the
+            # drain, so reconnecting clients land on another replica. Native sleep: no shell needed in the image.
+            preStop:
+              sleep:
+                seconds: {{ $api.preStopSleepSeconds }}
+          resources:
+            {{- toYaml $api.resources | nindent 12 }}
+          volumeMounts:
+            # Read-only root filesystem: Tomcat and the JVM write only here
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 100Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hdra.name" $ctx }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "hdra.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "hdra.name" $ctx }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+spec:
+  minAvailable: {{ $api.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "hdra.selectorLabels" $ctx | nindent 6 }}

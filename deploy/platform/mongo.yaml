@@ -1,0 +1,358 @@
+# Story 6.1: MongoDB 7, a one-member replica set (transactions and the server-assigned seq need one; database doc §3),
+# auth on, in the hdra namespace next to the API. A plain StatefulSet instead of the Community Operator (decision
+# 2026-12-20: one member needs no operator, and the operator would add ~200 MB on the shared node).
+# Before the first sync, the Secret hdra-mongo exists (deploy/README.md, "Before the first sync"): root-username,
+# root-password, app-username, app-password, keyfile. Nothing here holds a secret value.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdra-mongo
+  namespace: hdra
+  labels:
+    app.kubernetes.io/name: mongo
+    app.kubernetes.io/part-of: hdra
+spec:
+  # Headless: the replica set member's stable name hdra-mongo-0.hdra-mongo.hdra.svc.cluster.local
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: mongo
+    app.kubernetes.io/part-of: hdra
+  ports:
+    - name: mongo
+      port: 27017
+      targetPort: mongo
+      protocol: TCP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hdra-mongo-init
+  namespace: hdra
+  labels:
+    app.kubernetes.io/name: mongo
+    app.kubernetes.io/part-of: hdra
+data:
+  # Runs once, on the first start with an empty volume (the image's entrypoint): the API's own user, limited to the
+  # hdra database (readWrite + dbAdmin for the migration runner's collections and indexes).
+  10-app-user.js: |
+    db.getSiblingDB('admin').createUser({
+      user: process.env.HDRA_APP_USERNAME,
+      pwd: process.env.HDRA_APP_PASSWORD,
+      roles: [{ role: 'readWrite', db: 'hdra' }, { role: 'dbAdmin', db: 'hdra' }]
+    });
+  # Run by the hdra-mongo-rs-init Job after every sync; does nothing once the replica set exists.
+  rs-init.js: |
+    try {
+      rs.status();
+      print('replica set already initiated');
+    } catch (e) {
+      if (e.codeName !== 'NotYetInitialized') { throw e; }
+      rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'hdra-mongo-0.hdra-mongo.hdra.svc.cluster.local:27017' }] });
+      print('replica set initiated');
+    }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hdra-mongo
+  namespace: hdra
+  labels:
+    app.kubernetes.io/name: mongo
+    app.kubernetes.io/part-of: hdra
+spec:
+  serviceName: hdra-mongo
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mongo
+      app.kubernetes.io/part-of: hdra
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mongo
+        app.kubernetes.io/part-of: hdra
+    spec:
+      automountServiceAccountToken: false
+      # Clean shutdown: mongod flushes and steps down on SIGTERM
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        # The image's mongodb user
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # mongod refuses a keyfile readable by group or others; Secret volumes are root-owned, so copy it as 999
+        - name: keyfile
+          image: mongo:7.0
+          command: [sh, -c, "install -m 0400 /keyfile-src/keyfile /keyfile/keyfile"]
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: keyfile-src
+              mountPath: /keyfile-src
+              readOnly: true
+            - name: keyfile
+              mountPath: /keyfile
+      containers:
+        - name: mongo
+          image: mongo:7.0
+          args:
+            - --replSet=rs0
+            - --bind_ip_all
+            - --keyFile=/keyfile/keyfile
+            # 768 Mi budget (devops doc): the cache well under half, leaving room for connections and the init
+            - --wiredTigerCacheSizeGB=0.25
+          securityContext: *containerSecurity
+          ports:
+            - name: mongo
+              containerPort: 27017
+              protocol: TCP
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: root-username
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: root-password
+            - name: HDRA_APP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: app-username
+            - name: HDRA_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: app-password
+          # The port is open once mongod listens; ping needs no auth. The first start runs the init scripts on a
+          # temporary localhost-only mongod, so allow a few minutes.
+          startupProbe:
+            tcpSocket:
+              port: mongo
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: mongo
+            periodSeconds: 10
+            failureThreshold: 6
+          readinessProbe:
+            exec:
+              command: [mongosh, --quiet, --norc, --eval, "db.adminCommand('ping').ok"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            - name: keyfile
+              mountPath: /keyfile
+              readOnly: true
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            # Read-only root filesystem: mongod's config db dir, the entrypoint's temp files and mongosh's home
+            - name: configdb
+              mountPath: /data/configdb
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/mongodb
+      volumes:
+        - name: keyfile-src
+          secret:
+            secretName: hdra-mongo
+            items:
+              - key: keyfile
+                path: keyfile
+            defaultMode: 0440
+        - name: keyfile
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: init
+          configMap:
+            name: hdra-mongo-init
+            items:
+              - key: 10-app-user.js
+                path: 10-app-user.js
+        - name: configdb
+          emptyDir:
+            sizeLimit: 10Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 100Mi
+        - name: home
+          emptyDir:
+            sizeLimit: 10Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        # k3s local-path
+        resources:
+          requests:
+            storage: 5Gi
+---
+# Idempotent replica-set initiation, after every sync of this Application (the StatefulSet must be up first).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hdra-mongo-rs-init
+  namespace: hdra
+  labels:
+    app.kubernetes.io/name: mongo-rs-init
+    app.kubernetes.io/part-of: hdra
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mongo-rs-init
+        app.kubernetes.io/part-of: hdra
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rs-init
+          image: mongo:7.0
+          # Root credentials from the env, never on the command line (visible in ps)
+          command:
+            - sh
+            - -c
+            - >-
+              exec mongosh --quiet --norc
+              "mongodb://hdra-mongo-0.hdra-mongo.hdra.svc.cluster.local:27017/admin?directConnection=true"
+              --username "$MONGO_USER" --password "$MONGO_PASSWORD" --authenticationDatabase admin
+              /scripts/rs-init.js
+          env:
+            - name: HOME
+              value: /tmp
+            - name: MONGO_USER
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: root-username
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: root-password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: hdra-mongo-init
+            items:
+              - key: rs-init.js
+                path: rs-init.js
+        - name: tmp
+          emptyDir:
+            sizeLimit: 10Mi
+---
+# Only the API pods and the init Job reach MongoDB; egress stays closed except DNS (a single member needs no peers).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hdra-mongo
+  namespace: hdra
+  labels:
+    app.kubernetes.io/name: mongo
+    app.kubernetes.io/part-of: hdra
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mongo
+      app.kubernetes.io/part-of: hdra
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: api
+              app.kubernetes.io/part-of: hdra
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongo-rs-init
+              app.kubernetes.io/part-of: hdra
+        # The member itself, over its own Service name (replica set heartbeats to self)
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongo
+              app.kubernetes.io/part-of: hdra
+      ports:
+        - port: mongo
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongo
+              app.kubernetes.io/part-of: hdra
+      ports:
+        - port: 27017
+          protocol: TCP

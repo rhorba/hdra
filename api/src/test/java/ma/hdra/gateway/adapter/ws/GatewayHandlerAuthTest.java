@@ -63,7 +63,12 @@ class GatewayHandlerAuthTest {
                 routes,
                 mock(UserDirectory.class),
                 new GatewayProperties(
-                        List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), Duration.ofSeconds(60), 5));
+                        List.of(),
+                        Duration.ofSeconds(5),
+                        Duration.ofSeconds(60),
+                        Duration.ofSeconds(60),
+                        5,
+                        Duration.ofSeconds(1)));
         handler.afterConnectionEstablished(session);
     }
 

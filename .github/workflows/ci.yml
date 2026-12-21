@@ -171,11 +171,58 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-  images:
-    # Build + scan only. Pushing to GHCR starts with deployment in Sprint 6 (YAGNI); the web image (nginx) comes then too.
-    name: images — api build + Trivy
-    needs: [api]
+  deploy:
+    # Story 6.1: the chart, deploy/platform and deploy/argocd, checked offline (no cluster). Same as deploy/validate.sh
+    # locally; the tool versions and checksums are Nuzul's.
+    name: deploy — helm lint + kubeconform + Trivy config
     runs-on: ubuntu-latest
+    env:
+      HELM_VERSION: v3.22.1
+      HELM_SHA256: 896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install helm and kubeconform (checksums verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          curl -fsSLo helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  helm.tgz" | sha256sum -c -
+          tar -xzf helm.tgz --strip-components=1 -C bin linux-amd64/helm
+          curl -fsSLo kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tgz" | sha256sum -c -
+          tar -xzf kubeconform.tgz -C bin kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: helm lint + kubeconform (chart, platform, Argo CD)
+        run: bash deploy/validate.sh
+      # Kubernetes/Helm misconfigurations, HIGH and up. Accepted LOW/MEDIUM findings: deploy/README.md. Trivy's own
+      # Helm renders as Kubernetes 1.20 unless told otherwise, and then skips the chart (kubeVersion) with only a log
+      # line; the ignore file is YAML, so it is passed as the env var (the action's trivyignores input concatenates).
+      - name: Trivy — config (helm, platform, argocd)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_HELM_KUBE_VERSION: "1.33.0"
+          TRIVY_IGNOREFILE: deploy/.trivyignore.yaml
+        with:
+          scan-type: config
+          scan-ref: deploy
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  images:
+    # Story 6.1: both images built and scanned on every run; pushed to GHCR (:<sha> and :latest) on main only.
+    # deploy/helm/hdra/values-prod.yaml pins a sha, bumped by PR (deploy/README.md).
+    name: images — build + Trivy (+ push on main)
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # a normal run takes a few minutes; a hung multi-arch build must fail fast, not after 6 h
+    permissions:
+      contents: read
+      packages: write
+    env:
+      API_IMAGE: ghcr.io/${{ github.repository_owner }}/hdra-api
+      WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/hdra-web
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -183,9 +230,12 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: api image (Jib tarball for scanning)
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: api image (Jib, amd64 tarball for scanning)
         working-directory: api
-        run: ./mvnw -B -ntp -DskipTests package jib:buildTar -Djib.outputPaths.tar=target/jib-image.tar
+        run: ./mvnw -B -ntp -DskipTests package jib:buildTar -Djib.from.platforms=linux/amd64 -Djib.outputPaths.tar=target/jib-image.tar
       - name: Trivy — api image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -193,3 +243,45 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+
+      - name: web runtime config script (bad inputs refused)
+        run: sh web/docker/test-config.sh
+      - name: web image (amd64, loaded for scanning)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: web
+          platforms: linux/amd64
+          load: true
+          tags: hdra-web:scan
+      - name: Trivy — web image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: hdra-web:scan
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push api (amd64 + arm64)
+        if: env.PUSH == 'true'
+        working-directory: api
+        run: >
+          ./mvnw -B -ntp -DskipTests jib:build
+          -Djib.to.image=$API_IMAGE -Djib.to.tags=${{ github.sha }},latest
+          -Djib.to.auth.username=${{ github.actor }} -Djib.to.auth.password=${{ secrets.GITHUB_TOKEN }}
+      - name: Push web (amd64 + arm64)
+        if: env.PUSH == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: web
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.WEB_IMAGE }}:${{ github.sha }}
+            ${{ env.WEB_IMAGE }}:latest

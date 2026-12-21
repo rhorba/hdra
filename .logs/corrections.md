@@ -43,3 +43,10 @@
 
 ### [2026-12-20 11:25] [CORRECTION] — 5.3 plan order
 - CleanupJobsIT (task 3.2) written during Batch 2 to prove the Batch wiring against real Mongo/SeaweedFS; it found two config bugs (dotted map keys, missing conversions). Batch 3 keeps unit tests, docs, verify, ship.
+
+### [2026-12-20 20:50] [CORRECTION] — 6.1 task 1.4: no automated tag bump
+- Plan said "CD bumps tags in values-prod.yaml like Nuzul"; Nuzul's README describes it but its CI has no such job. A bot commit to main needs contents:write (YAGNI). values-prod.yaml pins a sha, bumped by PR; documented in deploy/README.md.
+
+### [2026-12-20 22:00] [CORRECTION] — 6.1 Batch 3 scope
+- No KeycloakRealmImport for hdra: realm-hdra.json is the local realm (demo users, localhost URIs); the prod realm is imported by hand like Nuzul's (deploy/README.md). Kafka and Keycloak need no Nuzul NetworkPolicy change (Strimzi listener open in-cluster; Keycloak via public URL): only Redis changed.
+- Prod AI_PROVIDER stays ollama (anthropic without key refuses start). API memory 768 Mi, not the doc's 512 (devops doc updated).

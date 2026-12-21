@@ -328,6 +328,11 @@
 				<configuration>
 					<from>
 						<image>eclipse-temurin:21-jre</image>
+						<!-- Story 6.1: amd64 + arm64 (the k3s node may be either); CI scans an amd64-only tarball. -->
+						<platforms>
+							<platform><architecture>amd64</architecture><os>linux</os></platform>
+							<platform><architecture>arm64</architecture><os>linux</os></platform>
+						</platforms>
 					</from>
 					<to>
 						<image>ghcr.io/rhorba/hdra-api</image>

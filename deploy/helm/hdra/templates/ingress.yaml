@@ -1,0 +1,50 @@
+{{- if .Values.ingress.enabled }}
+{{- $ctx := dict "root" . "component" "web" }}
+{{- $api := include "hdra.name" (dict "root" . "component" "api") }}
+# One origin for the SPA, the REST API and the socket, as the Vite dev proxy does: the API sends no CORS headers for
+# the SPA and the socket checks its Origin (APP_CORS_ORIGIN). Traefik passes the WebSocket upgrade through by default
+# and does not cut upgraded connections (spike 0.4). /actuator is not routed: probes are reached in-cluster only.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "hdra.labels" $ctx | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.host | quote }}
+      secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $api }}
+                port:
+                  name: http
+          - path: /ws
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $api }}
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "hdra.name" $ctx }}
+                port:
+                  name: http
+{{- end }}

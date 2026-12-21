@@ -144,3 +144,10 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Options: 🟢 @Scheduled + Redis lock, no Batch · 🟡 Spring Batch, resourceless repository · 🔴 Spring Batch with MongoDB job repository.
 - Picked: 🔴 (owner). Spring Batch 6.0.6 via spring-boot-starter-batch + MongoDefaultBatchConfiguration; BATCH_* collections by our migration runner (ADR-7).
 - Hard delete removes tombstones only (deletedAt set); DELETE events stay for sync. Freed clientMsgId dedupe key after 30 days = accepted gap (owner gave no objection; recommended option taken).
+
+### [2026-12-20 20:05] [BRAINSTORM] — story 6.1 approach
+- Picked: 🟡 balanced (owner: "do the recommended"): chart + platform + Argo CD apps + offline checks, nginx web image, GHCR push + tag bump on main, graceful drain in the gateway, a separate Nuzul branch for shared-infra access.
+- Mongo: plain StatefulSet, one-member replica set (not the operator); devops doc updated to match.
+- Shared Redis stays passwordless for the demo: NetworkPolicy admits only Hdra API pods; recorded as an accepted gap in the security doc.
+- Prod values: placeholders (hdra.example, issuer https://auth.nuzul.example/realms/hdra); secrets created by hand in the cluster, never handed to Claude.
+- Nuzul changes on their own branch in a git worktree from Nuzul main, never touching Nuzul's uncommitted work.

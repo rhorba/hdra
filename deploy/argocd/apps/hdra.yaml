@@ -1,0 +1,25 @@
+# The API and the web app (deploy/helm/hdra with values-prod.yaml). A PR bumps the image tags in values-prod.yaml;
+# after merge Argo CD shows the release OutOfSync and an operator syncs it by hand (the devops doc's prod approval).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hdra
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rhorba/hdra.git
+    targetRevision: main
+    path: deploy/helm/hdra
+    helm:
+      releaseName: hdra
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hdra
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

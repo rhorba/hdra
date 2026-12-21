@@ -1,0 +1,9 @@
+# Accepted Trivy config findings at HIGH and up, each scoped to one file with the reason (CI job "deploy").
+# LOW/MEDIUM findings are listed in deploy/README.md, "Accepted scan findings".
+misconfigurations:
+  - id: KSV-0109
+    paths:
+      - "platform/mongo.yaml"
+    statement: >-
+      False positive: 10-app-user.js names the field pwd, but its value is process.env.HDRA_APP_PASSWORD, read from
+      the hdra-mongo Secret at first start. The ConfigMap holds no secret value.

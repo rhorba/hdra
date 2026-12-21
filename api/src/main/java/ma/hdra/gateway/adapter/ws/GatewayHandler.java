@@ -44,6 +44,12 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     static final CloseStatus TRY_AGAIN_LATER = new CloseStatus(4503, "try again later");
 
     static final CloseStatus REPLACED = new CloseStatus(4409, "replaced by a newer connection");
+    /**
+     * Story 6.1: this pod is shutting down (rolling update). Same code as {@link #TRY_AGAIN_LATER}, so every client
+     * reconnects with backoff, reaching a pod that is still ready, and syncs from its cursors.
+     */
+    static final CloseStatus SERVER_RESTARTING = new CloseStatus(4503, "server restarting");
+
     /** Story 4.3: the user already has the maximum of other live devices; the client retries with backoff. */
     static final CloseStatus TOO_MANY_CONNECTIONS = new CloseStatus(4429, "too many connections");
 
@@ -77,6 +83,9 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final UserDirectory users;
     private final Duration authDeadline;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    /** Story 6.1: set once by {@link #drain}; never cleared, since the pod is going away. */
+    private volatile boolean draining;
+
     private final ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(
             1, Thread.ofVirtual().name("ws-timer").factory());
 
@@ -116,6 +125,33 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         } finally {
             conn.lock.unlock();
         }
+        // Checked after the put: drain sets the flag before it walks the map, so a socket is either walked or sees it.
+        if (draining) {
+            close(conn.socket, SERVER_RESTARTING);
+        }
+    }
+
+    /** Ends a drain: a context stopped and started again (not only at shutdown) accepts sockets again. */
+    void resume() {
+        draining = false;
+    }
+
+    /**
+     * Story 6.1, on shutdown: refuses new sockets and closes every open one with {@link #SERVER_RESTARTING}, then waits
+     * up to {@code timeout} for their closes to be processed (routes released in Redis).
+     *
+     * @return the sockets still tracked when the wait ended
+     */
+    int drain(Duration timeout) throws InterruptedException {
+        draining = true;
+        for (var conn : connections.values()) {
+            close(conn.socket, SERVER_RESTARTING);
+        }
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (!connections.isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(50);
+        }
+        return connections.size();
     }
 
     @Override

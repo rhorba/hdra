@@ -1,0 +1,156 @@
+# Defaults for any cluster. values-prod.yaml overrides hosts and image tags for the k3s production release.
+# No secret values live here or anywhere in the chart: secretEnv names Kubernetes Secrets created by hand before the
+# first sync (deploy/README.md, "Before the first sync").
+
+global:
+  # The GHCR images are public: nothing to set. A registry Secret's name goes here if they ever become private.
+  imagePullSecrets: []
+  # Production sets it: an empty image tag then fails the render (templates/_helpers.tpl)
+  requirePinnedTags: false
+  # Pod-level hardening shared by both workloads (Pod Security Standard "restricted")
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+
+# deploy/platform/mongo.yaml: one-member replica set, auth on. The API's MONGO_URI is built from these and the
+# hdra-mongo Secret (user and password).
+mongo:
+  host: hdra-mongo-0.hdra-mongo
+  database: hdra
+  replicaSet: rs0
+
+api:
+  image:
+    repository: ghcr.io/rhorba/hdra-api
+    # Empty: Chart.appVersion. Pin a commit SHA in production (values-prod.yaml, bumped by PR).
+    tag: ""
+    pullPolicy: IfNotPresent
+  # ADR-1: at least two replicas, so cross-node fan-out is always exercised; no HPA yet (devops doc budget)
+  replicas: 2
+  podDisruptionBudget:
+    minAvailable: 1
+  # Jib image: uid/gid 1000 (api/pom.xml)
+  runAsUser: 1000
+  runAsGroup: 1000
+  port: 8080
+  # Story 6.1 drain: preStop sleep (endpoints drop the pod), then hdra.gateway.drain-timeout (10 s) and the web
+  # server's graceful phase (15 s max); the grace period covers all three.
+  preStopSleepSeconds: 10
+  terminationGracePeriodSeconds: 45
+  # Nuzul's Spring Boot API OOM-killed at 512 Mi on startup (its story 6.4); Hdra's heap is smaller, so 768 Mi with
+  # half for the heap. Re-measure under the k6 test (story 6.4).
+  resources:
+    requests:
+      cpu: 200m
+      memory: 640Mi
+    limits:
+      memory: 768Mi
+  javaToolOptions: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
+  # Plain settings (ConfigMap). Names are the env vars of api/src/main/resources/application.yml.
+  env:
+    # Nuzul's Redis, its own DB index (keys and channels are hdra-prefixed); Nuzul's Kafka, its own topic
+    REDIS_URL: redis://nuzul-redis.nuzul.svc:6379/1
+    KAFKA_BOOTSTRAP: nuzul-kafka-bootstrap.nuzul.svc:9092
+    # Nuzul's Keycloak, Hdra's own realm (deploy/README.md, realm import)
+    OIDC_ISSUER_URI: https://auth.nuzul.example/realms/hdra
+    OIDC_AUDIENCE: hdra-api
+    APP_CORS_ORIGIN: https://hdra.example
+    # AWS S3 (story 6.2 creates the bucket): blank endpoints mean AWS itself
+    S3_BUCKET: hdra-media
+    S3_REGION: eu-west-3
+    S3_ENDPOINT: ""
+    S3_PUBLIC_ENDPOINT: ""
+    # ollama with no Ollama reachable: the app starts and summaries answer 503 (breaker). anthropic / openai need
+    # ai-api-key in the hdra-app Secret, or the app refuses to start (story 5.2).
+    AI_PROVIDER: ollama
+    HDRA_JOBS_ENABLED: "true"
+  # Secret settings, by reference only. optional: the pod starts without that key (the feature then fails closed).
+  secretEnv:
+    - name: MONGO_USER
+      secret: hdra-mongo
+      key: app-username
+    - name: MONGO_PASSWORD
+      secret: hdra-mongo
+      key: app-password
+    - name: HDRA_MASTER_KEY
+      secret: hdra-app
+      key: master-key
+    # Only while rotating the master key (security doc §5)
+    - name: HDRA_MASTER_KEY_PREVIOUS
+      secret: hdra-app
+      key: master-key-previous
+      optional: true
+    # Until story 6.2's IAM user exists; without them presign and the thumbnail job fail, chat still works
+    - name: AWS_ACCESS_KEY_ID
+      secret: hdra-app
+      key: aws-access-key-id
+      optional: true
+    - name: AWS_SECRET_ACCESS_KEY
+      secret: hdra-app
+      key: aws-secret-access-key
+      optional: true
+    - name: AI_API_KEY
+      secret: hdra-app
+      key: ai-api-key
+      optional: true
+  probes:
+    # Migrations and context start: up to 5 minutes before liveness takes over
+    startup:
+      periodSeconds: 5
+      failureThreshold: 60
+    liveness:
+      periodSeconds: 10
+      failureThreshold: 3
+    readiness:
+      periodSeconds: 5
+      failureThreshold: 3
+
+web:
+  image:
+    repository: ghcr.io/rhorba/hdra-web
+    tag: ""
+    pullPolicy: IfNotPresent
+  replicas: 2
+  podDisruptionBudget:
+    minAvailable: 1
+  # nginx-unprivileged: uid/gid 101
+  runAsUser: 101
+  runAsGroup: 101
+  port: 8080
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 32Mi
+  # Rendered into /config.js and the CSP at container start (web/docker/40-hdra-config.sh)
+  env:
+    HDRA_WEB_OIDC_AUTHORITY: https://auth.nuzul.example/realms/hdra
+    HDRA_WEB_OIDC_CLIENT_ID: hdra-web
+    # Empty: REST and socket on the page's own origin (the Ingress routes /api/ and /ws)
+    HDRA_WEB_API_URL: ""
+    HDRA_WEB_WS_URL: ""
+    # Presigned GET and PUT go to the bucket's own endpoint (CloudFront later, story 6.2)
+    HDRA_WEB_MEDIA_ORIGIN: https://hdra-media.s3.eu-west-3.amazonaws.com
+
+ingress:
+  enabled: true
+  # k3s ships Traefik
+  className: traefik
+  host: hdra.example
+  annotations: {}
+  tls:
+    enabled: true
+    # Created by cert-manager (annotations) or by hand
+    secretName: hdra-tls
+
+networkPolicy:
+  enabled: true
+  # Namespace of the ingress controller allowed to reach the pods (Traefik runs in kube-system on k3s)
+  ingressControllerNamespace: kube-system

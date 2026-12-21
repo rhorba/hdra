@@ -1,6 +1,10 @@
 spring:
   application:
     name: hdra-api
+  lifecycle:
+    # Story 6.1: each shutdown phase may take this long. The gateway drain (hdra.gateway.drain-timeout) runs first,
+    # then the web server finishes in-flight requests; the pod's terminationGracePeriodSeconds covers both plus preStop.
+    timeout-per-shutdown-phase: 15s
   threads:
     virtual:
       # ADR-2: blocking Mongo calls per WebSocket frame run on virtual threads.
@@ -113,6 +117,8 @@ hdra:
     route-ttl: 60s
     # Story 4.3: live devices (sockets) one user may have across all nodes; a further device is closed with 4429.
     max-sockets-per-user: 5
+    # Story 6.1: on shutdown every socket gets 4503 "server restarting"; wait this long for their closes.
+    drain-timeout: 10s
   flags:
     # Story 5.1: each node serves flags from memory and reads featureFlags again once its copy is this old (a change
     # can take this long to reach every node).
@@ -189,3 +195,7 @@ hdra:
     orphan-age: 24h
     chunk-size: 500
     stale-after: 2h
+
+server:
+  # Story 6.1: finish in-flight REST requests on SIGTERM instead of cutting them.
+  shutdown: graceful
