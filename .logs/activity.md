@@ -845,3 +845,9 @@
 - infra/terraform/{bootstrap,aws}: media bucket (no versioning, CORS PUT), CloudFront OAC + key group (public key var, private refused), backups bucket (30d, versioned), users hdra-app / hdra-backup (write-only). CI job terraform (Nuzul pins).
 - terraform test: bootstrap 2/2, aws 10/10; mutation (backup user + GetObject) caught. tflint/Checkov: CI only (not installed locally).
 - Plan change: orphan/ lifecycle dropped (orphanMediaJob sweeps media/); logged to corrections.
+
+### [2026-12-21 14:20] [EXECUTE] — 6.2 Batch 2 in review
+- HANDOFF: Orchestrator → cts:implementer (backend-dev), brief 2.1 (CloudFront signer, S3 fallback, fail-fast config, no key in toString). Report: CdnProperties + CloudFrontSigner (SDK CloudFrontUtilities, canned policy) in adapter/s3; 96 media unit tests green; .env.example stale live CDN_BASE_URL replaced by commented lines.
+- 2.2 inline: chart CDN_BASE_URL/CDN_KEY_PAIR_ID env, CDN_PRIVATE_KEY from optional hdra-app key cdn-private-key; web HDRA_WEB_CDN_ORIGIN → img-src only (https), test-config.sh green (+3 cases).
+- Spec review dispatched.
+- [2026-12-21 14:50] Spec review PASS; quality review PASS (2 low). Lows fixed inline: base URL port other than 443 refused at startup; test signs a key needing encoding and verifies the encoded resource. CloudFrontSignerTest 16/16.

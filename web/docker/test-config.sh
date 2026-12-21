@@ -8,11 +8,11 @@ OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 FAILED=0
 
-# run AUTHORITY MEDIA [API] [WS] -> exit status of the script, output files in $OUT
+# run AUTHORITY MEDIA [API] [WS] [CDN] -> exit status of the script, output files in $OUT
 run() {
   rm -f "$OUT"/*
   HDRA_CONFIG_DIR="$OUT" HDRA_WEB_OIDC_AUTHORITY="$1" HDRA_WEB_OIDC_CLIENT_ID=hdra-web HDRA_WEB_MEDIA_ORIGIN="$2" \
-    HDRA_WEB_API_URL="${3:-}" HDRA_WEB_WS_URL="${4:-}" sh "$SCRIPT" >/dev/null 2>&1
+    HDRA_WEB_API_URL="${3:-}" HDRA_WEB_WS_URL="${4:-}" HDRA_WEB_CDN_ORIGIN="${5:-}" sh "$SCRIPT" >/dev/null 2>&1
 }
 
 fail() {
@@ -40,6 +40,15 @@ if run "http://localhost:8181/realms/hdra" "http://localhost:8333" "https://api.
 else
   fail "absolute API and socket URLs were refused"
 fi
+
+if run "https://auth.nuzul.example/realms/hdra" "https://media.hdra.example" "" "" "https://d111.cloudfront.net/"; then
+  has csp.conf "img-src 'self' blob: data: https://media.hdra.example https://d111.cloudfront.net;"
+  has csp.conf "connect-src 'self' https://auth.nuzul.example https://media.hdra.example;"
+else
+  fail "a CDN origin was refused"
+fi
+run "https://auth.example/realms/hdra" "https://media.example" "" "" "http://d111.cloudfront.net" && fail "http CDN origin accepted"
+run "https://auth.example/realms/hdra" "https://media.example" "" "" "https://d111.cloudfront.net;x" && fail "CDN origin with a semicolon accepted"
 
 for bad in \
   "https://auth.example/realms/hdra\"" \

@@ -118,6 +118,22 @@
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>url-connection-client</artifactId>
 		</dependency>
+		<!-- Story 6.2: CloudFrontUtilities signs view URLs locally (canned policy); the CloudFront client is never built,
+		     so the same default HTTP clients are excluded. -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>cloudfront</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>apache5-client</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 
 		<!-- Story 4.1: thumbnails. Thumbnailator resizes; TwelveMonkeys adds a WebP reader to ImageIO (JPEG and PNG are
 		     built in). -->

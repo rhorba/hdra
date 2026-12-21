@@ -1,6 +1,7 @@
 package ma.hdra.media.adapter.s3;
 
 import java.net.URI;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -34,7 +35,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
  * {@code S3_PUBLIC_ENDPOINT} so browsers can reach the URLs while the API reaches the store by its own address.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MediaProperties.class)
+@EnableConfigurationProperties({MediaProperties.class, CdnProperties.class})
 class S3MediaConfig {
 
     private static final Logger log = LoggerFactory.getLogger(S3MediaConfig.class);
@@ -79,8 +80,13 @@ class S3MediaConfig {
     }
 
     @Bean
-    S3MediaStore mediaStore(S3Client mediaS3Client, S3Presigner mediaS3Presigner, MediaProperties properties) {
-        return new S3MediaStore(mediaS3Client, mediaS3Presigner, properties.bucket());
+    S3MediaStore mediaStore(
+            S3Client mediaS3Client, S3Presigner mediaS3Presigner, MediaProperties properties, CdnProperties cdn) {
+        var signer = CloudFrontSigner.from(cdn, Clock.systemUTC()).orElse(null);
+        if (signer != null) {
+            log.info("Media view URLs are CloudFront signed URLs ({})", signer);
+        }
+        return new S3MediaStore(mediaS3Client, mediaS3Presigner, properties.bucket(), signer);
     }
 
     @Bean
