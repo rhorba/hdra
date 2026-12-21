@@ -237,3 +237,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - HANDOFF Hdra → Nuzul session: Nuzul's Argo apps include cert-manager in ns cert-manager, already installed by Mizan at the same version (v1.21.3): decide who owns it before syncing. Nuzul needs real domains (auth.nuzul.example placeholder is shared with Hdra). Access: ssh ubuntu@144.24.200.83, kubectl via `sudo k3s kubectl`, or tunnel 6443 for ~/.kube/oci-k3s.yaml. SSH rule pins one home IP: update it when the IP changes.
 - Next in Hdra: after Nuzul is healthy, Batch 2 (ns + Secrets, realm hdra, root.yaml, sync hdra-platform then hdra). Story 6.2 can start meanwhile. Worktree ../nuzul-hdra-infra removable.
 - Uncommitted→committed locally on chore/pin-prod-tags: logs only (push needs a new VERIFY).
+
+### [2026-12-21 14:45] SESSION_END — story 6.2 PR open, CI re-running
+- Done: 6.2 Batches 1–4 (Terraform media/CDN/backups, CloudFrontSigner, chart/CSP, backup CronJob + restore drill, docs). VERIFY pass (859 tests, line 96.3%, branch 87.8%). PR #29 opened on main (#28 merged). CI red once: Checkov CKV_AWS_259 (HSTS preload) → fixed in c361665, CI re-running at session end.
+- Next: check PR #29 CI; if green, log [SHIP] in activity.md + CI green; if red, fix. Checkov reported "Parsing errors: 1" (non-failing) — find which file. Owner merges #29.
+- On hold: cluster bring-up (Nuzul must be deployed on mizan-node first); Terraform apply needs the AWS account; backup CronJob ships suspended.
+- Cleanup: ../nuzul-hdra-infra worktree can be removed. This log commit is local only (not pushed, to avoid restarting CI).
