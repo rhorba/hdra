@@ -38,3 +38,4 @@
 - [2026-12-20] Coverage: n/a — logs only (sprint 5 recording entry)
 - [2026-12-20] Coverage: 96.26% (api line, unit + IT, JaCoCo); web 98.92% lines — story 6.1
 - [2026-12-21] Coverage: n/a — deploy values and validation script only, no application code
+- [2026-12-21] Coverage: 96% — story 6.2 (line 96.3%, branch 87.8%; CloudFrontSigner line 97%)

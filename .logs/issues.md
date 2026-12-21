@@ -277,3 +277,9 @@
 - Hdra expects nuzul-redis.nuzul.svc, Nuzul's Kafka and Keycloak (auth.nuzul.example). First-deploy step 1 ("Nuzul's root synced and healthy") is not met.
 - Headroom fine: 17 GiB available of 23. Hosts still placeholders (hdra.example).
 - Nothing created on the cluster. Status: open, owner decides.
+
+### [2026-12-21 14:21] [VERIFY] — story 6.2: Terraform media/CDN/backups, CloudFront signer, backup CronJob, docs
+- Tests: 859 passed / 0 failed (api verify -Xmx1g: 10 failed in shared Redis/migration-lock ITs under load from another session's ~33 Testcontainers; the 4 classes re-run alone: 22/22 pass). terraform test aws 10/10, bootstrap 2/2; fmt clean; web/docker/test-config.sh pass; helm lint + render with prod values pass. Local backup/restore drill (Batch 3) pass.
+- Security: pass — least-privilege IAM (backup write-only), private bucket via OAC, key never in state/logs, no secrets in tree (only PEM header constants and a negative fixture). tflint/Checkov/kubeconform/Trivy run in CI only.
+- Coverage: line 96.3%, branch 87.8% (JaCoCo from this run's exec)
+- Status: pass

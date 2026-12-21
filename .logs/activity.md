@@ -857,3 +857,7 @@
 - deploy/platform/mongo-backup.yaml (suspended): init mongodump --oplog --gzip as read-only user (role backup) → emptyDir 2Gi → amazon/aws-cli:2.44.5 upload with hdra-backup. rs-init.js creates the backup user idempotently (optional Secret keys); Mongo NetworkPolicy admits mongo-backup pods.
 - Local test (throwaway auth+keyfile RS): rs-init retry then create then idempotent; backup user write refused; dump + restore --oplogReplay: 500 msgs, maxSeq, nextSeq, unique index equal. aws-cli image runs as uid 999, read-only root, reached AWS. Test containers removed.
 - deploy/README.md: Secret keys, "Media" and "Backups" runbooks, restore drill; scan table updated.
+
+### [2026-12-21 14:21] [EXECUTE] — 6.2 Batch 4.1 docs
+- devops (AWS section, env vars, CI), security §10 (signed reads, key handling, IAM, backups), database §7 (backups/restore). Commit 6ed3c4e.
+### [2026-12-21 14:21] [VERIFY] — 6.2 pass (see issues.md)
