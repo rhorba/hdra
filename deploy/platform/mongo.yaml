@@ -41,7 +41,8 @@ data:
       pwd: process.env.HDRA_APP_PASSWORD,
       roles: [{ role: 'readWrite', db: 'hdra' }, { role: 'dbAdmin', db: 'hdra' }]
     });
-  # Run by the hdra-mongo-rs-init Job after every sync; does nothing once the replica set exists.
+  # Run by the hdra-mongo-rs-init Job after every sync; does nothing once the replica set exists and, when the
+  # hdra-mongo Secret has backup-username, the backup user exists (story 6.2: built-in role backup, read-only).
   rs-init.js: |
     try {
       rs.status();
@@ -50,6 +51,18 @@ data:
       if (e.codeName !== 'NotYetInitialized') { throw e; }
       rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'hdra-mongo-0.hdra-mongo.hdra.svc.cluster.local:27017' }] });
       print('replica set initiated');
+    }
+    const backupUser = process.env.HDRA_BACKUP_USERNAME;
+    if (backupUser) {
+      // Right after initiate the member is still electing itself: fail, and the Job's next attempt creates the user
+      if (!db.hello().isWritablePrimary) { throw new Error('not primary yet, retrying'); }
+      const admin = db.getSiblingDB('admin');
+      if (admin.getUser(backupUser) === null) {
+        admin.createUser({ user: backupUser, pwd: process.env.HDRA_BACKUP_PASSWORD, roles: [{ role: 'backup', db: 'admin' }] });
+        print('backup user created');
+      } else {
+        print('backup user exists');
+      }
     }
 ---
 apiVersion: apps/v1
@@ -272,6 +285,19 @@ spec:
                 secretKeyRef:
                   name: hdra-mongo
                   key: root-password
+            # Story 6.2: optional, so a Secret made before backups existed still syncs (no backup user then)
+            - name: HDRA_BACKUP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: backup-username
+                  optional: true
+            - name: HDRA_BACKUP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hdra-mongo
+                  key: backup-password
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -300,7 +326,7 @@ spec:
           emptyDir:
             sizeLimit: 10Mi
 ---
-# Only the API pods and the init Job reach MongoDB; egress stays closed except DNS (a single member needs no peers).
+# Only the API pods, the init Job and the backup CronJob reach MongoDB; egress stays closed except DNS (a single member needs no peers).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -326,6 +352,10 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: mongo-rs-init
+              app.kubernetes.io/part-of: hdra
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongo-backup
               app.kubernetes.io/part-of: hdra
         # The member itself, over its own Service name (replica set heartbeats to self)
         - podSelector:

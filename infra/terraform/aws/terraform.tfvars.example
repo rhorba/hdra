@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (git-ignored). No secrets belong here: the CDN key below is the PUBLIC half.
+bucket_suffix = "CHANGE-ME"
+web_origins   = ["https://hdra.example"]
+cdn_public_key_pem = <<-PEM
+  -----BEGIN PUBLIC KEY-----
+  CHANGE-ME (openssl rsa -in cdn-private.pem -pubout)
+  -----END PUBLIC KEY-----
+PEM
+
+# Defaults, shown for reference
+# region                = "eu-west-3"
+# backup_prefix         = "mongodump"
+# backup_retention_days = 30

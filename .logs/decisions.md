@@ -155,3 +155,11 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-21 10:35] DECISION — 6.1 bring-up: pin tags by plain PR
 - Options: 🟢 PR pinning both tags to the merge SHA / 🟡 + CI check that GHCR packages are public / 🔴 Argo CD Image Updater
 - Chosen: 🟢 (owner). Package visibility checked by hand after the first push; owner makes them public if needed.
+
+### [2026-12-21 12:00] DECISION — deploy Nuzul before Hdra (6.1 Batch 2 on hold)
+- Options: A) Nuzul first deploy on mizan-node, then Hdra / B) only hdra ns + Secrets now / C) point Hdra at Mizan's platform
+- Chosen: A (owner). Hdra Batch 2 waits for Nuzul's root to be synced and healthy and for real domains.
+
+### [2026-12-21 12:20] DECISION — 6.2 approach: Balanced
+- Options: 🟢 S3 + IAM + mongodump, no CloudFront / 🟡 + CloudFront OAC + trusted key group, app signs views when CDN_BASE_URL set / 🔴 + KMS, CRR, OIDC plan role, WAF
+- Chosen: 🟡 (owner). Terraform tested offline (mock providers); apply is a later owner step.

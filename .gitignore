@@ -12,3 +12,11 @@ bash.exe.stackdump
 coverage/
 # Playwright videos (CTS rule 9): kept locally, logged in .logs/activity.md
 .recordings/
+
+# Terraform (infra/terraform): provider cache, local state and per-environment inputs stay local
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+infra/terraform/**/terraform.tfvars
+infra/terraform/**/backend.hcl

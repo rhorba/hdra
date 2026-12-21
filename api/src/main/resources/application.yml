@@ -182,6 +182,13 @@ hdra:
     max-bytes: 5242880
     allowed-types: image/jpeg,image/png,image/webp
     url-ttl: 10m
+    # Story 6.2: all three set, image view URLs are CloudFront signed URLs (canned policy, url-ttl) for the Terraform
+    # distribution; none set, they stay S3 presigned GETs (local, compose, tests). Only some set fails startup.
+    # private-key is the PEM text of a PKCS#8 RSA key and is never logged.
+    cdn:
+      base-url: ${CDN_BASE_URL:}
+      key-pair-id: ${CDN_KEY_PAIR_ID:}
+      private-key: ${CDN_PRIVATE_KEY:}
   # Story 5.3: nightly cleanup (system design §Sharding and cleanup). Each night is one Spring Batch job instance per
   # job, named by its date in zone; the unique indexes of M013 let only one pod run it, and a failed night restarts at
   # the next start that day. Cutoffs count back from that night's midnight, so a restart checks the same items.

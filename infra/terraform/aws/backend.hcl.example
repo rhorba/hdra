@@ -1,0 +1,5 @@
+# Copy to backend.hcl (git-ignored) with the outputs of infra/terraform/bootstrap, then:
+#   terraform init -backend-config=backend.hcl
+bucket     = "hdra-tfstate-CHANGE-ME"
+region     = "eu-west-3"
+kms_key_id = "arn:aws:kms:eu-west-3:000000000000:key/CHANGE-ME"

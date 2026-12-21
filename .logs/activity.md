@@ -826,3 +826,38 @@
 ### [2026-12-21 10:36] [PLAN] — 6.1 bring-up
 - B1: wait for main CI (fe69d84) green → check GHCR visibility → branch chore/pin-prod-tags, set both tags to full SHA, helm render check, PR, CI green.
 - B2 (owner, cluster): Secrets hdra-mongo/hdra-app, realm hdra, apply root.yaml, sync hdra-platform then hdra.
+
+### [2026-12-21 10:58] [SHIP] — pin production image tags
+- Summary: branch chore/pin-prod-tags (446ffd1 + logs), PR opened; CI being watched.
+- Status: complete (pending CI)
+
+### [2026-12-21 11:10] CI_CHECK — PR #28 chore/pin-prod-tags
+- Status: GREEN (see run)
+
+### [2026-12-21 12:35] [PLAN] — story 6.2 (Balanced), awaiting owner confirmation
+- HANDOFF: DevOps → Scrum Master. Context: 🟡 chosen; region eu-west-3 (as Nuzul); no AWS creds, offline tests only. Need: batches. Constraints: key outside TF state, S3 presign fallback stays for local.
+- B1 Terraform (DevOps+Security): infra/terraform/{bootstrap,aws}: media bucket, CloudFront OAC + key group, backups bucket, 2 IAM users; tftest mocks; CI job terraform.
+- B2 App (Backend, subagents): CloudFront signer for views when CDN_* set; chart env + Secret keys; web CSP adds CDN origin.
+- B3 Backups (DBA+DevOps): mongodump CronJob → S3, runbook + restore drill steps.
+- B4 Docs + VERIFY + PR.
+
+### [2026-12-21 13:30] [EXECUTE] — 6.2 Batch 1 done (Terraform)
+- infra/terraform/{bootstrap,aws}: media bucket (no versioning, CORS PUT), CloudFront OAC + key group (public key var, private refused), backups bucket (30d, versioned), users hdra-app / hdra-backup (write-only). CI job terraform (Nuzul pins).
+- terraform test: bootstrap 2/2, aws 10/10; mutation (backup user + GetObject) caught. tflint/Checkov: CI only (not installed locally).
+- Plan change: orphan/ lifecycle dropped (orphanMediaJob sweeps media/); logged to corrections.
+
+### [2026-12-21 14:20] [EXECUTE] — 6.2 Batch 2 in review
+- HANDOFF: Orchestrator → cts:implementer (backend-dev), brief 2.1 (CloudFront signer, S3 fallback, fail-fast config, no key in toString). Report: CdnProperties + CloudFrontSigner (SDK CloudFrontUtilities, canned policy) in adapter/s3; 96 media unit tests green; .env.example stale live CDN_BASE_URL replaced by commented lines.
+- 2.2 inline: chart CDN_BASE_URL/CDN_KEY_PAIR_ID env, CDN_PRIVATE_KEY from optional hdra-app key cdn-private-key; web HDRA_WEB_CDN_ORIGIN → img-src only (https), test-config.sh green (+3 cases).
+- Spec review dispatched.
+- [2026-12-21 14:50] Spec review PASS; quality review PASS (2 low). Lows fixed inline: base URL port other than 443 refused at startup; test signs a key needing encoding and verifies the encoded resource. CloudFrontSignerTest 16/16.
+
+### [2026-12-21 15:40] [EXECUTE] — 6.2 Batch 3 done (backups)
+- HANDOFF: DevOps → DBA (dump CronJob + restore runbook; constraints: Trivy/kubeconform, tight node memory, master key not in dump).
+- deploy/platform/mongo-backup.yaml (suspended): init mongodump --oplog --gzip as read-only user (role backup) → emptyDir 2Gi → amazon/aws-cli:2.44.5 upload with hdra-backup. rs-init.js creates the backup user idempotently (optional Secret keys); Mongo NetworkPolicy admits mongo-backup pods.
+- Local test (throwaway auth+keyfile RS): rs-init retry then create then idempotent; backup user write refused; dump + restore --oplogReplay: 500 msgs, maxSeq, nextSeq, unique index equal. aws-cli image runs as uid 999, read-only root, reached AWS. Test containers removed.
+- deploy/README.md: Secret keys, "Media" and "Backups" runbooks, restore drill; scan table updated.
+
+### [2026-12-21 14:21] [EXECUTE] — 6.2 Batch 4.1 docs
+- devops (AWS section, env vars, CI), security §10 (signed reads, key handling, IAM, backups), database §7 (backups/restore). Commit 6ed3c4e.
+### [2026-12-21 14:21] [VERIFY] — 6.2 pass (see issues.md)

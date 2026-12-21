@@ -61,11 +61,15 @@ api:
     OIDC_ISSUER_URI: https://auth.nuzul.example/realms/hdra
     OIDC_AUDIENCE: hdra-api
     APP_CORS_ORIGIN: https://hdra.example
-    # AWS S3 (story 6.2 creates the bucket): blank endpoints mean AWS itself
+    # AWS S3: blank endpoints mean AWS itself. values-prod sets the bucket from Terraform's media_bucket output
     S3_BUCKET: hdra-media
     S3_REGION: eu-west-3
     S3_ENDPOINT: ""
     S3_PUBLIC_ENDPOINT: ""
+    # Story 6.2: image views as CloudFront signed URLs (Terraform outputs cdn_base_url, cdn_key_pair_id; private key
+    # cdn-private-key in hdra-app). All three or none: blank keeps S3 presigned GETs, a partial set fails startup.
+    CDN_BASE_URL: ""
+    CDN_KEY_PAIR_ID: ""
     # ollama with no Ollama reachable: the app starts and summaries answer 503 (breaker). anthropic / openai need
     # ai-api-key in the hdra-app Secret, or the app refuses to start (story 5.2).
     AI_PROVIDER: ollama
@@ -86,7 +90,8 @@ api:
       secret: hdra-app
       key: master-key-previous
       optional: true
-    # Until story 6.2's IAM user exists; without them presign and the thumbnail job fail, chat still works
+    # IAM user hdra-app (infra/terraform, key created outside Terraform); without them presign and the thumbnail job
+    # fail, chat still works
     - name: AWS_ACCESS_KEY_ID
       secret: hdra-app
       key: aws-access-key-id
@@ -94,6 +99,11 @@ api:
     - name: AWS_SECRET_ACCESS_KEY
       secret: hdra-app
       key: aws-secret-access-key
+      optional: true
+    # PEM private half of the CloudFront signing key (infra/terraform/README.md); needed once CDN_BASE_URL is set
+    - name: CDN_PRIVATE_KEY
+      secret: hdra-app
+      key: cdn-private-key
       optional: true
     - name: AI_API_KEY
       secret: hdra-app
@@ -136,8 +146,10 @@ web:
     # Empty: REST and socket on the page's own origin (the Ingress routes /api/ and /ws)
     HDRA_WEB_API_URL: ""
     HDRA_WEB_WS_URL: ""
-    # Presigned GET and PUT go to the bucket's own endpoint (CloudFront later, story 6.2)
+    # Presigned PUTs (and GETs while no CDN is set) go to the bucket's own endpoint (Terraform: media_upload_origin)
     HDRA_WEB_MEDIA_ORIGIN: https://hdra-media.s3.eu-west-3.amazonaws.com
+    # Story 6.2: the CloudFront origin images load from (Terraform: cdn_base_url); empty while there is no CDN
+    HDRA_WEB_CDN_ORIGIN: ""
 
 ingress:
   enabled: true

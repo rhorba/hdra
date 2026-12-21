@@ -1,0 +1,140 @@
+# Story 6.2: nightly MongoDB dump to S3 (infra/terraform/aws/backups.tf). Ships SUSPENDED: switch it on by PR
+# (suspend: false) once the Secret hdra-backup and the Mongo backup user exist (deploy/README.md, "Backups").
+#
+# One pod: the init container dumps the whole instance with the oplog (a consistent point in time, restored with
+# --oplogReplay) into an emptyDir; the main container uploads the file with the write-only hdra-backup IAM user, which
+# can neither read nor delete a dump. S3 expires dumps after 30 days. Message bodies are encrypted in the dump; the
+# master key is not in it (back it up separately, security doc §5).
+#
+# Secret hdra-backup (by hand, never committed): aws-access-key-id, aws-secret-access-key, bucket.
+# Secret hdra-mongo: backup-username, backup-password (the rs-init Job creates that user with the built-in backup role).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hdra-mongo-backup
+  namespace: hdra
+  labels:
+    app.kubernetes.io/name: mongo-backup
+    app.kubernetes.io/part-of: hdra
+spec:
+  suspend: true
+  # Before the cleanup jobs (03:30 UTC, system design "Jobs"), when chat is quietest
+  schedule: "15 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: mongo-backup
+            app.kubernetes.io/part-of: hdra
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: dump
+              image: mongo:7.0
+              # Credentials from the env; the archive never leaves the pod except through the upload below
+              command:
+                - sh
+                - -c
+                - >-
+                  exec mongodump --quiet
+                  --uri "mongodb://hdra-mongo-0.hdra-mongo.hdra.svc.cluster.local:27017/?directConnection=true&authSource=admin"
+                  --username "$MONGO_USER" --password "$MONGO_PASSWORD"
+                  --oplog --gzip --archive=/dump/hdra.archive.gz
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: MONGO_USER
+                  valueFrom:
+                    secretKeyRef:
+                      name: hdra-mongo
+                      key: backup-username
+                - name: MONGO_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: hdra-mongo
+                      key: backup-password
+              securityContext: &containerSecurity
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.44.5
+              command:
+                - sh
+                - -c
+                - >-
+                  key="$BACKUP_PREFIX/$(date -u +%Y-%m-%dT%H%M%SZ).archive.gz" &&
+                  aws s3 cp --only-show-errors /dump/hdra.archive.gz "s3://$BACKUP_BUCKET/$key" &&
+                  echo "uploaded $key ($(wc -c < /dump/hdra.archive.gz) bytes)"
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: AWS_REGION
+                  value: eu-west-3
+                - name: BACKUP_PREFIX
+                  value: mongodump
+                - name: BACKUP_BUCKET
+                  valueFrom:
+                    secretKeyRef:
+                      name: hdra-backup
+                      key: bucket
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: hdra-backup
+                      key: aws-access-key-id
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: hdra-backup
+                      key: aws-secret-access-key
+              securityContext: *containerSecurity
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            # A compressed dump of a portfolio-sized chat; raise the limit before the database outgrows it
+            - name: dump
+              emptyDir:
+                sizeLimit: 2Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi

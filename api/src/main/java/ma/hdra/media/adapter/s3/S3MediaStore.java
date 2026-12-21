@@ -27,7 +27,8 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 /**
  * ADR-8: {@link MediaStore} over the S3 API. The server's own calls ({@code head}, bucket creation) go through
  * {@code s3} at {@code S3_ENDPOINT}; presigned URLs come from {@code presigner}, built for the browser-facing host. URLs
- * and credentials are never logged.
+ * and credentials are never logged. Story 6.2: with a {@code cdn} signer, view URLs are CloudFront signed URLs instead;
+ * uploads still go straight to the bucket.
  */
 class S3MediaStore implements MediaStore {
 
@@ -39,11 +40,18 @@ class S3MediaStore implements MediaStore {
     private final S3Client s3;
     private final S3Presigner presigner;
     private final String bucket;
+    private final CloudFrontSigner cdn;
 
     S3MediaStore(S3Client s3, S3Presigner presigner, String bucket) {
+        this(s3, presigner, bucket, null);
+    }
+
+    /** {@code cdn} null means no CDN: view URLs are S3 presigned GETs. */
+    S3MediaStore(S3Client s3, S3Presigner presigner, String bucket, CloudFrontSigner cdn) {
         this.s3 = s3;
         this.presigner = presigner;
         this.bucket = bucket;
+        this.cdn = cdn;
     }
 
     /** Content-Type and Content-Length are signed headers: a PUT with another type or length fails the signature. */
@@ -75,6 +83,9 @@ class S3MediaStore implements MediaStore {
 
     @Override
     public Presigned presignGet(String key, Duration ttl) {
+        if (cdn != null) {
+            return cdn.sign(key, ttl);
+        }
         var get = GetObjectRequest.builder().bucket(bucket).key(key).build();
         var presigned = presigner.presignGetObject(r -> r.signatureDuration(ttl).getObjectRequest(get));
         return new Presigned(toUri(presigned.url()), presigned.expiration());

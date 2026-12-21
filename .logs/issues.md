@@ -265,3 +265,24 @@
 - Tests: helm lint --strict prod values pass; render shows both images at fe69d84…; emptying api or web tag is refused ("pin image.tag"). kubeconform not installed locally → covered by CI job deploy.
 - Security: diff is two tags, a comment and validate.sh; no secrets. Both GHCR images pull anonymously (HTTP 200), so no pull secret is needed.
 - Status: pass
+
+### [2026-12-21 11:25] BLOCKER — no SSH to the k3s node for 6.1 Batch 2
+- Node mizan-node 144.24.200.83 (user ubuntu, from OCI console). Ports 80/443 open, 22 and 6443 filtered from this machine.
+- Host key already in known_hosts, so SSH worked before: likely the VCN security list allows 22 only from an old public IP.
+- Status: open, owner decides how to restore access.
+- [2026-12-21 11:40] RESOLVED (owner approved option A): OCI security list mizan-node, port 22 rule source 196.75.112.116/32 → 196.64.121.105/32 (port unchanged, 4 ingress rules: 22, 443, 80, ICMP). SSH ubuntu@144.24.200.83 works; k3s node Ready v1.37.1.
+
+### [2026-12-21 11:50] BLOCKER — shared node has no Nuzul platform (6.1 Batch 2)
+- Node mizan-node runs Mizan (Argo app mizan-preprod, ns mizan + platform: kafka, keycloak, postgres, clamav). No nuzul namespace, no Nuzul Argo root, no Redis.
+- Hdra expects nuzul-redis.nuzul.svc, Nuzul's Kafka and Keycloak (auth.nuzul.example). First-deploy step 1 ("Nuzul's root synced and healthy") is not met.
+- Headroom fine: 17 GiB available of 23. Hosts still placeholders (hdra.example).
+- Nothing created on the cluster. Status: open, owner decides.
+
+### [2026-12-21 14:21] [VERIFY] — story 6.2: Terraform media/CDN/backups, CloudFront signer, backup CronJob, docs
+- Tests: 859 passed / 0 failed (api verify -Xmx1g: 10 failed in shared Redis/migration-lock ITs under load from another session's ~33 Testcontainers; the 4 classes re-run alone: 22/22 pass). terraform test aws 10/10, bootstrap 2/2; fmt clean; web/docker/test-config.sh pass; helm lint + render with prod values pass. Local backup/restore drill (Batch 3) pass.
+- Security: pass — least-privilege IAM (backup write-only), private bucket via OAC, key never in state/logs, no secrets in tree (only PEM header constants and a negative fixture). tflint/Checkov/kubeconform/Trivy run in CI only.
+- Coverage: line 96.3%, branch 87.8% (JaCoCo from this run's exec)
+- Status: pass
+
+### [2026-12-21 14:40] CI red on PR #29 — Checkov CKV_AWS_259
+- terraform job: HSTS response header policy lacked `preload`. Fix: `preload = true` (harmless on *.cloudfront.net; only matters if a domain is submitted to the preload list). terraform test 10/10 still pass. Other jobs at the time: deploy, web, security pass.

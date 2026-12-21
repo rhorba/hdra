@@ -209,6 +209,53 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
 
+  # Story 6.2: Terraform (media bucket, CloudFront signed URLs, backups bucket, IAM), checked offline: terraform test
+  # runs on mock providers, so no AWS account is needed. Same tools and pins as Nuzul's job. See infra/terraform/README.md.
+  terraform:
+    name: terraform — fmt + validate + test + tflint + Checkov
+    runs-on: ubuntu-latest
+    env:
+      TERRAFORM_VERSION: 1.11.4
+      TFLINT_VERSION: v0.66.0
+      TFLINT_SHA256: 22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
+      CHECKOV_VERSION: 3.4.11
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+      - name: terraform init + validate + test (bootstrap, aws)
+        run: |
+          for root in bootstrap aws; do
+            echo "::group::$root"
+            terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="$root" validate
+            terraform -chdir="$root" test
+            echo "::endgroup::"
+          done
+      - name: Install tflint (checksum verified)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          curl -fsSLo tflint.zip "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip"
+          echo "${TFLINT_SHA256}  tflint.zip" | sha256sum -c -
+          unzip -q tflint.zip -d bin
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: tflint (terraform + aws rulesets)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          tflint --recursive --config "$PWD/.tflint.hcl"
+      # Every skipped check carries its reason next to the resource (checkov:skip=...).
+      - name: Checkov (terraform)
+        run: pipx run --spec "checkov==${CHECKOV_VERSION}" checkov -d . --framework terraform --quiet --compact
+
   images:
     # Story 6.1: both images built and scanned on every run; pushed to GHCR (:<sha> and :latest) on main only.
     # deploy/helm/hdra/values-prod.yaml pins a sha, bumped by PR (deploy/README.md).
