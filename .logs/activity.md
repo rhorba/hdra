@@ -833,3 +833,15 @@
 
 ### [2026-12-21 11:10] CI_CHECK — PR #28 chore/pin-prod-tags
 - Status: GREEN (see run)
+
+### [2026-12-21 12:35] [PLAN] — story 6.2 (Balanced), awaiting owner confirmation
+- HANDOFF: DevOps → Scrum Master. Context: 🟡 chosen; region eu-west-3 (as Nuzul); no AWS creds, offline tests only. Need: batches. Constraints: key outside TF state, S3 presign fallback stays for local.
+- B1 Terraform (DevOps+Security): infra/terraform/{bootstrap,aws}: media bucket, CloudFront OAC + key group, backups bucket, 2 IAM users; tftest mocks; CI job terraform.
+- B2 App (Backend, subagents): CloudFront signer for views when CDN_* set; chart env + Secret keys; web CSP adds CDN origin.
+- B3 Backups (DBA+DevOps): mongodump CronJob → S3, runbook + restore drill steps.
+- B4 Docs + VERIFY + PR.
+
+### [2026-12-21 13:30] [EXECUTE] — 6.2 Batch 1 done (Terraform)
+- infra/terraform/{bootstrap,aws}: media bucket (no versioning, CORS PUT), CloudFront OAC + key group (public key var, private refused), backups bucket (30d, versioned), users hdra-app / hdra-backup (write-only). CI job terraform (Nuzul pins).
+- terraform test: bootstrap 2/2, aws 10/10; mutation (backup user + GetObject) caught. tflint/Checkov: CI only (not installed locally).
+- Plan change: orphan/ lifecycle dropped (orphanMediaJob sweeps media/); logged to corrections.

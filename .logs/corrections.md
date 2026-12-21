@@ -50,3 +50,6 @@
 ### [2026-12-20 22:00] [CORRECTION] — 6.1 Batch 3 scope
 - No KeycloakRealmImport for hdra: realm-hdra.json is the local realm (demo users, localhost URIs); the prod realm is imported by hand like Nuzul's (deploy/README.md). Kafka and Keycloak need no Nuzul NetworkPolicy change (Strimzi listener open in-cluster; Keycloak via public URL): only Redis changed.
 - Prod AI_PROVIDER stays ollama (anthropic without key refuses start). API memory 768 Mi, not the doc's 512 (devops doc updated).
+
+### [2026-12-21 13:30] CORRECTION — 6.2: no orphan/ lifecycle on media
+- Devops doc planned "lifecycle deletes orphan/ after 1 day". Story 5.3 sweeps unsent uploads in the app (orphanMediaJob, media/ prefix), so S3 has no orphan/ prefix. Media keeps only abort-multipart. Doc fixed in Batch 4.
