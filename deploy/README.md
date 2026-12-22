@@ -143,6 +143,26 @@ Compare the counts with production, record the date, dump name, time to restore 
 Tested locally on 2026-12-21 (mongo 7.0, keyfile + auth replica set): backup user dump, write refused for that user,
 restore with `--oplogReplay`, counts, sequence numbers and indexes equal.
 
+## Observability (story 6.3)
+
+Prometheus, Grafana, Loki, Tempo and Alloy are Nuzul's (its `deploy/argocd/apps/monitoring.yaml`, namespace
+`monitoring`). `values-prod.yaml` plugs Hdra in; there is no Secret and no new pod:
+
+- **Metrics**: `monitoring.enabled` renders a ServiceMonitor (`/actuator/prometheus`, every 30 s, in-cluster only)
+  and lets the `monitoring` namespace through the API's NetworkPolicy.
+- **Dashboard** "Hdra API": ConfigMap `hdra-dashboards`, loaded by Grafana's sidecar. Source:
+  `helm/hdra/files/dashboards/hdra-api.json`; edits made in Grafana are lost, so export them back to that file.
+- **Traces**: OTLP to `alloy.monitoring.svc:4318`, then Tempo; `TRACING_SAMPLE` keeps one in ten. Without
+  `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` nothing is exported.
+- **Logs**: Alloy tails namespace `hdra` once Nuzul's change is merged and synced there. In Grafana, Explore → Loki,
+  `{namespace="hdra", app="api"}`; a line's trace id links to Tempo.
+
+Order: Nuzul's monitoring stack first (the ServiceMonitor CRD must exist or the `hdra` sync fails), then an image tag
+that contains story 6.3 (older images have no `/actuator/prometheus`), then sync `hdra`.
+
+Check: `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090`, and `ws_connections` returns
+one series per API pod.
+
 ## AI summaries
 
 `values-prod.yaml` runs `AI_PROVIDER: ollama` with no Ollama reachable: the app starts and summaries answer 503.

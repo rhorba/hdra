@@ -218,7 +218,7 @@ Built in story 5.3 (`ma.hdra.jobs`): at 03:30 UTC (`hdra.jobs.cron`) every pod w
 ### Observability
 OpenTelemetry traces span WebSocket frame → Mongo → Kafka → fan-out → push, with `traceId` carried in the Kafka headers.
 Metrics: `ws_connections`, `msg_ack_latency`, `msg_delivery_latency` (server-side, from the message's `createdAt` to handing it to the sockets of the node that pushes it; not the Kafka timestamp, so the node payload stays unchanged), `fanout_lag`, `sync_gap_repairs_total`, `ratelimit_rejections_total`.
-Grafana dashboard JSON in the repo. Logs via Loki.
+Grafana dashboard JSON in the repo (`deploy/helm/hdra/files/dashboards`). Logs via Loki. The stack is Nuzul's, shared (devops doc, story 6.3).
 
 ### Feature flags and rollouts
 A `featureFlags` collection with percentage rollout (hash of userId) gates the AI summary and new protocol frames.

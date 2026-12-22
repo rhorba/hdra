@@ -15,12 +15,18 @@ api:
     # No hosted provider yet: anthropic or openai without ai-api-key in the hdra-app Secret refuses to start (story
     # 5.2, AiConfig). Add the key first, then switch here (deploy/README.md, "AI summaries").
     AI_PROVIDER: ollama
+    # Story 6.3: traces to Nuzul's Alloy (→ Tempo), one message or request in ten sampled. Unset, nothing is exported.
+    MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy.monitoring.svc:4318/v1/traces
+    TRACING_SAMPLE: "0.1"
 
 web:
   image:
     tag: fe69d84126f5487b463b272f9a7eb7db62b80643
   env:
     HDRA_WEB_OIDC_AUTHORITY: https://auth.nuzul.example/realms/hdra
+
+monitoring:
+  enabled: true
 
 ingress:
   host: hdra.example

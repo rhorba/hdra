@@ -894,3 +894,8 @@
 - Tests: unit suite green (Tests run: 543), HdraApiApplicationIT + GatewayIT 25/25, CrossNodeDeliveryIT + DeleteFanoutIT + TraceContinuityIT 15/15 (real Kafka reaches the new listener signature).
 - For B4: the delivery panel must say queueing behind a slow client is not included.
 ### [2026-12-22 14:19] [EXECUTE] — 6.3 Batch 3 done (six design metrics)
+
+### [2026-12-22 14:20] [EXECUTE] — 6.3 Batch 4 started (owner: "go ahead with batch 4", incl. push and both PRs once checks pass)
+- HANDOFF: Backend Dev → DevOps. Context: B1–B3 done (9b5a466). Need: ServiceMonitor, dashboard ConfigMap, NetworkPolicy from ns monitoring, OTLP env in the chart; Alloy change in Nuzul from its own worktree; docs. Constraints: OTLP off unless endpoint set, metrics scraped in-cluster only, no ids or bodies.
+- [2026-12-22 14:24] B4 chart: templates/monitoring.yaml (ServiceMonitor, dashboard ConfigMap), API NetworkPolicy admits ns monitoring when monitoring.enabled, OTLP endpoint + 0.1 sampling in values-prod; docs (deploy README, devops, security §9, system design, .env.example). Checks: validate.sh green (prod 15/15 with the CRD schema), Trivy config 0 HIGH+, 22 dashboard queries parse (promtool), default render unchanged.
+- [2026-12-22 14:24] Nuzul: branch feature/hdra-observability in its own worktree (Alloy tails ns hdra; README). alloy validate OK, kubeconform 25/25. Not pushed yet.

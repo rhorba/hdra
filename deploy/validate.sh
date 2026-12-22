@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Offline checks of the Kubernetes manifests, the same in CI (job "deploy") and locally (Git Bash or Linux):
 #   1. helm lint --strict of deploy/helm/hdra with the default and the production values
-#   2. helm template (both value sets) | kubeconform -strict against the Kubernetes schemas
+#   2. helm template (both value sets) | kubeconform -strict against the Kubernetes schemas (and the ServiceMonitor CRD's)
 #   3. kubeconform -strict of deploy/platform and deploy/argocd (Argo CD's CRD schema from the datreeio catalog)
 #   4. the production values refuse to render when either image tag is emptied
 # Needs helm and kubeconform on PATH (or HELM / KUBECONFORM set). No cluster is contacted.
@@ -25,7 +25,8 @@ for values in "" "values-prod.yaml"; do
   "$HELM" lint --strict "$CHART" "${args[@]}"
   log "helm template ($label) | kubeconform"
   "$HELM" template hdra "$CHART" --namespace hdra --kube-version "$KUBE_VERSION" "${args[@]}" \
-    | "$KUBECONFORM" -strict -summary -kubernetes-version "$KUBE_VERSION" -
+    | "$KUBECONFORM" -strict -summary -kubernetes-version "$KUBE_VERSION" \
+        -schema-location default -schema-location "$CRD_SCHEMAS" -
 done
 
 log "kubeconform deploy/platform deploy/argocd (with CRD schemas)"
