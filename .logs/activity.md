@@ -890,3 +890,7 @@
 
 ### [2026-12-22 13:52] [EXECUTE] — 6.3 Batch 3 dispatched
 - HANDOFF: Orchestrator → cts:implementer (backend-dev), brief B3: ws_connections, msg_ack_latency, msg_delivery_latency (createdAt → push, not the Kafka timestamp: no wire change), fanout_lag, sync_gap_repairs_total, ratelimit_rejections_total{scope}. No ids in tags.
+- [2026-12-22 14:19] Implementer report: done, six metrics (8 fixed buckets per timer, only tag is scope). Spec review PASS (4 low), quality review PASS (3 low). Fixed inline: LocalPushTest partly reachable payload + DELETE timed; Javadoc says queued/handed over, not written. Left: ack timed on a closing socket (racy to fix, negligible), resend and repeated-page tests.
+- Tests: unit suite green (Tests run: 543), HdraApiApplicationIT + GatewayIT 25/25, CrossNodeDeliveryIT + DeleteFanoutIT + TraceContinuityIT 15/15 (real Kafka reaches the new listener signature).
+- For B4: the delivery panel must say queueing behind a slow client is not included.
+### [2026-12-22 14:19] [EXECUTE] — 6.3 Batch 3 done (six design metrics)

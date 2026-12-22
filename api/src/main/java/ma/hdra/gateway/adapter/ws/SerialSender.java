@@ -38,20 +38,22 @@ final class SerialSender {
         return (SerialSender) socket.getAttributes().computeIfAbsent(ATTRIBUTE, key -> new SerialSender(socket));
     }
 
-    void send(TextMessage frame) {
+    /** @return whether the frame was queued, not yet written: false when the socket is closing or its backlog is full */
+    boolean send(TextMessage frame) {
         if (closed.get()) {
-            return;
+            return false;
         }
         if (size.incrementAndGet() > MAX_PENDING) {
             size.decrementAndGet();
             log.debug("push backlog full: closing socket");
             close();
-            return;
+            return false;
         }
         pending.add(frame);
         if (draining.compareAndSet(false, true)) {
             Thread.ofVirtual().name("ws-push").start(this::drain);
         }
+        return true;
     }
 
     private void drain() {

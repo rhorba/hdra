@@ -122,6 +122,35 @@ class RateLimiterTest {
         assertThat(limiter.isTrackedLocally("send", "u-1")).isTrue();
     }
 
+    /** Story 6.3. */
+    @Test
+    void everyConfiguredScopeHasARejectionSeriesFromTheStart() {
+        assertThat(rejections("send")).isZero();
+        assertThat(rejections("slow")).isZero();
+    }
+
+    @Test
+    void eachDeniedRequestIsOneRejectionOfItsScopeWhoeverDecided() {
+        allowed("send", "u-1", 3);
+        assertThat(rejections("send")).as("allowed requests").isZero();
+
+        allowed("send", "u-1", 2);
+        assertThat(rejections("send")).as("denied by Redis").isEqualTo(2);
+
+        redis.down = true;
+        allowed("send", "u-1", 4);
+        assertThat(rejections("send")).as("one more, denied by this node").isEqualTo(3);
+        assertThat(rejections("slow")).isZero();
+        assertThat(meters.find("ratelimit.rejections").counters())
+                .allSatisfy(counter -> assertThat(counter.getId().getTags())
+                        .extracting(tag -> tag.getKey())
+                        .containsExactly("scope"));
+    }
+
+    private double rejections(String scope) {
+        return meters.get("ratelimit.rejections").tag("scope", scope).counter().count();
+    }
+
     @Test
     void warnsAtMostOncePerMinuteWithoutUserIds(CapturedOutput output) {
         redis.down = true;

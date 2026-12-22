@@ -6,19 +6,26 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.MockClock;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleConfig;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Validation;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import ma.hdra.messaging.MessageSender;
 import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.receipts.ReceiptRecorder;
@@ -47,6 +54,8 @@ class GatewayHandlerSendTest {
     final WebSocketSession session = mock(WebSocketSession.class);
     final RouteTable routes = mock(RouteTable.class);
     final ObservationRegistry observations = ObservationRegistry.create();
+    final MockClock clock = new MockClock();
+    final SimpleMeterRegistry meters = new SimpleMeterRegistry(SimpleConfig.DEFAULT, clock);
     /** Every observation that stopped, in order. */
     final List<Observation.Context> stopped = new CopyOnWriteArrayList<>();
 
@@ -95,7 +104,8 @@ class GatewayHandlerSendTest {
                         Duration.ofSeconds(60),
                         5,
                         Duration.ofSeconds(1)),
-                observations);
+                observations,
+                meters);
         handler.afterConnectionEstablished(session);
         handler.handleTextMessage(
                 session, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"t0k\",\"deviceId\":\"phone\"}"));
@@ -221,6 +231,58 @@ class GatewayHandlerSendTest {
             assertThat(c.getError()).isInstanceOf(IllegalStateException.class);
         });
         assertNoIdsOrContent();
+    }
+
+    // ---- story 6.3: msg.ack.latency ----
+
+    @Test
+    void anAckedSendRecordsTheTimeFromItsFrameToItsAck() {
+        when(sender.send(any(), any(), any(), any(), any(Content.class))).thenAnswer(call -> {
+            clock.add(Duration.ofMillis(120));
+            return new MessageSender.Result.Ack(3, Instant.ofEpochMilli(77));
+        });
+
+        handler.handleTextMessage(session, text("m-1", "salam"));
+
+        assertThat(ackLatency().count()).isEqualTo(1);
+        assertThat(ackLatency().totalTime(TimeUnit.MILLISECONDS)).isEqualTo(120);
+        assertThat(ackLatency().getId().getTags()).isEmpty();
+        assertThat(ackLatency().takeSnapshot().histogramCounts())
+                .as("the 200 ms p99 target is a bucket bound")
+                .hasSizeLessThanOrEqualTo(10)
+                .anyMatch(bucket -> bucket.bucket(TimeUnit.MILLISECONDS) == 200);
+    }
+
+    @Test
+    void sendsThatAreNotAckedRecordNoAckLatency() {
+        when(sender.send(any(), any(), any(), any(), any(Content.class)))
+                .thenReturn(new MessageSender.Result.Rejected(MessageSender.Reason.NOT_MEMBER))
+                .thenThrow(new IllegalStateException("store down"));
+
+        handler.handleTextMessage(session, text("m-1", "salam"));
+        handler.handleTextMessage(session, text("m-2", "salam"));
+        handler.handleTextMessage(session, image("m-3", "\"w\":1,\"h\":1"));
+        when(rateLimiter.tryAcquire("amina")).thenReturn(false);
+        handler.handleTextMessage(session, text("m-4", "salam"));
+
+        assertThat(stopped).hasSize(4);
+        assertThat(ackLatency().count()).isZero();
+    }
+
+    @Test
+    void anAckThatCouldNotBeWrittenRecordsNoAckLatency() throws Exception {
+        when(sender.send(any(), any(), any(), any(), any(Content.class)))
+                .thenReturn(new MessageSender.Result.Ack(3, Instant.ofEpochMilli(77)));
+        doThrow(new IOException("broken pipe")).when(session).sendMessage(any());
+
+        handler.handleTextMessage(session, text("m-1", "salam"));
+
+        assertThat(stopped).hasSize(1);
+        assertThat(ackLatency().count()).isZero();
+    }
+
+    private Timer ackLatency() {
+        return meters.get("msg.ack.latency").timer();
     }
 
     /** Bodies are ciphertext at rest and ids are personal: neither may reach a span (security doc). */

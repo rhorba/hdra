@@ -1,5 +1,8 @@
 package ma.hdra.gateway.adapter.ws;
 
+import io.micrometer.core.instrument.Clock;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
@@ -66,6 +69,18 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
 
     private static final String ACK = "ack";
 
+    /** Story 6.3: around the 200 ms p99 target (system design, latency), fine enough for a p95/p99; 5 s is an outage. */
+    private static final Duration[] ACK_BUCKETS = {
+        Duration.ofMillis(10),
+        Duration.ofMillis(25),
+        Duration.ofMillis(50),
+        Duration.ofMillis(100),
+        Duration.ofMillis(200),
+        Duration.ofMillis(400),
+        Duration.ofSeconds(1),
+        Duration.ofSeconds(5)
+    };
+
     private static final Logger log = LoggerFactory.getLogger(GatewayHandler.class);
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
@@ -96,6 +111,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final UserDirectory users;
     private final Duration authDeadline;
     private final ObservationRegistry observations;
+    private final Clock clock;
+    private final Timer ackLatency;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     /** Story 6.1: set once by {@link #drain}; never cleared, since the pod is going away. */
     private volatile boolean draining;
@@ -114,7 +131,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             RouteTable routes,
             UserDirectory users,
             GatewayProperties properties,
-            ObservationRegistry observations) {
+            ObservationRegistry observations,
+            MeterRegistry meters) {
         this.codec = codec;
         this.registry = registry;
         this.jwtDecoder = jwtDecoder;
@@ -126,6 +144,11 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         this.users = users;
         this.authDeadline = properties.authDeadline();
         this.observations = observations;
+        this.clock = meters.config().clock();
+        this.ackLatency = Timer.builder("msg.ack.latency")
+                .description("From receiving a send frame to sending its ack; acked sends only")
+                .serviceLevelObjectives(ACK_BUCKETS)
+                .register(meters);
         // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
         timers.setRemoveOnCancelPolicy(true);
     }
@@ -247,12 +270,14 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     /**
      * Story 1.4: rate limit → {@link MessageSender} (seq, membership, dedupe, encryption, and for IMAGE the stored
      * object, story 4.1) → ack or error. Fields that do not fit the message type answer INVALID for that message.
-     * Story 6.3: all of it inside {@link #SEND_OBSERVATION}, on this thread, so the store's spans are its children.
+     * Story 6.3: all of it inside {@link #SEND_OBSERVATION}, on this thread, so the store's spans are its children;
+     * {@code msg.ack.latency} times the ones whose ack was sent.
      */
     private void handleSend(Connection conn, ClientFrame.Send frame) {
+        long started = clock.monotonicTime();
         var observation = Observation.start(SEND_OBSERVATION, observations);
         try (var ignored = observation.openScope()) {
-            observation.lowCardinalityKeyValue(OUTCOME, answerSend(conn, frame));
+            observation.lowCardinalityKeyValue(OUTCOME, answerSend(conn, frame, started));
         } catch (RuntimeException e) {
             // Every ws.send series needs the same tag keys, or Prometheus drops the one that lacks it
             observation.lowCardinalityKeyValue(OUTCOME, "ERROR");
@@ -264,7 +289,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     }
 
     /** @return the outcome, for {@link #OUTCOME} */
-    private String answerSend(Connection conn, ClientFrame.Send frame) {
+    private String answerSend(Connection conn, ClientFrame.Send frame, long started) {
         var userId = userIdOf(conn);
         if (!rateLimiter.tryAcquire(userId)) {
             return error(conn, frame, "RATE_LIMITED");
@@ -284,10 +309,13 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         }
         return switch (result) {
             case MessageSender.Result.Ack ack -> {
-                send(
+                var sent = send(
                         conn,
                         new ServerFrame.Ack(
                                 frame.clientMsgId(), ack.seq(), ack.serverTs().toEpochMilli()));
+                if (sent) {
+                    ackLatency.record(clock.monotonicTime() - started, TimeUnit.NANOSECONDS);
+                }
                 yield ACK;
             }
             case MessageSender.Result.Rejected rejected ->
@@ -465,12 +493,18 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
                 TimeUnit.MILLISECONDS);
     }
 
-    private void send(Connection conn, ServerFrame frame) {
+    /**
+     * @return false when the write failed, which closes the socket; true does not prove it was written, since a socket
+     *     already closing drops it silently
+     */
+    private boolean send(Connection conn, ServerFrame frame) {
         try {
             conn.socket.sendMessage(new TextMessage(codec.encode(frame)));
+            return true;
         } catch (IOException | IllegalStateException | SessionLimitExceededException e) {
             log.debug("send failed: {}", e.getClass().getSimpleName());
             close(conn.socket, CloseStatus.SESSION_NOT_RELIABLE);
+            return false;
         }
     }
 

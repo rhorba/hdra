@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Validation;
 import java.time.Duration;
@@ -28,7 +29,7 @@ class GatewayDrainTest {
             List.of(), Duration.ofSeconds(5), Duration.ofSeconds(60), Duration.ofSeconds(60), 5, Duration.ofSeconds(2));
     final GatewayHandler handler = new GatewayHandler(
             new FrameCodec(Validation.buildDefaultValidatorFactory().getValidator()),
-            new SessionRegistry(),
+            new SessionRegistry(new SimpleMeterRegistry()),
             mock(JwtDecoder.class),
             mock(MessageSender.class),
             mock(ReceiptRecorder.class),
@@ -37,7 +38,8 @@ class GatewayDrainTest {
             mock(RouteTable.class),
             mock(UserDirectory.class),
             properties,
-            ObservationRegistry.NOOP);
+            ObservationRegistry.NOOP,
+            new SimpleMeterRegistry());
 
     @AfterEach
     void stopTimers() {
