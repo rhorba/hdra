@@ -57,3 +57,8 @@
 ### [2026-12-21 15:40] CORRECTION — 6.2 Batch 3 shape
 - Planned a chart CronJob (backup.enabled) streaming to S3. Mongo lives in deploy/platform (plain manifests), so the CronJob sits there and ships suspend: true (switched on by PR). Dump goes through a size-limited emptyDir (init container → upload container) rather than a pipe: two images (mongo, aws-cli), no custom image to build.
 - Found: mongorestore --oplogReplay refuses --nsExclude; the runbook restores whole archives.
+
+### [2026-12-22 13:52] Repo split and tagged by the OneDrive → local Desktop move
+- What: the move left deep files behind and the moved ones carried a OneDrive cloud reparse tag. Node's directory listing reports those as symlinks, so Prettier and tsc found no files ("No supported files", TS18003) while vitest and Maven worked.
+- Fix: 297 files restored from git (fed5419); 226 tracked files rewritten as ordinary files, bytes checked, no content diff.
+- Baseline after: API unit 526/526, CrossNodeDeliveryIT + TraceContinuityIT 10/10, web 264/264, lint and build green. Full IT suite not rerun yet (6.3 VERIFY).

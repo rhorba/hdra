@@ -246,3 +246,11 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-22 09:00] SESSION_START — resume after 6.2 merge
 - 6.2 shipped (PR #29 merged, CI green). New branch feature/6.3-otel-tracing from main. Next: story 6.3 OTel traces through Kafka headers + Grafana dashboard.
+
+### [2026-12-22 12:35] SESSION_END — story 6.3 Batches 1–2 done, Batch 3 next
+- Done: 6.2 logged as shipped (PR #29 merged, CI green). 6.3 Balanced: B1 tracing wiring (9ca139d: OTel starter, prometheus endpoint anonymous GET, Kafka observation, Mongo driver spans without payloads, publish worker keeps context). B2 one trace per message across nodes (fed5419: ws.send, NodePayload.traceparent, ws.push, ObservationConfig noise predicate, TraceContinuityIT); spec + quality review PASS, all lows fixed.
+- Next: B3 the 6 design metrics (owner approved "go ahead", not yet dispatched). Hooks found: SessionRegistry (ws_connections), GatewayHandler.handleSend (msg_ack_latency), LocalPush + MessageStored serverTs (msg_delivery_latency), FanoutListener needs record timestamp (fanout_lag), SyncController (sync_gap_repairs_total), RateLimiter.tryAcquire(scope) (ratelimit_rejections_total{scope}). Then B4: chart ServiceMonitor + dashboard ConfigMap + NetworkPolicy from ns monitoring + OTLP env; Alloy change as its own PR in the Nuzul repo; docs; VERIFY (full suite once, -Xmx1g) + PR.
+- Open: Checkov "Parsing errors: 1" (non-failing) still to locate; optional ws.receipt observation follow-up. Branch feature/6.3-otel-tracing is local only (not pushed: VERIFY not run yet).
+
+### [2026-12-22 13:44] SESSION_START — resume 6.3 Batch 3 after the Desktop move
+- Repo now lives in C:\Users\moham\Desktop\hdra (was OneDrive). The move split it; 297 files restored from git at fed5419, recordings and the last session note copied from the old folder, which is untouched. Owner approved the restore and continuing with B3.

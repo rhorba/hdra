@@ -887,3 +887,6 @@
 - [2026-12-22 11:55] Spec review PASS (3 non-blocking). Fixed inline: IT forbids conversationId in spans; Mongo span identified by db.system.name=mongodb (TraceContinuityIT 3/3). Direct-parent check left as is (descendant proof enough). Quality review dispatched.
 - [2026-12-22 12:20] Quality review PASS (4 low, all fixed inline): ws.send tagged outcome=ERROR on unexpected failure (test red → green); ObservationConfig javadoc corrected (parent is set before the predicate runs); LocalPushTest malformed traceparent still pushes; TraceContinuityIT clears EXPORTERS in @AfterAll. Reviewer probed garbage/oversized traceparents against the real libs: no throw, no scope leak.
 ### [2026-12-22 12:20] [EXECUTE] — 6.3 Batch 2 done (one trace per message across nodes)
+
+### [2026-12-22 13:52] [EXECUTE] — 6.3 Batch 3 dispatched
+- HANDOFF: Orchestrator → cts:implementer (backend-dev), brief B3: ws_connections, msg_ack_latency, msg_delivery_latency (createdAt → push, not the Kafka timestamp: no wire change), fanout_lag, sync_gap_repairs_total, ratelimit_rejections_total{scope}. No ids in tags.
