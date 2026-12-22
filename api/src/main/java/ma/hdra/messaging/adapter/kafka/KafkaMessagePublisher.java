@@ -1,5 +1,6 @@
 package ma.hdra.messaging.adapter.kafka;
 
+import io.micrometer.context.ContextSnapshotFactory;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -15,7 +16,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Publishes {@link MessageStored} as JSON, keyed by conversation (ADR-4). The ack never waits for Kafka: events go
  * through one worker thread, which keeps this node's publish order, and a bounded queue, so an outage drops live
- * pushes (sync repairs them) instead of stalling sends or filling the heap. Logs carry ids only.
+ * pushes (sync repairs them) instead of stalling sends or filling the heap. Logs carry ids only. Story 6.3: each task
+ * carries the caller's context (the tracing scope), so the producer span and its traceparent header continue the
+ * WebSocket send's trace.
  */
 @Component
 class KafkaMessagePublisher implements MessagePublisher, DisposableBean {
@@ -26,6 +29,8 @@ class KafkaMessagePublisher implements MessagePublisher, DisposableBean {
 
     private final KafkaTemplate<String, String> kafka;
     private final JsonMapper json;
+    private final ContextSnapshotFactory snapshots =
+            ContextSnapshotFactory.builder().build();
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(
             1,
             1,
@@ -45,7 +50,7 @@ class KafkaMessagePublisher implements MessagePublisher, DisposableBean {
 
     @Override
     public void publish(MessageStored event) {
-        worker.execute(() -> send(event));
+        worker.execute(snapshots.captureAll().wrap(() -> send(event)));
     }
 
     private void send(MessageStored event) {

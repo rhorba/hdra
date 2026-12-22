@@ -867,3 +867,16 @@
 
 ### [2026-12-22 09:00] [SHIP] — Story 6.2 Terraform S3 + CloudFront signed URLs, backups
 - PR #29 merged to main (abecf05) by owner. Open follow-up: Checkov "Parsing errors: 1" (non-failing), find the file during 6.3.
+
+### [2026-12-22 09:45] [PLAN] — story 6.3 (Balanced), awaiting owner confirmation
+- HANDOFF: Orchestrator → Scrum Master. Context: 🟡 chosen; Nuzul monitoring stack reused (Tempo/Loki/Alloy/Grafana in ns monitoring). Need: batches. Constraints: OTLP off unless endpoint env set; no ciphertext/bodies in span attributes or logs; metrics scraped in-cluster only.
+- B1 Wiring (Backend): starter + prometheus registry, Kafka template/listener observation, Mongo command spans, publish worker keeps the caller's context, tracing off in tests by default.
+- B2 Hops (Backend, subagents): ws.send span, traceparent field in NodePayload + continued on the receiving node, push span; IT one traceId across WS send → Kafka → Redis → push on second node.
+- B3 Metrics (Backend, subagents): ws_connections, msg_ack_latency, msg_delivery_latency, fanout_lag, sync_gap_repairs_total, ratelimit_rejections_total + tests.
+- B4 Deploy (DevOps): ServiceMonitor + dashboard ConfigMap + NetworkPolicy from ns monitoring; chart OTLP env; Alloy change in the Nuzul repo; docs; VERIFY + PR.
+
+### [2026-12-22 10:40] [EXECUTE] — 6.3 Batch 1 done (tracing wiring)
+- HANDOFF: Scrum Master → Backend Dev. Context: plan confirmed ("start" = Nuzul Alloy change as its own PR). Need: B1. Constraints: Nuzul Boot 4 pattern, no payloads in spans.
+- pom: micrometer-registry-prometheus, spring-boot-starter-opentelemetry (+ -test, opentelemetry-sdk-testing). yml: Kafka template + listener observation, prometheus exposed, OTLP metrics push off, sampling TRACING_SAMPLE, tag application=hdra-api.
+- Mongo: driver 5.8 native Micrometer observation via MongoClientSettingsBuilderCustomizer (Boot 4 wires none), command payload tracing off (MongoTracingConfigTest).
+- KafkaMessagePublisher: ContextSnapshot wraps each worker task (test red → green). SecurityConfig: GET /actuator/prometheus anonymous (Ingress never routes /actuator); HdraApiApplicationIT +1 with @AutoConfigureMetrics. All green.

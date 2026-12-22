@@ -33,6 +33,11 @@ spring:
         # Story 2.1: while the broker is unreachable a send blocks this long for metadata, on the publish worker only
         # (the ack never waits); the default 60 s would let the bounded queue fill far sooner than needed.
         max.block.ms: 2000
+    # Story 6.3: the producer span carries the traceparent header; the listeners (fan-out, thumbnails) continue it
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
   security:
     oauth2:
       resourceserver:
@@ -88,11 +93,28 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,modulith
+        # prometheus: story 6.3, scraped in-cluster only (the Ingress routes only /api and /ws)
+        include: health,info,modulith,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+  otlp:
+    metrics:
+      export:
+        # Metrics are scraped by Prometheus; the OTLP push registry that comes with the OpenTelemetry starter would
+        # only retry localhost:4318 every minute.
+        enabled: false
+  tracing:
+    # Story 6.3: spans leave over OTLP only when MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT is set (the chart
+    # sets http://alloy.monitoring:4318/v1/traces). Unset, traceId/spanId still reach the logs and nothing is exported.
+    sampling:
+      probability: ${TRACING_SAMPLE:1.0}
+  metrics:
+    tags:
+      # Every series names its service (Grafana, Nuzul's series share the Prometheus); pod and namespace come from the
+      # scrape target
+      application: hdra-api
 
 hdra:
   kafka:
