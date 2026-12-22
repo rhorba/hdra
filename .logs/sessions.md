@@ -259,3 +259,5 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Done: repo and 14 other Desktop projects repaired after the OneDrive move; 6.3 B3 (six metrics) and B4 (ServiceMonitor, dashboard, NetworkPolicy, OTLP, docs); Tomcat 11.0.29. VERIFY pass (904 tests, line 96.5%). PR #30 green.
 - Next: owner merges Nuzul #39, then #40 (update from main, CI green), then Hdra #30; log [SHIP]; bump image tags; see the dashboard with live data. Then story 6.4 (k6).
 - Open: Checkov "Parsing errors: 1"; slow JVM exit after the IT run; JS projects on the Desktop need a fresh install of node_modules. This log commit is local only (not pushed, to avoid restarting CI).
+- Session closed by owner 2026-12-22 15:26. Pending owner OK: after Nuzul #39 merges, update #40 from main (conflicts only in .logs/issues.md and .logs/metrics.md: keep both sides), push, watch CI. Its worktree is in a temp folder (scratchpad/nuzul-alloy); if gone, run git worktree prune in nuzul and check the pushed branch out again.
+- Old OneDrive Desktop folder: keep until each project has been opened once.
