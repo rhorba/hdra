@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Validation;
 import java.time.Duration;
 import java.time.Instant;
@@ -68,7 +69,8 @@ class GatewayHandlerAuthTest {
                         Duration.ofSeconds(60),
                         Duration.ofSeconds(60),
                         5,
-                        Duration.ofSeconds(1)));
+                        Duration.ofSeconds(1)),
+                ObservationRegistry.NOOP);
         handler.afterConnectionEstablished(session);
     }
 

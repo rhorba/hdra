@@ -1,5 +1,7 @@
 package ma.hdra.gateway.adapter.ws;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +55,17 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     /** Story 4.3: the user already has the maximum of other live devices; the client retries with backoff. */
     static final CloseStatus TOO_MANY_CONNECTIONS = new CloseStatus(4429, "too many connections");
 
+    /**
+     * Story 6.3: one {@code send} frame, the root of the message's trace (its Mongo commands and the Kafka produce run
+     * inside it). Tagged with {@link #OUTCOME} only: never ids or content.
+     */
+    static final String SEND_OBSERVATION = "ws.send";
+
+    /** {@code ack}, a rejection reason, {@code RATE_LIMITED}, {@code UNAVAILABLE} or {@code INVALID}. */
+    static final String OUTCOME = "outcome";
+
+    private static final String ACK = "ack";
+
     private static final Logger log = LoggerFactory.getLogger(GatewayHandler.class);
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
@@ -82,6 +95,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final RouteTable routes;
     private final UserDirectory users;
     private final Duration authDeadline;
+    private final ObservationRegistry observations;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     /** Story 6.1: set once by {@link #drain}; never cleared, since the pod is going away. */
     private volatile boolean draining;
@@ -99,7 +113,8 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             SendRateLimiter rateLimiter,
             RouteTable routes,
             UserDirectory users,
-            GatewayProperties properties) {
+            GatewayProperties properties,
+            ObservationRegistry observations) {
         this.codec = codec;
         this.registry = registry;
         this.jwtDecoder = jwtDecoder;
@@ -110,6 +125,7 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         this.routes = routes;
         this.users = users;
         this.authDeadline = properties.authDeadline();
+        this.observations = observations;
         // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
         timers.setRemoveOnCancelPolicy(true);
     }
@@ -231,17 +247,31 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     /**
      * Story 1.4: rate limit → {@link MessageSender} (seq, membership, dedupe, encryption, and for IMAGE the stored
      * object, story 4.1) → ack or error. Fields that do not fit the message type answer INVALID for that message.
+     * Story 6.3: all of it inside {@link #SEND_OBSERVATION}, on this thread, so the store's spans are its children.
      */
     private void handleSend(Connection conn, ClientFrame.Send frame) {
+        var observation = Observation.start(SEND_OBSERVATION, observations);
+        try (var ignored = observation.openScope()) {
+            observation.lowCardinalityKeyValue(OUTCOME, answerSend(conn, frame));
+        } catch (RuntimeException e) {
+            // Every ws.send series needs the same tag keys, or Prometheus drops the one that lacks it
+            observation.lowCardinalityKeyValue(OUTCOME, "ERROR");
+            observation.error(e);
+            throw e;
+        } finally {
+            observation.stop();
+        }
+    }
+
+    /** @return the outcome, for {@link #OUTCOME} */
+    private String answerSend(Connection conn, ClientFrame.Send frame) {
         var userId = userIdOf(conn);
         if (!rateLimiter.tryAcquire(userId)) {
-            send(conn, new ServerFrame.Error(frame.clientMsgId(), "RATE_LIMITED"));
-            return;
+            return error(conn, frame, "RATE_LIMITED");
         }
         var content = frame.content();
         if (content.isEmpty()) {
-            send(conn, new ServerFrame.Error(frame.clientMsgId(), MessageSender.Reason.INVALID.name()));
-            return;
+            return error(conn, frame, MessageSender.Reason.INVALID.name());
         }
         MessageSender.Result result;
         try {
@@ -250,21 +280,24 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         } catch (RuntimeException e) {
             // Storage trouble: the client keeps the message in its outbox and retries; the clientMsgId makes that safe.
             log.warn("send failed: {}", e.getClass().getSimpleName());
-            send(conn, new ServerFrame.Error(frame.clientMsgId(), "UNAVAILABLE"));
-            return;
+            return error(conn, frame, "UNAVAILABLE");
         }
-        switch (result) {
-            case MessageSender.Result.Ack ack ->
+        return switch (result) {
+            case MessageSender.Result.Ack ack -> {
                 send(
                         conn,
                         new ServerFrame.Ack(
                                 frame.clientMsgId(), ack.seq(), ack.serverTs().toEpochMilli()));
+                yield ACK;
+            }
             case MessageSender.Result.Rejected rejected ->
-                send(
-                        conn,
-                        new ServerFrame.Error(
-                                frame.clientMsgId(), rejected.reason().name()));
-        }
+                error(conn, frame, rejected.reason().name());
+        };
+    }
+
+    private String error(Connection conn, ClientFrame.Send frame, String code) {
+        send(conn, new ServerFrame.Error(frame.clientMsgId(), code));
+        return code;
     }
 
     /** Story 2.2: no reply either way; on storage trouble the client's next receipt or sync carries the cursor. */

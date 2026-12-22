@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Validation;
 import java.time.Duration;
 import java.util.List;
@@ -35,7 +36,8 @@ class GatewayDrainTest {
             mock(SendRateLimiter.class),
             mock(RouteTable.class),
             mock(UserDirectory.class),
-            properties);
+            properties,
+            ObservationRegistry.NOOP);
 
     @AfterEach
     void stopTimers() {

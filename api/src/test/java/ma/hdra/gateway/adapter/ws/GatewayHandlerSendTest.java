@@ -1,6 +1,7 @@
 package ma.hdra.gateway.adapter.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -10,10 +11,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Validation;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import ma.hdra.messaging.MessageSender;
 import ma.hdra.messaging.MessageSender.Content;
 import ma.hdra.receipts.ReceiptRecorder;
@@ -28,7 +33,10 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 
-/** Story 4.1: how {@code send} frames reach {@link MessageSender}, and every answer that carries the clientMsgId. */
+/**
+ * Story 4.1: how {@code send} frames reach {@link MessageSender}, and every answer that carries the clientMsgId. Story
+ * 6.3: each send is one {@code ws.send} observation, tagged with its outcome only.
+ */
 class GatewayHandlerSendTest {
 
     static final String CONVERSATION = "65f1a2b3c4d5e6f708192a3b";
@@ -38,10 +46,25 @@ class GatewayHandlerSendTest {
     final SendRateLimiter rateLimiter = mock(SendRateLimiter.class);
     final WebSocketSession session = mock(WebSocketSession.class);
     final RouteTable routes = mock(RouteTable.class);
+    final ObservationRegistry observations = ObservationRegistry.create();
+    /** Every observation that stopped, in order. */
+    final List<Observation.Context> stopped = new CopyOnWriteArrayList<>();
+
     GatewayHandler handler;
 
     @BeforeEach
     void authenticatedSocket() throws Exception {
+        observations.observationConfig().observationHandler(new ObservationHandler<>() {
+            @Override
+            public boolean supportsContext(Observation.Context context) {
+                return true;
+            }
+
+            @Override
+            public void onStop(Observation.Context context) {
+                stopped.add(context);
+            }
+        });
         var jwtDecoder = mock(JwtDecoder.class);
         var now = Instant.now();
         when(jwtDecoder.decode("t0k"))
@@ -71,7 +94,8 @@ class GatewayHandlerSendTest {
                         Duration.ofSeconds(60),
                         Duration.ofSeconds(60),
                         5,
-                        Duration.ofSeconds(1)));
+                        Duration.ofSeconds(1)),
+                observations);
         handler.afterConnectionEstablished(session);
         handler.handleTextMessage(
                 session, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"t0k\",\"deviceId\":\"phone\"}"));
@@ -140,6 +164,81 @@ class GatewayHandlerSendTest {
 
         verify(sender).send(eq("amina"), eq("phone"), eq(CONVERSATION), eq("m-2"), eq(new Content.Text(" ")));
         assertThat(lastFrame()).isEqualTo("{\"type\":\"error\",\"clientMsgId\":\"m-2\",\"code\":\"INVALID\"}");
+    }
+
+    // ---- story 6.3: tracing ----
+
+    @Test
+    void aSendRunsInsideOneWsSendObservationTaggedWithItsOutcomeOnly() throws Exception {
+        var during = new Observation[1];
+        when(sender.send(any(), any(), any(), any(), any(Content.class))).thenAnswer(call -> {
+            during[0] = observations.getCurrentObservation();
+            return new MessageSender.Result.Ack(3, Instant.ofEpochMilli(77));
+        });
+
+        handler.handleTextMessage(session, text("m-1", "salam"));
+
+        assertThat(during[0]).isNotNull();
+        assertThat(during[0].getContext().getName()).isEqualTo(GatewayHandler.SEND_OBSERVATION);
+        assertThat(stopped).singleElement().satisfies(context -> {
+            assertThat(context.getName()).isEqualTo("ws.send");
+            assertThat(context.getLowCardinalityKeyValue("outcome").getValue()).isEqualTo("ack");
+        });
+        assertNoIdsOrContent();
+    }
+
+    @Test
+    void everyOtherAnswerIsItsOwnOutcome() throws Exception {
+        when(sender.send(any(), any(), any(), any(), any(Content.class)))
+                .thenReturn(new MessageSender.Result.Rejected(MessageSender.Reason.NOT_MEMBER))
+                .thenThrow(new IllegalStateException("store down"));
+
+        handler.handleTextMessage(session, text("m-1", "salam"));
+        handler.handleTextMessage(session, text("m-2", "salam"));
+        handler.handleTextMessage(session, image("m-3", "\"w\":1,\"h\":1"));
+        when(rateLimiter.tryAcquire("amina")).thenReturn(false);
+        handler.handleTextMessage(session, text("m-4", "salam"));
+
+        assertThat(stopped.stream()
+                        .map(c -> c.getLowCardinalityKeyValue("outcome").getValue())
+                        .toList())
+                .containsExactly("NOT_MEMBER", "UNAVAILABLE", "INVALID", "RATE_LIMITED");
+        assertNoIdsOrContent();
+    }
+
+    /**
+     * A failure the send path does not answer still tags the timer: Prometheus needs the same tag keys on every
+     * {@code ws.send} series, or the meter with the missing key is rejected and its errors go uncounted.
+     */
+    @Test
+    void anUnexpectedFailureIsItsOwnOutcome() {
+        when(rateLimiter.tryAcquire("amina")).thenThrow(new IllegalStateException("limiter bug"));
+
+        catchThrowable(() -> handler.handleTextMessage(session, text("m-1", "salam")));
+
+        assertThat(stopped).singleElement().satisfies(c -> {
+            assertThat(c.getLowCardinalityKeyValue("outcome").getValue()).isEqualTo("ERROR");
+            assertThat(c.getError()).isInstanceOf(IllegalStateException.class);
+        });
+        assertNoIdsOrContent();
+    }
+
+    /** Bodies are ciphertext at rest and ids are personal: neither may reach a span (security doc). */
+    private void assertNoIdsOrContent() {
+        assertThat(stopped).isNotEmpty();
+        for (var context : stopped) {
+            assertThat(context.getHighCardinalityKeyValues()).isEmpty();
+            assertThat(context.getLowCardinalityKeyValues().stream()
+                            .map(kv -> kv.getKey())
+                            .toList())
+                    .containsExactly("outcome");
+            assertThat(context.getContextualName()).isNull();
+        }
+    }
+
+    private static TextMessage text(String clientMsgId, String body) {
+        return new TextMessage("{\"type\":\"send\",\"clientMsgId\":\"" + clientMsgId + "\",\"conversationId\":\""
+                + CONVERSATION + "\",\"messageType\":\"TEXT\",\"body\":\"" + body + "\"}");
     }
 
     private static TextMessage image(String clientMsgId, String fields) {
