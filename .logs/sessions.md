@@ -254,3 +254,8 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-22 13:44] SESSION_START — resume 6.3 Batch 3 after the Desktop move
 - Repo now lives in C:\Users\moham\Desktop\hdra (was OneDrive). The move split it; 297 files restored from git at fed5419, recordings and the last session note copied from the old folder, which is untouched. Owner approved the restore and continuing with B3.
+
+### [2026-12-22 15:14] SESSION_END — story 6.3 PR open and green
+- Done: repo and 14 other Desktop projects repaired after the OneDrive move; 6.3 B3 (six metrics) and B4 (ServiceMonitor, dashboard, NetworkPolicy, OTLP, docs); Tomcat 11.0.29. VERIFY pass (904 tests, line 96.5%). PR #30 green.
+- Next: owner merges Nuzul #39, then #40 (update from main, CI green), then Hdra #30; log [SHIP]; bump image tags; see the dashboard with live data. Then story 6.4 (k6).
+- Open: Checkov "Parsing errors: 1"; slow JVM exit after the IT run; JS projects on the Desktop need a fresh install of node_modules. This log commit is local only (not pushed, to avoid restarting CI).
