@@ -900,3 +900,7 @@
 - [2026-12-22 14:24] B4 chart: templates/monitoring.yaml (ServiceMonitor, dashboard ConfigMap), API NetworkPolicy admits ns monitoring when monitoring.enabled, OTLP endpoint + 0.1 sampling in values-prod; docs (deploy README, devops, security §9, system design, .env.example). Checks: validate.sh green (prod 15/15 with the CRD schema), Trivy config 0 HIGH+, 22 dashboard queries parse (promtool), default render unchanged.
 - [2026-12-22 14:24] Nuzul: branch feature/hdra-observability in its own worktree (Alloy tails ns hdra; README). alloy validate OK, kubeconform 25/25. Not pushed yet.
 - [2026-12-22 15:03] [VERIFY] — 6.3 pass (see issues.md). Tomcat overridden to 11.0.29 for CVE-2026-118028; Nuzul's main has the same Boot 4.1.2 and needs it too.
+
+### [2026-12-22 15:14] CI_CHECK — PR #30 feature/6.3-otel-tracing
+- Status: GREEN (7/7 at 1e78e60). Awaiting owner merge.
+- Nuzul PR #40: RED on images (CVE-2026-118028, Tomcat 11.0.27, same on its main). Fix is already in Nuzul PR #39 (e96df2f): merge #39 first, then update #40 from main.
