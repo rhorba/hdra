@@ -861,3 +861,9 @@
 ### [2026-12-21 14:21] [EXECUTE] — 6.2 Batch 4.1 docs
 - devops (AWS section, env vars, CI), security §10 (signed reads, key handling, IAM, backups), database §7 (backups/restore). Commit 6ed3c4e.
 ### [2026-12-21 14:21] [VERIFY] — 6.2 pass (see issues.md)
+
+### [2026-12-22 09:00] CI_CHECK — PR #29 feature/6.2-terraform-cdn
+- Status: GREEN (all 7 jobs incl. terraform/Checkov after c361665)
+
+### [2026-12-22 09:00] [SHIP] — Story 6.2 Terraform S3 + CloudFront signed URLs, backups
+- PR #29 merged to main (abecf05) by owner. Open follow-up: Checkov "Parsing errors: 1" (non-failing), find the file during 6.3.

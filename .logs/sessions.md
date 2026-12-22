@@ -243,3 +243,6 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Next: check PR #29 CI; if green, log [SHIP] in activity.md + CI green; if red, fix. Checkov reported "Parsing errors: 1" (non-failing) — find which file. Owner merges #29.
 - On hold: cluster bring-up (Nuzul must be deployed on mizan-node first); Terraform apply needs the AWS account; backup CronJob ships suspended.
 - Cleanup: ../nuzul-hdra-infra worktree can be removed. This log commit is local only (not pushed, to avoid restarting CI).
+
+### [2026-12-22 09:00] SESSION_START — resume after 6.2 merge
+- 6.2 shipped (PR #29 merged, CI green). New branch feature/6.3-otel-tracing from main. Next: story 6.3 OTel traces through Kafka headers + Grafana dashboard.
