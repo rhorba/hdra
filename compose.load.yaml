@@ -1,0 +1,41 @@
+# Load test (story 6.4), layered on compose.yaml under its own project name, so its data never meets the dev stack's.
+# Started by load/run.sh. The API runs as in production (rate limits, 768 MiB, chart JVM flags) with one difference:
+# it trusts the throwaway key of load/tokens.mjs instead of Keycloak, which has no 2 000 users to log in.
+name: hdra-load
+
+services:
+  # No host ports: this stack can run beside the dev one.
+  mongo:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  seaweedfs:
+    ports: !reset []
+
+  jwks:
+    image: nginx:1.29-alpine
+    volumes: ["./load/.out/jwks:/usr/share/nginx/html:ro"]
+
+  app:
+    environment:
+      OIDC_ISSUER_URI: http://hdra-load
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://jwks/jwks.json
+      AI_PROVIDER: echo
+      # Same as api.javaToolOptions and the memory limit in deploy/helm/hdra/values.yaml
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
+    mem_limit: 768m
+    depends_on: !override
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      seaweedfs: { condition: service_healthy }
+      jwks: { condition: service_started }
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [load]
+    volumes: ["./load:/load:ro"]
+    environment: [SOCKETS, RATE, RAMP, HOLD]
+    command: ["run", "--quiet", "/load/chat.js"]

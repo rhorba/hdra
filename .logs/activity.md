@@ -919,3 +919,6 @@
 ### [2026-12-23 10:06] [SHIP] — Story 6.3 OTel tracing, design metrics, dashboard
 - PR #30 merged by the owner at 09:01 UTC (0223573). Main CI red afterwards on CVE-2026-59414, fixed in its own PR (branch fix/spring-boot-4.1.3).
 - Nuzul #39 merged, main green incl. e2e; Nuzul #40 updated from main (1df6573), CI green, owner merges.
+
+### [2026-12-23 10:28] [EXECUTE] — 6.4 harness done, smoke green, target missed
+- PR #31 (Boot 4.1.3) CI green 7/7, owner merges. 6.4 on local branch feature/6.4-k6-load-test, not pushed.

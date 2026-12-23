@@ -304,3 +304,10 @@
 - Tests: api verify 543 unit + 361 IT, 0 failures / 0 errors. Web unchanged. e2e runs in CI.
 - Security: pass — local Trivy scan of the amd64 Jib image, CRITICAL + ignore-unfixed, vulnerabilities only: 0 findings
 - Status: pass
+
+### [2026-12-23 10:28] [ISSUE] — 6.4: one API replica misses the load target; fan-out is the first bottleneck
+- 2 000 sockets / 1 000 msg/s offered (768 Mi, laptop): missed. Server metrics: 243 917 acks, 12.8% within 200 ms; 4 236 messages fanned out. 686 sockets closed as idle. GC overhead 41-46%, old gen full, Mongo pool 100/100 with about 1 200 waiting. k6 summary lost (hung on close, then hard-stopped).
+- 200 sockets / 100 msg/s: 5 998 sent, all acked and delivered, in order. Ack p99 363 ms (median 41), delivery p99 7.31 s (median 2.8 s). GC 1.3%, no pool wait: the fan-out lags on its own.
+- Cause (code): FanoutListener has no concurrency set, so one thread serves all 6 partitions, one message at a time, with a Mongo read each. Full heap cause not proven: queued sends are the likely source.
+- Harness fix: load/run.sh ends a hung k6 by stopping the API after scraping it.
+- Status: open, owner decides on tuning
