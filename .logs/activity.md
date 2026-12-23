@@ -861,3 +861,42 @@
 ### [2026-12-21 14:21] [EXECUTE] — 6.2 Batch 4.1 docs
 - devops (AWS section, env vars, CI), security §10 (signed reads, key handling, IAM, backups), database §7 (backups/restore). Commit 6ed3c4e.
 ### [2026-12-21 14:21] [VERIFY] — 6.2 pass (see issues.md)
+
+### [2026-12-22 09:00] CI_CHECK — PR #29 feature/6.2-terraform-cdn
+- Status: GREEN (all 7 jobs incl. terraform/Checkov after c361665)
+
+### [2026-12-22 09:00] [SHIP] — Story 6.2 Terraform S3 + CloudFront signed URLs, backups
+- PR #29 merged to main (abecf05) by owner. Open follow-up: Checkov "Parsing errors: 1" (non-failing), find the file during 6.3.
+
+### [2026-12-22 09:45] [PLAN] — story 6.3 (Balanced), awaiting owner confirmation
+- HANDOFF: Orchestrator → Scrum Master. Context: 🟡 chosen; Nuzul monitoring stack reused (Tempo/Loki/Alloy/Grafana in ns monitoring). Need: batches. Constraints: OTLP off unless endpoint env set; no ciphertext/bodies in span attributes or logs; metrics scraped in-cluster only.
+- B1 Wiring (Backend): starter + prometheus registry, Kafka template/listener observation, Mongo command spans, publish worker keeps the caller's context, tracing off in tests by default.
+- B2 Hops (Backend, subagents): ws.send span, traceparent field in NodePayload + continued on the receiving node, push span; IT one traceId across WS send → Kafka → Redis → push on second node.
+- B3 Metrics (Backend, subagents): ws_connections, msg_ack_latency, msg_delivery_latency, fanout_lag, sync_gap_repairs_total, ratelimit_rejections_total + tests.
+- B4 Deploy (DevOps): ServiceMonitor + dashboard ConfigMap + NetworkPolicy from ns monitoring; chart OTLP env; Alloy change in the Nuzul repo; docs; VERIFY + PR.
+
+### [2026-12-22 10:40] [EXECUTE] — 6.3 Batch 1 done (tracing wiring)
+- HANDOFF: Scrum Master → Backend Dev. Context: plan confirmed ("start" = Nuzul Alloy change as its own PR). Need: B1. Constraints: Nuzul Boot 4 pattern, no payloads in spans.
+- pom: micrometer-registry-prometheus, spring-boot-starter-opentelemetry (+ -test, opentelemetry-sdk-testing). yml: Kafka template + listener observation, prometheus exposed, OTLP metrics push off, sampling TRACING_SAMPLE, tag application=hdra-api.
+- Mongo: driver 5.8 native Micrometer observation via MongoClientSettingsBuilderCustomizer (Boot 4 wires none), command payload tracing off (MongoTracingConfigTest).
+- KafkaMessagePublisher: ContextSnapshot wraps each worker task (test red → green). SecurityConfig: GET /actuator/prometheus anonymous (Ingress never routes /actuator); HdraApiApplicationIT +1 with @AutoConfigureMetrics. All green.
+
+### [2026-12-22 10:55] [EXECUTE] — 6.3 Batch 2 dispatched
+- HANDOFF: Orchestrator → cts:implementer (backend-dev), brief B2: ws.send observation, traceparent in NodePayload (backward compatible), ws.push continued on the receiving node, ObservationPredicate (actuator, scheduled, Lettuce, parentless Mongo/security), TraceContinuityIT on two nodes (no text/ids in attributes).
+- [2026-12-22 11:35] Implementer report: done. ObservationConfig (trafficOnly predicate, 10 unit tests), ws.send observation in GatewayHandler (outcome tag only), NodePayload.traceparent (+@JsonIgnoreProperties, null when untraced), TraceParents (Tracer+Propagator), ws.push ReceiverContext observation in LocalPush (CONSUMER), TraceContinuityIT 3/3; CrossNodeDeliveryIT+LiveDeliveryIT+GatewayIT 37/37. Spec review dispatched.
+- [2026-12-22 11:55] Spec review PASS (3 non-blocking). Fixed inline: IT forbids conversationId in spans; Mongo span identified by db.system.name=mongodb (TraceContinuityIT 3/3). Direct-parent check left as is (descendant proof enough). Quality review dispatched.
+- [2026-12-22 12:20] Quality review PASS (4 low, all fixed inline): ws.send tagged outcome=ERROR on unexpected failure (test red → green); ObservationConfig javadoc corrected (parent is set before the predicate runs); LocalPushTest malformed traceparent still pushes; TraceContinuityIT clears EXPORTERS in @AfterAll. Reviewer probed garbage/oversized traceparents against the real libs: no throw, no scope leak.
+### [2026-12-22 12:20] [EXECUTE] — 6.3 Batch 2 done (one trace per message across nodes)
+
+### [2026-12-22 13:52] [EXECUTE] — 6.3 Batch 3 dispatched
+- HANDOFF: Orchestrator → cts:implementer (backend-dev), brief B3: ws_connections, msg_ack_latency, msg_delivery_latency (createdAt → push, not the Kafka timestamp: no wire change), fanout_lag, sync_gap_repairs_total, ratelimit_rejections_total{scope}. No ids in tags.
+- [2026-12-22 14:19] Implementer report: done, six metrics (8 fixed buckets per timer, only tag is scope). Spec review PASS (4 low), quality review PASS (3 low). Fixed inline: LocalPushTest partly reachable payload + DELETE timed; Javadoc says queued/handed over, not written. Left: ack timed on a closing socket (racy to fix, negligible), resend and repeated-page tests.
+- Tests: unit suite green (Tests run: 543), HdraApiApplicationIT + GatewayIT 25/25, CrossNodeDeliveryIT + DeleteFanoutIT + TraceContinuityIT 15/15 (real Kafka reaches the new listener signature).
+- For B4: the delivery panel must say queueing behind a slow client is not included.
+### [2026-12-22 14:19] [EXECUTE] — 6.3 Batch 3 done (six design metrics)
+
+### [2026-12-22 14:20] [EXECUTE] — 6.3 Batch 4 started (owner: "go ahead with batch 4", incl. push and both PRs once checks pass)
+- HANDOFF: Backend Dev → DevOps. Context: B1–B3 done (9b5a466). Need: ServiceMonitor, dashboard ConfigMap, NetworkPolicy from ns monitoring, OTLP env in the chart; Alloy change in Nuzul from its own worktree; docs. Constraints: OTLP off unless endpoint set, metrics scraped in-cluster only, no ids or bodies.
+- [2026-12-22 14:24] B4 chart: templates/monitoring.yaml (ServiceMonitor, dashboard ConfigMap), API NetworkPolicy admits ns monitoring when monitoring.enabled, OTLP endpoint + 0.1 sampling in values-prod; docs (deploy README, devops, security §9, system design, .env.example). Checks: validate.sh green (prod 15/15 with the CRD schema), Trivy config 0 HIGH+, 22 dashboard queries parse (promtool), default render unchanged.
+- [2026-12-22 14:24] Nuzul: branch feature/hdra-observability in its own worktree (Alloy tails ns hdra; README). alloy validate OK, kubeconform 25/25. Not pushed yet.
+- [2026-12-22 15:03] [VERIFY] — 6.3 pass (see issues.md). Tomcat overridden to 11.0.29 for CVE-2026-118028; Nuzul's main has the same Boot 4.1.2 and needs it too.

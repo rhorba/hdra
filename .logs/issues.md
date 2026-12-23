@@ -286,3 +286,9 @@
 
 ### [2026-12-21 14:40] CI red on PR #29 — Checkov CKV_AWS_259
 - terraform job: HSTS response header policy lacked `preload`. Fix: `preload = true` (harmless on *.cloudfront.net; only matters if a domain is submitted to the preload list). terraform test 10/10 still pass. Other jobs at the time: deploy, web, security pass.
+
+### [2026-12-22 15:03] [VERIFY] — story 6.3 OTel tracing, six design metrics, dashboard, chart wiring
+- Tests: API 904 passed / 0 failed (543 unit, 361 IT) on Tomcat 11.0.29; web 264/264, lint clean; validate.sh green; 22 dashboard queries parse (dashboard not yet seen with live data)
+- Security: pass. Trivy fs found CVE-2026-118028 (critical, tomcat-embed-core 11.0.27 from Boot 4.1.2, RewriteValve, unused here): fixed with tomcat.version 11.0.29, rescan clean. No secrets. Trivy config 0 HIGH+. /actuator/prometheus is anonymous GET, in-cluster only (security doc §9); no ids or content in tags or spans
+- Status: pass
+- Note: Surefire logged once "kill self fork JVM, 30 s after System.exit(0)" after the IT run (all results already in, build green): a slow JVM shutdown to watch, not investigated.

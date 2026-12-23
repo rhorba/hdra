@@ -163,3 +163,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-21 12:20] DECISION — 6.2 approach: Balanced
 - Options: 🟢 S3 + IAM + mongodump, no CloudFront / 🟡 + CloudFront OAC + trusted key group, app signs views when CDN_BASE_URL set / 🔴 + KMS, CRR, OIDC plan role, WAF
 - Chosen: 🟡 (owner). Terraform tested offline (mock providers); apply is a later owner step.
+
+### [2026-12-22 09:30] [BRAINSTORM] — story 6.3 approach
+- Chosen: 🟡 Balanced. Nuzul pattern (starter, prometheus endpoint, Kafka observation, ServiceMonitor) + one trace per message WS send → Mongo → Kafka (context across publish worker) → fan-out → Redis pub/sub (traceparent in payload) → push; the 6 design metrics; dashboard JSON in the chart; Alloy/NetworkPolicy for hdra ns; IT asserting shared traceId across Kafka and cross-node.
+- Rejected: 🟢 (trace breaks at worker thread, no design metrics); 🔴 (alerts, exemplars, local stack, tail sampling: YAGNI for now).

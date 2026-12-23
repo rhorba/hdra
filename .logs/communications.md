@@ -114,3 +114,9 @@
 - Shared infra exists only as Nuzul manifests (nothing applied to a cluster yet): nuzul-redis (no password; NetworkPolicy admits only Nuzul API pods), Strimzi Kafka `nuzul` plain 9092 (no auth/TLS), Keycloak `nuzul-keycloak` at auth.nuzul.example. Sharing needs changes in the Nuzul repo (NetworkPolicies, hdra realm import). Nuzul has uncommitted work in progress: do not edit it without the owner.
 - Pattern to follow: ../nuzul/deploy (helm/, platform/, argocd/ app of apps, validate.sh, CI job deploy with helm lint + kubeconform + Trivy config).
 - Env vars for prod (rule 10): domain(s), OIDC issuer, AI provider/key, AWS keys (6.2), master key: secrets created by hand in the cluster, never given to Claude.
+
+### [2026-12-22 09:20] [UNDERSTAND] — story 6.3 OTel traces through Kafka + Grafana dashboard
+- Track: Standard (API + chart + dashboards; DevOps + Backend; no auth/data migration). Owner said "lets cook" = continue.
+- Found: Hdra has actuator only, no tracing, no prometheus endpoint, none of the 6 design metrics (system design §Observability). Nuzul 6.3 already runs Tempo + Loki + Alloy (OTLP :4318) + Grafana sidecar dashboards in ns monitoring, and has the Boot 4 pattern (spring-boot-starter-opentelemetry, OTLP off unless endpoint env set, template observation for traceparent).
+- Hdra gaps: KafkaMessagePublisher hands off to a worker thread (context lost); last hop is Redis pub/sub node:{id} (no headers); raw WebSocket frames have no observation.
+- Env vars: MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT (chart value, unset locally). No secrets.

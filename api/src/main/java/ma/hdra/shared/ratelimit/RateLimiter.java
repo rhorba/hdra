@@ -35,6 +35,8 @@ import org.springframework.beans.factory.DisposableBean;
  *
  * <p>Local buckets are swept like story 1.4's: only those back to full capacity are dropped, since a full bucket behaves
  * exactly like a new one.
+ *
+ * <p>Story 6.3: {@code ratelimit.rejections} counts denied requests by scope only, whoever judged them.
  */
 public class RateLimiter implements DisposableBean {
 
@@ -64,6 +66,9 @@ public class RateLimiter implements DisposableBean {
     private final RemoteBuckets remote;
     private final Map<String, LocalBucket> local = new ConcurrentHashMap<>();
     private final Counter fallbacks;
+    /** By scope, all registered at startup so each series exists at 0. */
+    private final Map<String, Counter> rejections;
+
     private final LongSupplier nanoTime;
     private final AtomicLong nextWarnAt;
     private final AtomicInteger failuresInARow = new AtomicInteger();
@@ -83,6 +88,13 @@ public class RateLimiter implements DisposableBean {
         this.fallbacks = Counter.builder("hdra.ratelimit.fallback")
                 .description("Rate-limit checks judged on this node because Redis failed")
                 .register(meters);
+        this.rejections = scopes.keySet().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        scope -> scope,
+                        scope -> Counter.builder("ratelimit.rejections")
+                                .description("Requests denied by a rate limit, by Redis or by this node's fallback")
+                                .tag("scope", scope)
+                                .register(meters)));
         this.nanoTime = nanoTime;
         long now = nanoTime.getAsLong();
         this.nextWarnAt = new AtomicLong(now);
@@ -109,9 +121,11 @@ public class RateLimiter implements DisposableBean {
                     .bucket()
                     .tryConsumeAndReturnRemaining(1);
         }
-        return probe.isConsumed()
-                ? Decision.ALLOWED
-                : new Decision(false, Duration.ofNanos(Math.max(1, probe.getNanosToWaitForRefill())));
+        if (probe.isConsumed()) {
+            return Decision.ALLOWED;
+        }
+        rejections.get(scope).increment();
+        return new Decision(false, Duration.ofNanos(Math.max(1, probe.getNanosToWaitForRefill())));
     }
 
     /** Whether {@code hdra.rate-limits.<scope>} is configured. */

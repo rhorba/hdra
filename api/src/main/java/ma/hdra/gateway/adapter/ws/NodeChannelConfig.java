@@ -1,9 +1,12 @@
 package ma.hdra.gateway.adapter.ws;
 
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.support.TaskExecutorAdapter;
@@ -27,6 +30,13 @@ class NodeChannelConfig {
     ExecutorService nodeChannelWorker() {
         return Executors.newSingleThreadExecutor(
                 Thread.ofVirtual().name("node-channel").factory());
+    }
+
+    /** Story 6.3: no-ops when tracing is not wired, so the payload then carries no traceparent. */
+    @Bean
+    TraceParents traceParents(ObjectProvider<Tracer> tracer, ObjectProvider<Propagator> propagator) {
+        return new TraceParents(
+                tracer.getIfAvailable(() -> Tracer.NOOP), propagator.getIfAvailable(() -> Propagator.NOOP));
     }
 
     @Bean

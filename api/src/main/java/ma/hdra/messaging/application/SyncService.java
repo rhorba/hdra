@@ -1,5 +1,7 @@
 package ma.hdra.messaging.application;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,6 +19,9 @@ import org.springframework.stereotype.Service;
  * <p>Membership comes from the caller's own conversation list, never from the request: a cursor for a conversation the
  * caller is not in, or one that does not exist or is malformed, is ignored, so the answer is the same as without it
  * (security doc §1). A cursor below the caller's join point is raised to it (database doc §3.6).
+ *
+ * <p>Story 6.3: {@code sync.gap.repairs} counts the conversations whose cursor was behind and got messages. A reconnect
+ * catch-up and a seq gap ask the same question here, so it counts both, and each further page of a long catch-up too.
  */
 @Service
 public class SyncService {
@@ -51,11 +56,17 @@ public class SyncService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final BodyCipher cipher;
+    private final Counter repairs;
 
-    SyncService(ConversationRepository conversations, MessageRepository messages, BodyCipher cipher) {
+    SyncService(
+            ConversationRepository conversations, MessageRepository messages, BodyCipher cipher, MeterRegistry meters) {
         this.conversations = conversations;
         this.messages = messages;
         this.cipher = cipher;
+        this.repairs = Counter.builder("sync.gap.repairs")
+                .description("Conversations a sync returned messages for behind the client's cursor;"
+                        + " a reconnect catch-up and a seq gap look the same")
+                .register(meters);
     }
 
     /** @param cursors conversation id → the highest seq the client holds; checked by the web adapter (≥ 0) */
@@ -65,6 +76,7 @@ public class SyncService {
         boolean hasMore = false;
         int budget = MAX_PER_RESPONSE;
         int readStateOnly = 0;
+        int repaired = 0;
         for (var view : conversations.findSyncViews(me, MAX_CONVERSATIONS)) {
             var mine = view.members().stream()
                     .filter(m -> m.userId().equals(me))
@@ -100,9 +112,13 @@ public class SyncService {
                 budget -= sent.size();
                 hasMore |= more;
             }
+            if (cursor != null && !sent.isEmpty()) {
+                repaired++;
+            }
             result.add(
                     new ConversationSync(view.id(), view.lastSeq(), sent, more, readState(me, mine, view.members())));
         }
+        repairs.increment(repaired);
         return new Result(result, hasMore);
     }
 

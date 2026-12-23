@@ -162,6 +162,14 @@ ingress:
     # Created by cert-manager (annotations) or by hand
     secretName: hdra-tls
 
+# Story 6.3: ServiceMonitor and dashboard ConfigMap (templates/monitoring.yaml). Needs the prometheus-operator CRDs
+# (Nuzul's kube-prometheus-stack): off unless they exist.
+monitoring:
+  enabled: false
+  # Where Prometheus runs: the NetworkPolicy lets it reach the API's /actuator/prometheus
+  namespace: monitoring
+  scrapeInterval: 30s
+
 networkPolicy:
   enabled: true
   # Namespace of the ingress controller allowed to reach the pods (Traefik runs in kube-system on k3s)

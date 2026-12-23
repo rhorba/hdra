@@ -7,6 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Validation;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,7 +37,7 @@ class GatewayHandlerAuthTest {
     static final String AUTH = "{\"type\":\"auth\",\"accessToken\":\"t0k\",\"deviceId\":\"phone\"}";
 
     final RouteTable routes = mock(RouteTable.class);
-    final SessionRegistry registry = new SessionRegistry();
+    final SessionRegistry registry = new SessionRegistry(new SimpleMeterRegistry());
     final WebSocketSession session = mock(WebSocketSession.class);
     GatewayHandler handler;
 
@@ -68,7 +70,9 @@ class GatewayHandlerAuthTest {
                         Duration.ofSeconds(60),
                         Duration.ofSeconds(60),
                         5,
-                        Duration.ofSeconds(1)));
+                        Duration.ofSeconds(1)),
+                ObservationRegistry.NOOP,
+                new SimpleMeterRegistry());
         handler.afterConnectionEstablished(session);
     }
 

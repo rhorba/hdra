@@ -23,6 +23,14 @@ Deployment (story 6.1): `deploy/` — Helm chart `helm/hdra`, `platform/mongo.ya
 by hand), `validate.sh` = CI job `deploy`. Images go to GHCR as `:<sha>` and `:latest` from `main` (amd64 + arm64);
 `values-prod.yaml` pins a SHA, bumped by PR (no bot commit). Runbook: `deploy/README.md`.
 
+## Observability (story 6.3)
+Nuzul's stack, shared (kube-prometheus-stack, Loki, Tempo, Alloy in namespace `monitoring`); Hdra adds no pod.
+- **Metrics**: ServiceMonitor on the API (30 s). The six design metrics plus Boot's own; tags never hold ids or content.
+- **Traces**: OTLP → Alloy → Tempo, 10 % sampled in production. One trace runs from the WebSocket send to the push on another node.
+- **Logs**: Alloy → Loki, 7 days; `traceId` links a line to its trace.
+- **Dashboard** `hdra-api.json` in the chart, against the targets (ack p99 200 ms, delivery p99 500 ms). Delivery ends when the frame
+  is handed to the socket, so queueing behind a slow client does not show. No alert rules yet.
+
 ## AWS (Terraform, story 6.2)
 `infra/terraform/`: root `bootstrap` (state bucket `hdra-tfstate-<suffix>`, KMS-encrypted, applied once with local state) and root `aws`
 (remote state in that bucket, `use_lockfile`). Region eu-west-3. Runbook: `infra/terraform/README.md`; wiring into the cluster: `deploy/README.md`.
@@ -54,6 +62,7 @@ HDRA_WEB_CDN_ORIGIN (web image, optional: the CDN origin added to the CSP img-sr
 Backup CronJob (Secrets, not app env): hdra-mongo backup-username/backup-password; hdra-backup bucket, aws-access-key-id, aws-secret-access-key
 AI_PROVIDER (anthropic|openai|ollama), AI_API_KEY, AI_MODEL
 APP_CORS_ORIGIN
+MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT (optional: unset exports no traces), TRACING_SAMPLE (0 to 1, default 1.0; prod 0.1. Story 6.3)
 SONAR_TOKEN (CI secret)
 ```
 Local dev needs none of the real values. Needed later: an **AI provider key** (Sprint 5, or use Ollama) and the AWS account (Sprint 4/6).

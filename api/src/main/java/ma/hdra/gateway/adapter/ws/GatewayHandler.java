@@ -1,5 +1,10 @@
 package ma.hdra.gateway.adapter.ws;
 
+import io.micrometer.core.instrument.Clock;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +58,29 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     /** Story 4.3: the user already has the maximum of other live devices; the client retries with backoff. */
     static final CloseStatus TOO_MANY_CONNECTIONS = new CloseStatus(4429, "too many connections");
 
+    /**
+     * Story 6.3: one {@code send} frame, the root of the message's trace (its Mongo commands and the Kafka produce run
+     * inside it). Tagged with {@link #OUTCOME} only: never ids or content.
+     */
+    static final String SEND_OBSERVATION = "ws.send";
+
+    /** {@code ack}, a rejection reason, {@code RATE_LIMITED}, {@code UNAVAILABLE} or {@code INVALID}. */
+    static final String OUTCOME = "outcome";
+
+    private static final String ACK = "ack";
+
+    /** Story 6.3: around the 200 ms p99 target (system design, latency), fine enough for a p95/p99; 5 s is an outage. */
+    private static final Duration[] ACK_BUCKETS = {
+        Duration.ofMillis(10),
+        Duration.ofMillis(25),
+        Duration.ofMillis(50),
+        Duration.ofMillis(100),
+        Duration.ofMillis(200),
+        Duration.ofMillis(400),
+        Duration.ofSeconds(1),
+        Duration.ofSeconds(5)
+    };
+
     private static final Logger log = LoggerFactory.getLogger(GatewayHandler.class);
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_LIMIT_BYTES = 512 * 1024;
@@ -82,6 +110,9 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     private final RouteTable routes;
     private final UserDirectory users;
     private final Duration authDeadline;
+    private final ObservationRegistry observations;
+    private final Clock clock;
+    private final Timer ackLatency;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     /** Story 6.1: set once by {@link #drain}; never cleared, since the pod is going away. */
     private volatile boolean draining;
@@ -99,7 +130,9 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
             SendRateLimiter rateLimiter,
             RouteTable routes,
             UserDirectory users,
-            GatewayProperties properties) {
+            GatewayProperties properties,
+            ObservationRegistry observations,
+            MeterRegistry meters) {
         this.codec = codec;
         this.registry = registry;
         this.jwtDecoder = jwtDecoder;
@@ -110,6 +143,12 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         this.routes = routes;
         this.users = users;
         this.authDeadline = properties.authDeadline();
+        this.observations = observations;
+        this.clock = meters.config().clock();
+        this.ackLatency = Timer.builder("msg.ack.latency")
+                .description("From receiving a send frame to sending its ack; acked sends only")
+                .serviceLevelObjectives(ACK_BUCKETS)
+                .register(meters);
         // A cancelled expiry timer would otherwise pin its closed socket in memory until the token expires.
         timers.setRemoveOnCancelPolicy(true);
     }
@@ -231,17 +270,33 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
     /**
      * Story 1.4: rate limit → {@link MessageSender} (seq, membership, dedupe, encryption, and for IMAGE the stored
      * object, story 4.1) → ack or error. Fields that do not fit the message type answer INVALID for that message.
+     * Story 6.3: all of it inside {@link #SEND_OBSERVATION}, on this thread, so the store's spans are its children;
+     * {@code msg.ack.latency} times the ones whose ack was sent.
      */
     private void handleSend(Connection conn, ClientFrame.Send frame) {
+        long started = clock.monotonicTime();
+        var observation = Observation.start(SEND_OBSERVATION, observations);
+        try (var ignored = observation.openScope()) {
+            observation.lowCardinalityKeyValue(OUTCOME, answerSend(conn, frame, started));
+        } catch (RuntimeException e) {
+            // Every ws.send series needs the same tag keys, or Prometheus drops the one that lacks it
+            observation.lowCardinalityKeyValue(OUTCOME, "ERROR");
+            observation.error(e);
+            throw e;
+        } finally {
+            observation.stop();
+        }
+    }
+
+    /** @return the outcome, for {@link #OUTCOME} */
+    private String answerSend(Connection conn, ClientFrame.Send frame, long started) {
         var userId = userIdOf(conn);
         if (!rateLimiter.tryAcquire(userId)) {
-            send(conn, new ServerFrame.Error(frame.clientMsgId(), "RATE_LIMITED"));
-            return;
+            return error(conn, frame, "RATE_LIMITED");
         }
         var content = frame.content();
         if (content.isEmpty()) {
-            send(conn, new ServerFrame.Error(frame.clientMsgId(), MessageSender.Reason.INVALID.name()));
-            return;
+            return error(conn, frame, MessageSender.Reason.INVALID.name());
         }
         MessageSender.Result result;
         try {
@@ -250,21 +305,27 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
         } catch (RuntimeException e) {
             // Storage trouble: the client keeps the message in its outbox and retries; the clientMsgId makes that safe.
             log.warn("send failed: {}", e.getClass().getSimpleName());
-            send(conn, new ServerFrame.Error(frame.clientMsgId(), "UNAVAILABLE"));
-            return;
+            return error(conn, frame, "UNAVAILABLE");
         }
-        switch (result) {
-            case MessageSender.Result.Ack ack ->
-                send(
+        return switch (result) {
+            case MessageSender.Result.Ack ack -> {
+                var sent = send(
                         conn,
                         new ServerFrame.Ack(
                                 frame.clientMsgId(), ack.seq(), ack.serverTs().toEpochMilli()));
+                if (sent) {
+                    ackLatency.record(clock.monotonicTime() - started, TimeUnit.NANOSECONDS);
+                }
+                yield ACK;
+            }
             case MessageSender.Result.Rejected rejected ->
-                send(
-                        conn,
-                        new ServerFrame.Error(
-                                frame.clientMsgId(), rejected.reason().name()));
-        }
+                error(conn, frame, rejected.reason().name());
+        };
+    }
+
+    private String error(Connection conn, ClientFrame.Send frame, String code) {
+        send(conn, new ServerFrame.Error(frame.clientMsgId(), code));
+        return code;
     }
 
     /** Story 2.2: no reply either way; on storage trouble the client's next receipt or sync carries the cursor. */
@@ -432,12 +493,18 @@ class GatewayHandler extends TextWebSocketHandler implements DisposableBean {
                 TimeUnit.MILLISECONDS);
     }
 
-    private void send(Connection conn, ServerFrame frame) {
+    /**
+     * @return false when the write failed, which closes the socket; true does not prove it was written, since a socket
+     *     already closing drops it silently
+     */
+    private boolean send(Connection conn, ServerFrame frame) {
         try {
             conn.socket.sendMessage(new TextMessage(codec.encode(frame)));
+            return true;
         } catch (IOException | IllegalStateException | SessionLimitExceededException e) {
             log.debug("send failed: {}", e.getClass().getSimpleName());
             close(conn.socket, CloseStatus.SESSION_NOT_RELIABLE);
+            return false;
         }
     }
 

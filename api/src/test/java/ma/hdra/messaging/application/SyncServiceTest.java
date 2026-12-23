@@ -2,6 +2,7 @@ package ma.hdra.messaging.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,7 +35,8 @@ class SyncServiceTest {
     /** Story 4.4: seqs stored as something other than a plain TEXT message. */
     final Map<Long, Message> special = new HashMap<>();
 
-    final SyncService sync = new SyncService(new FakeConversations(), new FakeMessages(), new FakeCipher());
+    final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    final SyncService sync = new SyncService(new FakeConversations(), new FakeMessages(), new FakeCipher(), meters);
 
     @Test
     void returnsTheMessagesAfterTheCursorOldestFirstWithTheReadState() {
@@ -253,6 +255,41 @@ class SyncServiceTest {
         conversation(3, cursors("youssef", 0, null, null), cursors("salma", 0, null, null));
 
         assertThat(sync.sync(ME, Map.of()).conversations()).isEmpty();
+    }
+
+    // ---- story 6.3: sync.gap.repairs ----
+
+    @Test
+    void eachConversationWithMessagesBehindTheClientsCursorIsOneRepair() {
+        var one = conversation(5, cursors(ME, 0, null, null), cursors("youssef", 0, null, null));
+        var two = conversation(9, cursors(ME, 0, null, null), cursors("youssef", 0, null, null));
+        assertThat(repairs()).isZero();
+
+        sync.sync(ME, Map.of(one, 2L, two, 0L));
+
+        assertThat(repairs()).as("per conversation, not per message").isEqualTo(2);
+        assertThat(meters.get("sync.gap.repairs").counter().getId().getTags()).isEmpty();
+    }
+
+    @Test
+    void withoutACursorOrWithoutMessagesNothingWasRepaired() {
+        var quiet = conversation(4, cursors(ME, 0, null, null), cursors("youssef", 0, 4L, 4L));
+        var neverStored = conversation(5, cursors(ME, 0, null, null), cursors("youssef", 0, null, null));
+        stored.get(neverStored).remove(5L); // seq assigned, never stored: nothing comes back
+        conversation(3, cursors(ME, 0, null, null), cursors("youssef", 0, null, null)); // no cursor sent
+        var cursors = new HashMap<String, Long>();
+        cursors.put(quiet, 4L);
+        cursors.put(neverStored, 4L);
+        cursors.put("not-an-id", 0L);
+        cursors.put(new ObjectId().toHexString(), 0L);
+
+        assertThat(sync.sync(ME, cursors).conversations()).hasSize(3);
+
+        assertThat(repairs()).isZero();
+    }
+
+    private double repairs() {
+        return meters.get("sync.gap.repairs").counter().count();
     }
 
     // ---- fixtures ----

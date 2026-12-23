@@ -10,10 +10,13 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.context.ContextRegistry;
+import io.micrometer.context.ThreadLocalAccessor;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import ma.hdra.messaging.MessageStored;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -89,6 +92,56 @@ class KafkaMessagePublisherTest {
                 })
                 .doesNotThrowAnyException();
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+    }
+
+    /**
+     * Story 6.3: the send runs on the publish worker, yet keeps the caller's context (the tracing scope, so the Kafka
+     * producer span is a child of the WebSocket send). Checked with a plain thread local registered like the tracing
+     * one, through the same {@link ContextRegistry}.
+     */
+    @Test
+    void theSendSeesTheCallersContext() {
+        var seen = new AtomicReference<String>();
+        when(kafka.send(anyString(), anyString(), anyString())).thenAnswer(call -> {
+            seen.set(CALLER.get());
+            return new CompletableFuture<>();
+        });
+
+        CALLER.set("ws.send");
+        try {
+            publisher.publish(event(1));
+        } finally {
+            CALLER.remove();
+        }
+
+        verify(kafka, timeout(2_000)).send(anyString(), anyString(), anyString());
+        assertThat(seen).hasValue("ws.send");
+    }
+
+    static final ThreadLocal<String> CALLER = new ThreadLocal<>();
+
+    static {
+        ContextRegistry.getInstance().registerThreadLocalAccessor(new ThreadLocalAccessor<String>() {
+            @Override
+            public Object key() {
+                return "test.caller";
+            }
+
+            @Override
+            public String getValue() {
+                return CALLER.get();
+            }
+
+            @Override
+            public void setValue(String value) {
+                CALLER.set(value);
+            }
+
+            @Override
+            public void setValue() {
+                CALLER.remove();
+            }
+        });
     }
 
     private static MessageStored event(long seq) {

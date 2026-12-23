@@ -15,7 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Routes → devices grouped by node → one PUBLISH per node (ADR-4). Every node, this one included, receives its share
- * on its own channel, so there is one delivery path to test and to reason about.
+ * on its own channel, so there is one delivery path to test and to reason about. Story 6.3: each payload carries the
+ * current trace, so the push on the receiving node continues it.
  */
 @Component
 class RedisLiveDelivery implements LiveDelivery {
@@ -28,11 +29,13 @@ class RedisLiveDelivery implements LiveDelivery {
     private final RouteTable routes;
     private final StringRedisTemplate redis;
     private final JsonMapper json;
+    private final TraceParents traceParents;
 
-    RedisLiveDelivery(RouteTable routes, StringRedisTemplate redis, JsonMapper json) {
+    RedisLiveDelivery(RouteTable routes, StringRedisTemplate redis, JsonMapper json, TraceParents traceParents) {
         this.routes = routes;
         this.redis = redis;
         this.json = json;
+        this.traceParents = traceParents;
     }
 
     @Override
@@ -70,6 +73,6 @@ class RedisLiveDelivery implements LiveDelivery {
     }
 
     private void publish(String nodeId, NodePayload payload) {
-        redis.convertAndSend(channel(nodeId), json.writeValueAsString(payload));
+        redis.convertAndSend(channel(nodeId), json.writeValueAsString(payload.traced(traceParents.current())));
     }
 }
