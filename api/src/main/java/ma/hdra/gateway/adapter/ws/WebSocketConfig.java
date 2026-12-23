@@ -15,6 +15,12 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @EnableConfigurationProperties(GatewayProperties.class)
 class WebSocketConfig implements WebSocketConfigurer, ServletContextAware {
 
+    /**
+     * The protocol is text only: any binary frame closes the socket. Tomcat allocates this buffer in full for every
+     * socket, so 16 KB here cost 32 MB of heap at 2 000 idle sockets (story 6.4).
+     */
+    private static final int MAX_BINARY_BYTES = 1024;
+
     private final GatewayHandler handler;
     private final GatewayProperties properties;
 
@@ -30,7 +36,7 @@ class WebSocketConfig implements WebSocketConfigurer, ServletContextAware {
     }
 
     /**
-     * The container refuses frames over 16 KB with close code 1009 before any parsing happens. Done here rather
+     * The container refuses text frames over 16 KB (binary: 1 KB) with close code 1009 before any parsing happens. Done here rather
      * than with {@code ServletServerContainerFactoryBean}, which fails the context when there is no real container
      * (MockMvc tests); with no container there are no sockets to limit.
      */
@@ -38,7 +44,7 @@ class WebSocketConfig implements WebSocketConfigurer, ServletContextAware {
     public void setServletContext(ServletContext servletContext) {
         if (servletContext.getAttribute(ServerContainer.class.getName()) instanceof ServerContainer container) {
             container.setDefaultMaxTextMessageBufferSize(FrameCodec.MAX_FRAME_BYTES);
-            container.setDefaultMaxBinaryMessageBufferSize(FrameCodec.MAX_FRAME_BYTES);
+            container.setDefaultMaxBinaryMessageBufferSize(MAX_BINARY_BYTES);
             container.setDefaultMaxSessionIdleTimeout(properties.idleTimeout().toMillis());
         }
     }

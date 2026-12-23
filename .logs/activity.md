@@ -932,3 +932,13 @@
 ### [2026-12-23 13:25] [EXECUTE] — 6.4 fan-out change: full suite green
 - 543 unit + 362 IT, 0 failures, all 38 IT classes, run in 4 parts one after the other (cache.maxSize=2) and their JaCoCo data combined: one whole run was stopped for low memory. Coverage check met.
 - Story VERIFY and push still to come: memory follow-up awaits the owner, report not written.
+
+### [2026-12-23] [PLAN] — 6.4 memory follow-up, confirmed by the owner (all three batches, incl. starting Docker, push and PR once checks pass)
+- B1: full load at 768 Mi with object counts and GC log. B2: binary WebSocket buffer 16 KB → 1 KB (test first), G1 + 1.5 GiB in chart and harness, full load again. B3: report, docs, VERIFY, push, PR, CI.
+- Limits: another cause in B1 goes back to the owner; target still missed → report highest passing load, no more tuning.
+- HANDOFF: Scrum Master → Test Architect. Context: Balanced chosen. Need: B1 measurement. Constraints: laptop memory, one heavy job at a time.
+
+### [2026-12-23 22:02] [EXECUTE] — 6.4 memory follow-up: B1 done, B2 nearly done
+- B1: heap cause proven (issues.md 21:40). B2: binary WebSocket buffer 1 KB (GatewayIT 23/23, new test red first), G1 + 1.5 GiB in chart and harness, dashboard text; full load and 200 msg/s measured.
+- Left in B2: run at 100 msg/s; memory request in values.yaml still 640Mi, to be raised from the measurements (1.31 GiB peak at 2 000 sockets).
+- Not run: full suite, coverage, security scan, validate.sh. Not verified, not pushed.

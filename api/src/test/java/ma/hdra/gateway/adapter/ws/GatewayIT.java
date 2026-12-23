@@ -31,6 +31,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -194,6 +195,29 @@ class GatewayIT {
         client.send("{\"type\":\"ping\",\"pad\":\"" + "x".repeat(FrameCodec.MAX_FRAME_BYTES) + "\"}");
 
         assertThat(client.closeStatus().getCode()).isEqualTo(CloseStatus.TOO_BIG_TO_PROCESS.getCode());
+    }
+
+    @Test
+    void acceptsATextFrameOfSixteenKilobytes() throws Exception {
+        var client = authenticated("carol", "web-2");
+        var frame = "{\"type\":\"ping\",\"pad\":\"\"}";
+
+        client.send(frame.replace("\"\"}", "\"" + "x".repeat(FrameCodec.MAX_FRAME_BYTES - frame.length()) + "\"}"));
+
+        assertThat(client.next()).isEqualTo("{\"type\":\"pong\"}");
+        client.close();
+    }
+
+    /** Story 6.4: Tomcat reserves the whole binary buffer per socket, so a frame type we never use gets a small one. */
+    @Test
+    void closesOnBinaryFramesAndKeepsNoLargeBufferForThem() throws Exception {
+        var small = authenticated("carol", "web-3");
+        small.session.sendMessage(new BinaryMessage(new byte[16]));
+        assertThat(small.closeStatus().getCode()).isEqualTo(CloseStatus.NOT_ACCEPTABLE.getCode());
+
+        var large = authenticated("carol", "web-4");
+        large.session.sendMessage(new BinaryMessage(new byte[2 * 1024]));
+        assertThat(large.closeStatus().getCode()).isEqualTo(CloseStatus.TOO_BIG_TO_PROCESS.getCode());
     }
 
     @Test

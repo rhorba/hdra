@@ -3,7 +3,8 @@
 #   (cd api && ./mvnw -q -DskipTests package jib:dockerBuild -Djib.to.image=hdra-api:local)
 #   load/run.sh                                        # 2 000 sockets, 1 000 msg/s, 2 min ramp, 5 min hold
 #   SOCKETS=20 RATE=10 RAMP=10 HOLD=20 load/run.sh     # smoke
-#   PROFILE=1 load/run.sh                              # also a JFR recording, load/.out/app.jfr
+#   PROFILE=1 load/run.sh                              # also a JFR recording with a heap histogram every 30 s
+#                                                      # (load/.out/jfr/) and the GC log (in app.log)
 # Exit code: k6's (0 = every threshold met). Results in load/.out/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,7 +12,7 @@ export SOCKETS="${SOCKETS:-2000}" RATE="${RATE:-1000}" RAMP="${RAMP:-120}" HOLD=
 HDRA_MASTER_KEY="$(openssl rand -base64 32)"
 export HDRA_MASTER_KEY
 export MSYS_NO_PATHCONV=1 MSYS2_ENV_CONV_EXCL=PROFILE_OPTS # Git Bash: keep /tmp a container path
-export PROFILE_OPTS="${PROFILE:+-XX:StartFlightRecording=filename=/tmp/app.jfr,settings=profile,dumponexit=true}"
+export PROFILE_OPTS="${PROFILE:+-XX:StartFlightRecording=filename=/tmp/app.jfr,settings=profile,dumponexit=true,jdk.ObjectCount#enabled=true,jdk.ObjectCount#period=30s -Xlog:gc*=info:stdout}"
 dc() { docker compose -f compose.yaml -f compose.load.yaml --profile app "$@"; }
 sampler=
 watchdog=
@@ -22,7 +23,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p load/.out
-rm -f load/.out/{k6.txt,stats.txt,prometheus.txt,app.log,app.jfr}
+rm -rf load/.out/{k6.txt,stats.txt,prometheus.txt,app.log,jfr}
 node load/tokens.mjs "$SOCKETS"
 dc up -d --wait mongo redis kafka seaweedfs jwks app
 port="$(dc port app 8080 | sed 's/.*://')"
@@ -57,6 +58,7 @@ if kill "$watchdog" 2>/dev/null; then scrape; fi
 dc logs --no-color app >load/.out/app.log 2>&1 || true
 if [ -n "${PROFILE:-}" ]; then
   dc stop app >/dev/null 2>&1 || true
-  dc cp app:/tmp/app.jfr load/.out/app.jfr || echo "no JFR recording"
+  # All of /tmp: a killed JVM writes no app.jfr, but its finished chunks are still in the JFR repository there.
+  dc cp app:/tmp load/.out/jfr || echo "no JFR recording"
 fi
 exit "$status"

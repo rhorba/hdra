@@ -324,3 +324,20 @@
 - 2 000 sockets / 1 000 msg/s, new build, 120 s ramp: collapsed during the ramp. App at 768/768 Mi, CPU stuck near one core, 0 acks for messages sent in the hold, all 2 000 sockets dropped; metrics endpoint did not answer.
 - Memory limit is the likely first wall at full load (old run: old gen full, GC 41-46%); what fills the heap still not proven.
 - Status: open, owner decides on memory
+
+### [2026-12-23 21:40] [ISSUE] — 6.4: heap cause proven (Batch 1)
+- Two runs at 768 Mi, 2 000 sockets, 30 s hold: collapsed again, 0 acks for messages sent in the hold. JVM picks SerialGC (container under 1 792 MB; 1.5 GiB would still get Serial). 72 full GCs in the first run.
+- Live heap (jcmd histograms) 150 MB before the ramp → 376 MB of 384 near its end: byte[] +107 MB, char[] +56 MB (32 KB text buffer per socket), virtual thread stacks +38 MB. Per-socket Tomcat buffers are the main growth, so B2 goes ahead as planned.
+- Also seen, not changed: spring-modulith-actuator/-runtime keep ArchUnit's model in the production heap (24 MB in its own classes, plus strings); /actuator/modulith has no user in the repo. Owner to decide.
+- Status: fix in progress
+
+### [2026-12-23 21:56] [ISSUE] — 6.4 full load after the memory fix: sockets hold, target still missed
+- 1.5 GiB, G1, 1 KB binary buffer; 2 000 sockets / 1 000 msg/s, 120 s ramp, 300 s hold: 0 dropped sockets, 0 refused, 0 misordered, GC overhead 1.8%, 1.31 GiB peak. Ack p99 139 s (median 79 s), 190 185 of 299 621 acked during the test, 0 live deliveries of messages sent in the hold.
+- Next bottleneck: Mongo pool 100 in use, 1 897 waiting. The fan-out shares that pool with sends; 5 "consumer poll timeout" warnings, only 4 507 messages fanned out. Laptop also busy (app 2-2.5 cores, Mongo 2.5-3 of 8), so the cluster's own limit is unknown.
+- Per the plan: no more tuning in 6.4; highest passing load is measured next.
+- Status: memory fixed; throughput open
+
+### [2026-12-23 22:01] [ISSUE] — 6.4: 2 000 sockets at 200 msg/s
+- 180 s ramp, 60 s hold: 11 974 sent, all acked and delivered, 0 lost, 0 dropped, in order. Ack p99 336 ms (median 55), delivery p99 5.88 s (median 1.19 s): both latency targets missed. No Mongo pool wait, GC 0.6%, so the fan-out lags on its own here.
+- 100 msg/s at 2 000 sockets not measured: run stopped, owner ended the session.
+- Status: open

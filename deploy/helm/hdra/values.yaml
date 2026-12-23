@@ -43,15 +43,16 @@ api:
   # server's graceful phase (15 s max); the grace period covers all three.
   preStopSleepSeconds: 10
   terminationGracePeriodSeconds: 45
-  # Nuzul's Spring Boot API OOM-killed at 512 Mi on startup (its story 6.4); Hdra's heap is smaller, so 768 Mi with
-  # half for the heap. Re-measure under the k6 test (story 6.4).
+  # Story 6.4 (docs/load-test-hdra.md): each socket holds about 75 KB of heap in Tomcat buffers, so 2 000 sockets filled
+  # the 384 MB heap of the former 768 Mi limit. Half of 1.5 Gi for the heap; the rest is metaspace, code and Netty.
+  # G1 is explicit: below 2 processors or 1 792 MB the JVM silently picks the single-threaded SerialGC.
   resources:
     requests:
       cpu: 200m
       memory: 640Mi
     limits:
-      memory: 768Mi
-  javaToolOptions: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
+      memory: 1536Mi
+  javaToolOptions: "-XX:+UseG1GC -XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
   # Plain settings (ConfigMap). Names are the env vars of api/src/main/resources/application.yml.
   env:
     # Nuzul's Redis, its own DB index (keys and channels are hdra-prefixed); Nuzul's Kafka, its own topic
