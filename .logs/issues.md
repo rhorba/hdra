@@ -317,3 +317,10 @@
 - Old build, warmed up 180 s: ack p99 232 ms (median 32), delivery p99 1.98 s (median 54 ms). New build not measured warm yet.
 - That run lost 400 live pushes: 14 939 fanned out, 14 539 handed to sockets, no listener retries. So lost after Kafka (route lookup, Redis pub/sub or node channel). Cause not proven, app.log of the run not kept. Messages are stored; client sync repairs the gap.
 - Status: open
+
+### [2026-12-23 14:10] [ISSUE] — 6.4: warmed-up A/B of fan-out concurrency, and the full load again
+- "Lost" 400 was the script: a pair's sockets opened 9 s apart, so early messages went to an absent peer. load/chat.js now starts a pair once both are online: 0 lost in both later runs, fanned out = delivered (14 930).
+- 100 msg/s, 180 s warm-up. Old (1 consumer): ack p99 232 / 338 ms, delivery p99 1.98 s / 469 ms. New (6 consumers): ack p99 167 / 412 ms, delivery p99 252 ms / 1.85 s. No difference can be claimed: spread within a build is larger than between builds.
+- 2 000 sockets / 1 000 msg/s, new build, 120 s ramp: collapsed during the ramp. App at 768/768 Mi, CPU stuck near one core, 0 acks for messages sent in the hold, all 2 000 sockets dropped; metrics endpoint did not answer.
+- Memory limit is the likely first wall at full load (old run: old gen full, GC 41-46%); what fills the heap still not proven.
+- Status: open, owner decides on memory

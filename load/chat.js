@@ -86,6 +86,15 @@ export default function (data) {
   const pending = new Map() // clientMsgId -> { at, measured, acked, delivered }
   for (const c of [lost, unacked, misordered, refused, dropped]) c.add(0)
 
+  // A pair starts talking once both are online: a message to an absent peer is left to sync and would count as lost.
+  const waiting = new Map() // pair -> the first peer's start
+  const whenPairOnline = (pair, start) => {
+    const peer = waiting.get(pair)
+    if (!peer) return waiting.set(pair, start)
+    start()
+    setTimeout(peer, EVERY_MS / 2)
+  }
+
   const settle = (id, m) => {
     if (m.acked && m.delivered) pending.delete(id)
   }
@@ -119,7 +128,9 @@ export default function (data) {
       const frame = JSON.parse(event.data)
       if (frame.type === 'authenticated') {
         timers.push(setInterval(() => ws.send('{"type":"ping"}'), 25000))
-        timers.push(setInterval(send, EVERY_MS))
+        whenPairOnline(Math.floor(i / 2), () => {
+          if (!closing && ws.readyState === 1) timers.push(setInterval(send, EVERY_MS))
+        })
         return
       }
       if (frame.type === 'error') {
@@ -165,8 +176,8 @@ export default function (data) {
 
   for (let k = 0; k < PER_VU; k++) {
     const i = (exec.vu.idInTest - 1) * PER_VU + k
-    // Spread over the ramp by user, not by VU, so sockets open and messages leave at an even pace.
-    const slot = (k * VUS + exec.vu.idInTest - 1) / SOCKETS
+    // Spread over the ramp by pair, not by VU, so sockets open and messages leave at an even pace.
+    const slot = (Math.floor(k / 2) * VUS + exec.vu.idInTest - 1) / (SOCKETS / 2)
     setTimeout(() => user(i), Math.max(0, data.start + slot * RAMP * 1000 - Date.now()))
   }
   setTimeout(() => {
