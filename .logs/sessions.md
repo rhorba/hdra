@@ -254,3 +254,14 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 
 ### [2026-12-22 13:44] SESSION_START — resume 6.3 Batch 3 after the Desktop move
 - Repo now lives in C:\Users\moham\Desktop\hdra (was OneDrive). The move split it; 297 files restored from git at fed5419, recordings and the last session note copied from the old folder, which is untouched. Owner approved the restore and continuing with B3.
+
+### [2026-12-22 15:14] SESSION_END — story 6.3 PR open and green
+- Done: repo and 14 other Desktop projects repaired after the OneDrive move; 6.3 B3 (six metrics) and B4 (ServiceMonitor, dashboard, NetworkPolicy, OTLP, docs); Tomcat 11.0.29. VERIFY pass (904 tests, line 96.5%). PR #30 green.
+- Next: owner merges Nuzul #39, then #40 (update from main, CI green), then Hdra #30; log [SHIP]; bump image tags; see the dashboard with live data. Then story 6.4 (k6).
+- Open: Checkov "Parsing errors: 1"; slow JVM exit after the IT run; JS projects on the Desktop need a fresh install of node_modules. This log commit is local only (not pushed, to avoid restarting CI).
+- Session closed by owner 2026-12-22 15:26. Pending owner OK: after Nuzul #39 merges, update #40 from main (conflicts only in .logs/issues.md and .logs/metrics.md: keep both sides), push, watch CI. Its worktree is in a temp folder (scratchpad/nuzul-alloy); if gone, run git worktree prune in nuzul and check the pushed branch out again.
+- Old OneDrive Desktop folder: keep until each project has been opened once.
+
+### [2026-12-23] SESSION_START — resume: 6.3 merges, then 6.4 (k6)
+- Hdra #30 open and green. Nuzul #39 red only on a SonarCloud 502 (tests passed): failed job re-run. Nuzul #40 red on CVE-2026-118028 (Tomcat 11.0.27); #39 carries the fix, so #40 needs main after #39 merges.
+- 6.4 UNDERSTAND (Standard): target 2 k sockets, 1 k msg/s, delivery p99 < 500 ms, ack p99 < 200 ms. 2 k users at 0.5 msg/s stay under the 120/min send limit, so limits need no change. The hdra realm has 4 users, 5 min tokens and no password grant, so test identities need a solution. k6 is not installed; Docker Desktop is stopped. BRAINSTORM options put to the owner.

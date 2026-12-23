@@ -900,3 +900,22 @@
 - [2026-12-22 14:24] B4 chart: templates/monitoring.yaml (ServiceMonitor, dashboard ConfigMap), API NetworkPolicy admits ns monitoring when monitoring.enabled, OTLP endpoint + 0.1 sampling in values-prod; docs (deploy README, devops, security §9, system design, .env.example). Checks: validate.sh green (prod 15/15 with the CRD schema), Trivy config 0 HIGH+, 22 dashboard queries parse (promtool), default render unchanged.
 - [2026-12-22 14:24] Nuzul: branch feature/hdra-observability in its own worktree (Alloy tails ns hdra; README). alloy validate OK, kubeconform 25/25. Not pushed yet.
 - [2026-12-22 15:03] [VERIFY] — 6.3 pass (see issues.md). Tomcat overridden to 11.0.29 for CVE-2026-118028; Nuzul's main has the same Boot 4.1.2 and needs it too.
+
+### [2026-12-22 15:14] CI_CHECK — PR #30 feature/6.3-otel-tracing
+- Status: GREEN (7/7 at 1e78e60). Awaiting owner merge.
+- Nuzul PR #40: RED on images (CVE-2026-118028, Tomcat 11.0.27, same on its main). Fix is already in Nuzul PR #39 (e96df2f): merge #39 first, then update #40 from main.
+
+### [2026-12-23] [PLAN] — 6.4 k6 load test (Simple), awaiting owner confirmation
+- B1 harness: compose.load.yaml (own project and volumes, test-only JWKS), token generator, k6 script. B2: smoke, one run at target, report, docs, VERIFY, PR.
+- HANDOFF: Scrum Master → Test Architect. Context: Simple chosen, no API code change. Need: harness + report. Constraints: one replica, 1:1 only, rate limits as in prod, no signing key in git.
+- Blocked before SHIP: CVE-2026-59414 (Spring Boot 4.1.2 → 4.1.3) in Hdra and Nuzul; bump put to the owner, not yet answered.
+
+### [2026-12-23] [EXECUTE] — Spring Boot 4.1.3 (CVE-2026-59414) and 6.4 Batch 1 started
+- Owner approved both plans. Nuzul #39 bump is being done by the owner's other Claude session; this session leaves the Nuzul tree alone.
+- Hdra: api/pom.xml 4.1.2 → 4.1.3, Tomcat pin 11.0.29 kept (Boot 4.1.3 brings 11.0.27). Tests wait for Nuzul's run to end (memory).
+- 6.4 B1 written, not run yet: compose.load.yaml (own project, no host infra ports, API at the chart's 768 Mi), load/tokens.mjs (key kept in memory only), load/chat.js (thresholds: ack p99 < 200 ms, delivery p99 < 500 ms, no lost/misordered), load/run.sh. Syntax and compose config checked.
+- Waiting: Nuzul's IT run leaves 0.6 GB free; Hdra verify, image build and smoke start after it.
+
+### [2026-12-23 10:06] [SHIP] — Story 6.3 OTel tracing, design metrics, dashboard
+- PR #30 merged by the owner at 09:01 UTC (0223573). Main CI red afterwards on CVE-2026-59414, fixed in its own PR (branch fix/spring-boot-4.1.3).
+- Nuzul #39 merged, main green incl. e2e; Nuzul #40 updated from main (1df6573), CI green, owner merges.
