@@ -292,3 +292,15 @@
 - Security: pass. Trivy fs found CVE-2026-118028 (critical, tomcat-embed-core 11.0.27 from Boot 4.1.2, RewriteValve, unused here): fixed with tomcat.version 11.0.29, rescan clean. No secrets. Trivy config 0 HIGH+. /actuator/prometheus is anonymous GET, in-cluster only (security doc §9); no ids or content in tags or spans
 - Status: pass
 - Note: Surefire logged once "kill self fork JVM, 30 s after System.exit(0)" after the IT run (all results already in, build green): a slow JVM shutdown to watch, not investigated.
+
+### [2026-12-23] [ISSUE] — Local verify stopped by low memory
+- Cause: each Spring test context starts its own Mongo/Kafka/Redis/SeaweedFS and the cache keeps them all (9 sets, about 36 containers), with an image build and Trivy beside it. Unit tests had passed (543); ITs gave no result.
+- Fix: run verify alone with JAVA_TOOL_OPTIONS="-Xmx1g -Dspring.test.context.cache.maxSize=3". No test skipped.
+- API image on Boot 4.1.3 / Tomcat 11.0.29: Trivy CRITICAL (fixable) clean, exit 0. Use the trivy-cache volume; without it the DB downloads run into the 5 min timeout.
+
+### [2026-12-23 10:06] [VERIFY] — Spring Boot 4.1.3 for CVE-2026-59414
+- Cause: Trivy CRITICAL in spring-boot-security 4.1.2 (EndpointRequest/PathRequest and trailing slashes). Neither matcher is used in api/src/main. PR #30 was merged (09:01 UTC) before the bump, so main is red on its security and images jobs.
+- Fix: spring-boot-starter-parent 4.1.3; tomcat.version=11.0.29 stays, because Boot 4.1.3 brings 11.0.27.
+- Tests: api verify 543 unit + 361 IT, 0 failures / 0 errors. Web unchanged. e2e runs in CI.
+- Security: pass — local Trivy scan of the amd64 Jib image, CRITICAL + ignore-unfixed, vulnerabilities only: 0 findings
+- Status: pass

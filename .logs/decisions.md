@@ -167,3 +167,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-22 09:30] [BRAINSTORM] — story 6.3 approach
 - Chosen: 🟡 Balanced. Nuzul pattern (starter, prometheus endpoint, Kafka observation, ServiceMonitor) + one trace per message WS send → Mongo → Kafka (context across publish worker) → fan-out → Redis pub/sub (traceparent in payload) → push; the 6 design metrics; dashboard JSON in the chart; Alloy/NetworkPolicy for hdra ns; IT asserting shared traceId across Kafka and cross-node.
 - Rejected: 🟢 (trace breaks at worker thread, no design metrics); 🔴 (alerts, exemplars, local stack, tail sampling: YAGNI for now).
+
+### [2026-12-23] [BRAINSTORM] — 6.4 k6 load test: SIMPLE
+- Decision (owner): one API replica, 1:1 chats, one run at the target (2 k sockets, 1 k msg/s), short report.
+- Not chosen: Balanced (two replicas, groups, ramp, CI smoke), Comprehensive (soak, replica kill, k3s).
