@@ -928,3 +928,7 @@
 - FanoutListener concurrency = hdra.kafka.partitions; CrossNodeDeliveryIT 8/8 (new parallel-order test, red first). load/run.sh PROFILE=1 adds a JFR recording.
 - Full verify: 543 unit pass, IT 361/362; the failure was the new test itself (send burst limit), fixed and class green. Clean full verify and coverage still to run: not verified, not pushed.
 - A/B at 100 msg/s with 180 s warm-up: stopped after 1 of 4 runs, laptop low on memory.
+
+### [2026-12-23 13:25] [EXECUTE] — 6.4 fan-out change: full suite green
+- 543 unit + 362 IT, 0 failures, all 38 IT classes, run in 4 parts one after the other (cache.maxSize=2) and their JaCoCo data combined: one whole run was stopped for low memory. Coverage check met.
+- Story VERIFY and push still to come: memory follow-up awaits the owner, report not written.
