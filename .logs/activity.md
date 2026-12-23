@@ -922,3 +922,9 @@
 
 ### [2026-12-23 10:28] [EXECUTE] — 6.4 harness done, smoke green, target missed
 - PR #31 (Boot 4.1.3) CI green 7/7, owner merges. 6.4 on local branch feature/6.4-k6-load-test, not pushed.
+
+### [2026-12-23 13:20] [EXECUTE] — 6.4 tuning option A (owner picked A): fan-out concurrency = partitions
+- HANDOFF: Test Architect → Backend Dev. Need: one fan-out consumer per partition, order per conversation kept. Constraints: memory and Mongo pool untouched.
+- FanoutListener concurrency = hdra.kafka.partitions; CrossNodeDeliveryIT 8/8 (new parallel-order test, red first). load/run.sh PROFILE=1 adds a JFR recording.
+- Full verify: 543 unit pass, IT 361/362; the failure was the new test itself (send burst limit), fixed and class green. Clean full verify and coverage still to run: not verified, not pushed.
+- A/B at 100 msg/s with 180 s warm-up: stopped after 1 of 4 runs, laptop low on memory.

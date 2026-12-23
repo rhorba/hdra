@@ -58,7 +58,15 @@ class FanoutListener {
                 .register(meters);
     }
 
-    @KafkaListener(id = "fanout", groupId = GROUP, topics = MessageStored.TOPIC)
+    /**
+     * Story 6.4: one consumer per partition, so conversations wait for each other only within a partition. Records are
+     * keyed by conversation, so each conversation keeps its order.
+     */
+    @KafkaListener(
+            id = "fanout",
+            groupId = GROUP,
+            topics = MessageStored.TOPIC,
+            concurrency = "${hdra.kafka.partitions:6}")
     void onMessageStored(@Payload String value, @Header(KafkaHeaders.RECEIVED_TIMESTAMP) long timestamp) {
         recordLag(timestamp);
         var event = json.readValue(value, MessageStored.class);

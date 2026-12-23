@@ -24,7 +24,7 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://jwks/jwks.json
       AI_PROVIDER: echo
       # Same as api.javaToolOptions and the memory limit in deploy/helm/hdra/values.yaml
-      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError ${PROFILE_OPTS:-}"
     mem_limit: 768m
     depends_on: !override
       mongo: { condition: service_healthy }

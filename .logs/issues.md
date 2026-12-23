@@ -311,3 +311,9 @@
 - Cause (code): FanoutListener has no concurrency set, so one thread serves all 6 partitions, one message at a time, with a Mongo read each. Full heap cause not proven: queued sends are the likely source.
 - Harness fix: load/run.sh ends a hung k6 by stopping the API after scraping it.
 - Status: open, owner decides on tuning
+
+### [2026-12-23 13:20] [ISSUE] — 6.4: correction of the fan-out diagnosis, and lost live pushes
+- The 100 msg/s runs were taken on a cold JVM (JIT about 170 s of CPU in 2 min, API near 3-4 cores). Same new build: delivery p99 24.06 s, then 3.98 s. They do not prove the single thread is the bottleneck.
+- Old build, warmed up 180 s: ack p99 232 ms (median 32), delivery p99 1.98 s (median 54 ms). New build not measured warm yet.
+- That run lost 400 live pushes: 14 939 fanned out, 14 539 handed to sockets, no listener retries. So lost after Kafka (route lookup, Redis pub/sub or node channel). Cause not proven, app.log of the run not kept. Messages are stored; client sync repairs the gap.
+- Status: open
