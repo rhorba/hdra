@@ -947,3 +947,13 @@
 - HANDOFF: Test Architect → DevOps. Context: 100 msg/s measured, missed. Need: memory request, report, docs, VERIFY, PR. Constraints: no more tuning in 6.4, owner merges.
 - Memory request 640 → 1400 Mi (peak 1.31 GiB); docs/load-test-hdra.md; devops, security and test-strategy docs.
 - [VERIFY] pass (see issues.md).
+
+### [2026-12-24 20:34] CI_CHECK — PR #32 feature/6.4-k6-load-test
+- Status: GREEN (7/7 at 4de22f0). Owner merges. [SHIP] is logged after the merge.
+
+### [2026-12-24 20:48] [SHIP] — Story 6.4 k6 load test, report, gateway memory
+- PR #32 merged by the owner (2026-12-24 20:34 UTC). Main CI was still running at this entry.
+
+### [2026-12-24 20:48] [EXECUTE] — Docker cleanup and Modulith runtime removal (owner: "ok for both")
+- Docker: images 34.3 → 15.2 GB, build cache 19.5 GB → 0, other projects' images removed; 324 volumes and 14 containers untouched. Kept local/oci-cli and tabibdemo-backend (no source found).
+- API: spring-modulith-starter-core → -api, -actuator and -runtime dropped, /actuator/modulith no longer exposed. ArchUnit off the runtime classpath; ModularityTest 2/2.

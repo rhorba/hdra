@@ -35,8 +35,11 @@ as it times from the sender's `send` to the recipient's socket.
    explicitly, 1.5 GiB limit, 1 400 Mi request.
 2. **Mongo connection pool (open).** At 1 000 msg/s all 100 connections were in use and 1 897 operations waited. Sends and the fan-out
    share the pool, so the fan-out starved: 4 507 messages fanned out against 251 142 acks sent.
-3. **Fan-out lag (open).** At 200 msg/s nothing waited for the pool when the metrics were read at the end, yet the Kafka lag averaged
-   1.4 s. The cause is not proven.
+3. **Fan-out lag (open).** At 200 msg/s one fan-out call took 26 ms on average (9 ms at 100 msg/s), so the six consumers were about
+   85 % busy and records queued: the Kafka lag averaged 1.4 s. About 4 ms of a call was its Mongo read. At 1 000 msg/s a call took
+   about 550 ms, nearly all of it waiting for a Mongo connection.
+4. **Two durable writes per send (open).** The seq increment and the insert each wait for the journal, one after the other: 31 of
+   the 40 ms a send took on average at 100 msg/s, and 137 ms of Mongo time per send at 1 000 msg/s.
 
 The fan-out now has one consumer per Kafka partition (6) instead of one in all. Four warmed-up runs at 200 sockets and 100 msg/s, two per
 version, showed **no provable gain**: delivery p99 was 1.98 s and 469 ms before, 252 ms and 1.85 s after.
@@ -50,7 +53,6 @@ version, showed **no provable gain**: delivery p99 was 1.98 s and 469 ms before,
 ## Next steps, not part of 6.4
 - Give the fan-out its own Mongo capacity, or read less per message, then repeat the 200 and 1 000 msg/s runs.
 - Run the test against the k3s node with k6 on another machine before quoting any capacity.
-- Decide on `spring-modulith-actuator` / `-runtime`: they keep at least 24 MB of ArchUnit's model in the production heap, for an endpoint nothing uses.
 
 ## Reproduce
 ```

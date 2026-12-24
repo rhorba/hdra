@@ -175,3 +175,8 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-23] [BRAINSTORM] — 6.4 memory follow-up: BALANCED
 - Decision (owner): heap histogram under load, smaller binary WebSocket buffer, explicit G1, 1.5 GiB limit (subject to the node's budget), then the full load again and an honest report.
 - Not chosen: Simple (keep 768 Mi, publish the capacity that passes), Comprehensive (two replicas on the laptop).
+
+### [2026-12-24 21:11] [BRAINSTORM] — throughput tuning (story 6.6): BALANCED
+- Options: Simple (only the insert waits for the majority/journal), Balanced (+ recipients travel in MessageStored, fan-out without Mongo), Comprehensive (+ pool, Redis batching, cluster run).
+- Chosen by the owner: Balanced, plan confirmed with it, incl. push and PRs for both branches once checks pass.
+- Safety argument: one primary, one oplog; the insert's majority ack covers the earlier seq increment.
