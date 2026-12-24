@@ -24,6 +24,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
@@ -84,7 +85,14 @@ class CrossNodeDeliveryIT {
                 "t-youssef",
                 "t-salma",
                 "u-amina",
-                "u-youssef");
+                "u-youssef",
+                "v-amina",
+                "v-friend-0",
+                "v-friend-1",
+                "v-friend-2",
+                "v-friend-3",
+                "v-friend-4",
+                "v-friend-5");
         awaitAllPartitionsAssigned();
     }
 
@@ -141,6 +149,58 @@ class CrossNodeDeliveryIT {
         for (var device : List.of(aminaPhone, aminaLaptop, youssefLaptop, youssefPhone)) {
             device.close();
         }
+    }
+
+    /** Story 6.4: conversations are fanned out in parallel, one consumer per partition; within one, seq order holds. */
+    @Test
+    void parallelFanOutKeepsEachConversationInOrder() throws Exception {
+        for (var node : List.of(node1, node2)) {
+            var container = node.getBean(KafkaListenerEndpointRegistry.class).getListenerContainer("fanout");
+            assertThat(container)
+                    .isInstanceOfSatisfying(
+                            ConcurrentMessageListenerContainer.class,
+                            c -> assertThat(c.getConcurrency()).isEqualTo(6));
+        }
+        var chats = new java.util.ArrayList<String>();
+        for (int i = 0; i < 6; i++) {
+            chats.add(node1.getBean(ConversationService.class)
+                    .startDirect("v-amina", "v-friend-" + i)
+                    .conversation()
+                    .id());
+        }
+        // One sender per chat: together they send more than the per-user burst (rate-limits, 20) allows one user.
+        var phones = new java.util.ArrayList<WsClient>();
+        for (int i = 0; i < chats.size(); i++) {
+            phones.add(connect(node1, "v-friend-" + i, "phone"));
+        }
+        var laptop = connect(node2, "v-amina", "laptop");
+
+        int perChat = 8;
+        for (int n = 0; n < perChat; n++) {
+            for (int i = 0; i < chats.size(); i++) {
+                phones.get(i).send(sendFrame("m-" + n, chats.get(i), "message " + n));
+            }
+        }
+        for (var phone : phones) {
+            for (int n = 0; n < perChat; n++) {
+                phone.nextMatching(f -> f.contains("\"ack\""), WsClient.WAIT);
+            }
+        }
+
+        var seqs = new java.util.HashMap<String, List<Long>>();
+        for (int i = 0; i < perChat * chats.size(); i++) {
+            var msg = json.readTree(laptop.nextMatching(f -> f.contains(MSG), WsClient.WAIT));
+            seqs.computeIfAbsent(msg.get("conversationId").asString(), c -> new java.util.ArrayList<>())
+                    .add(msg.get("seq").asLong());
+        }
+        assertThat(seqs.keySet()).containsExactlyInAnyOrderElementsOf(chats);
+        assertThat(seqs.values())
+                .allSatisfy(s ->
+                        assertThat(s).hasSize(perChat).doesNotHaveDuplicates().isSorted());
+        for (var phone : phones) {
+            phone.close();
+        }
+        laptop.close();
     }
 
     @Test

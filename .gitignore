@@ -20,3 +20,6 @@ coverage/
 *.tfplan
 infra/terraform/**/terraform.tfvars
 infra/terraform/**/backend.hcl
+
+# Load test (story 6.4): generated tokens and run results
+load/.out/

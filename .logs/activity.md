@@ -919,3 +919,31 @@
 ### [2026-12-23 10:06] [SHIP] — Story 6.3 OTel tracing, design metrics, dashboard
 - PR #30 merged by the owner at 09:01 UTC (0223573). Main CI red afterwards on CVE-2026-59414, fixed in its own PR (branch fix/spring-boot-4.1.3).
 - Nuzul #39 merged, main green incl. e2e; Nuzul #40 updated from main (1df6573), CI green, owner merges.
+
+### [2026-12-23 10:28] [EXECUTE] — 6.4 harness done, smoke green, target missed
+- PR #31 (Boot 4.1.3) CI green 7/7, owner merges. 6.4 on local branch feature/6.4-k6-load-test, not pushed.
+
+### [2026-12-23 13:20] [EXECUTE] — 6.4 tuning option A (owner picked A): fan-out concurrency = partitions
+- HANDOFF: Test Architect → Backend Dev. Need: one fan-out consumer per partition, order per conversation kept. Constraints: memory and Mongo pool untouched.
+- FanoutListener concurrency = hdra.kafka.partitions; CrossNodeDeliveryIT 8/8 (new parallel-order test, red first). load/run.sh PROFILE=1 adds a JFR recording.
+- Full verify: 543 unit pass, IT 361/362; the failure was the new test itself (send burst limit), fixed and class green. Clean full verify and coverage still to run: not verified, not pushed.
+- A/B at 100 msg/s with 180 s warm-up: stopped after 1 of 4 runs, laptop low on memory.
+
+### [2026-12-23 13:25] [EXECUTE] — 6.4 fan-out change: full suite green
+- 543 unit + 362 IT, 0 failures, all 38 IT classes, run in 4 parts one after the other (cache.maxSize=2) and their JaCoCo data combined: one whole run was stopped for low memory. Coverage check met.
+- Story VERIFY and push still to come: memory follow-up awaits the owner, report not written.
+
+### [2026-12-23] [PLAN] — 6.4 memory follow-up, confirmed by the owner (all three batches, incl. starting Docker, push and PR once checks pass)
+- B1: full load at 768 Mi with object counts and GC log. B2: binary WebSocket buffer 16 KB → 1 KB (test first), G1 + 1.5 GiB in chart and harness, full load again. B3: report, docs, VERIFY, push, PR, CI.
+- Limits: another cause in B1 goes back to the owner; target still missed → report highest passing load, no more tuning.
+- HANDOFF: Scrum Master → Test Architect. Context: Balanced chosen. Need: B1 measurement. Constraints: laptop memory, one heavy job at a time.
+
+### [2026-12-23 22:02] [EXECUTE] — 6.4 memory follow-up: B1 done, B2 nearly done
+- B1: heap cause proven (issues.md 21:40). B2: binary WebSocket buffer 1 KB (GatewayIT 23/23, new test red first), G1 + 1.5 GiB in chart and harness, dashboard text; full load and 200 msg/s measured.
+- Left in B2: run at 100 msg/s; memory request in values.yaml still 640Mi, to be raised from the measurements (1.31 GiB peak at 2 000 sockets).
+- Not run: full suite, coverage, security scan, validate.sh. Not verified, not pushed.
+
+### [2026-12-24 20:24] [EXECUTE] — 6.4 Batches 2 and 3 done
+- HANDOFF: Test Architect → DevOps. Context: 100 msg/s measured, missed. Need: memory request, report, docs, VERIFY, PR. Constraints: no more tuning in 6.4, owner merges.
+- Memory request 640 → 1400 Mi (peak 1.31 GiB); docs/load-test-hdra.md; devops, security and test-strategy docs.
+- [VERIFY] pass (see issues.md).

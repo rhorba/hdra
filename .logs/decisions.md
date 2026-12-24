@@ -171,3 +171,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-23] [BRAINSTORM] — 6.4 k6 load test: SIMPLE
 - Decision (owner): one API replica, 1:1 chats, one run at the target (2 k sockets, 1 k msg/s), short report.
 - Not chosen: Balanced (two replicas, groups, ramp, CI smoke), Comprehensive (soak, replica kill, k3s).
+
+### [2026-12-23] [BRAINSTORM] — 6.4 memory follow-up: BALANCED
+- Decision (owner): heap histogram under load, smaller binary WebSocket buffer, explicit G1, 1.5 GiB limit (subject to the node's budget), then the full load again and an honest report.
+- Not chosen: Simple (keep 768 Mi, publish the capacity that passes), Comprehensive (two replicas on the laptop).

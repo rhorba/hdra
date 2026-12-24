@@ -808,7 +808,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Used against the maximum (50 % of the 768 Mi limit).",
+      "description": "Used against the maximum (50 % of the 1.5 Gi limit).",
       "gridPos": {
         "h": 8,
         "w": 8,

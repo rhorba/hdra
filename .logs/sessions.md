@@ -265,3 +265,12 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 ### [2026-12-23] SESSION_START — resume: 6.3 merges, then 6.4 (k6)
 - Hdra #30 open and green. Nuzul #39 red only on a SonarCloud 502 (tests passed): failed job re-run. Nuzul #40 red on CVE-2026-118028 (Tomcat 11.0.27); #39 carries the fix, so #40 needs main after #39 merges.
 - 6.4 UNDERSTAND (Standard): target 2 k sockets, 1 k msg/s, delivery p99 < 500 ms, ack p99 < 200 ms. 2 k users at 0.5 msg/s stay under the 120/min send limit, so limits need no change. The hdra realm has 4 users, 5 min tokens and no password grant, so test identities need a solution. k6 is not installed; Docker Desktop is stopped. BRAINSTORM options put to the owner.
+
+### [2026-12-23 22:02] SESSION_END — 6.4: memory fixed, throughput target missed, report still to write
+- Done: 2 000 sockets now hold (0 dropped, GC 1.8%, 1.31 of 1.5 GiB). 1 000 msg/s still fails: Mongo pool 100/100 with 1 897 waiting, fan-out starves on the same pool. 200 msg/s: nothing lost, but ack p99 336 ms and delivery p99 5.88 s miss the targets. Results in load/.out/b2-full and b2-rate200 (git-ignored, this laptop only).
+- Next: (1) SOCKETS=2000 RATE=100 RAMP=180 HOLD=60 load/run.sh; (2) raise the memory request in values.yaml; (3) B3: docs/load-test-hdra.md (values.yaml already points to it), devops doc (2 × 1.5 GiB) and security doc; (4) VERIFY: full suite in parts, one after another, coverage, Trivy, deploy/validate.sh; (5) push, PR, CI. Owner approved all of it; owner merges.
+- Owner decisions open: tune the fan-out / Mongo pool as a follow-up story? Remove spring-modulith-actuator/-runtime (ArchUnit in the production heap, endpoint unused)?
+- Docker: hdra still needs it for the steps above. The owner's Docker cleanup (build cache, unused images) can run between sessions; images are then rebuilt or pulled again. Keep the trivy-cache volume.
+- Branch feature/6.4-k6-load-test is local only.
+
+### [2026-12-24 19:53] SESSION_START — resume 6.4 at the 100 msg/s run (owner: "lets cook")

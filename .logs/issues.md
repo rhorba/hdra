@@ -304,3 +304,51 @@
 - Tests: api verify 543 unit + 361 IT, 0 failures / 0 errors. Web unchanged. e2e runs in CI.
 - Security: pass — local Trivy scan of the amd64 Jib image, CRITICAL + ignore-unfixed, vulnerabilities only: 0 findings
 - Status: pass
+
+### [2026-12-23 10:28] [ISSUE] — 6.4: one API replica misses the load target; fan-out is the first bottleneck
+- 2 000 sockets / 1 000 msg/s offered (768 Mi, laptop): missed. Server metrics: 243 917 acks, 12.8% within 200 ms; 4 236 messages fanned out. 686 sockets closed as idle. GC overhead 41-46%, old gen full, Mongo pool 100/100 with about 1 200 waiting. k6 summary lost (hung on close, then hard-stopped).
+- 200 sockets / 100 msg/s: 5 998 sent, all acked and delivered, in order. Ack p99 363 ms (median 41), delivery p99 7.31 s (median 2.8 s). GC 1.3%, no pool wait: the fan-out lags on its own.
+- Cause (code): FanoutListener has no concurrency set, so one thread serves all 6 partitions, one message at a time, with a Mongo read each. Full heap cause not proven: queued sends are the likely source.
+- Harness fix: load/run.sh ends a hung k6 by stopping the API after scraping it.
+- Status: open, owner decides on tuning
+
+### [2026-12-23 13:20] [ISSUE] — 6.4: correction of the fan-out diagnosis, and lost live pushes
+- The 100 msg/s runs were taken on a cold JVM (JIT about 170 s of CPU in 2 min, API near 3-4 cores). Same new build: delivery p99 24.06 s, then 3.98 s. They do not prove the single thread is the bottleneck.
+- Old build, warmed up 180 s: ack p99 232 ms (median 32), delivery p99 1.98 s (median 54 ms). New build not measured warm yet.
+- That run lost 400 live pushes: 14 939 fanned out, 14 539 handed to sockets, no listener retries. So lost after Kafka (route lookup, Redis pub/sub or node channel). Cause not proven, app.log of the run not kept. Messages are stored; client sync repairs the gap.
+- Status: open
+
+### [2026-12-23 14:10] [ISSUE] — 6.4: warmed-up A/B of fan-out concurrency, and the full load again
+- "Lost" 400 was the script: a pair's sockets opened 9 s apart, so early messages went to an absent peer. load/chat.js now starts a pair once both are online: 0 lost in both later runs, fanned out = delivered (14 930).
+- 100 msg/s, 180 s warm-up. Old (1 consumer): ack p99 232 / 338 ms, delivery p99 1.98 s / 469 ms. New (6 consumers): ack p99 167 / 412 ms, delivery p99 252 ms / 1.85 s. No difference can be claimed: spread within a build is larger than between builds.
+- 2 000 sockets / 1 000 msg/s, new build, 120 s ramp: collapsed during the ramp. App at 768/768 Mi, CPU stuck near one core, 0 acks for messages sent in the hold, all 2 000 sockets dropped; metrics endpoint did not answer.
+- Memory limit is the likely first wall at full load (old run: old gen full, GC 41-46%); what fills the heap still not proven.
+- Status: open, owner decides on memory
+
+### [2026-12-23 21:40] [ISSUE] — 6.4: heap cause proven (Batch 1)
+- Two runs at 768 Mi, 2 000 sockets, 30 s hold: collapsed again, 0 acks for messages sent in the hold. JVM picks SerialGC (container under 1 792 MB; 1.5 GiB would still get Serial). 72 full GCs in the first run.
+- Live heap (jcmd histograms) 150 MB before the ramp → 376 MB of 384 near its end: byte[] +107 MB, char[] +56 MB (32 KB text buffer per socket), virtual thread stacks +38 MB. Per-socket Tomcat buffers are the main growth, so B2 goes ahead as planned.
+- Also seen, not changed: spring-modulith-actuator/-runtime keep ArchUnit's model in the production heap (24 MB in its own classes, plus strings); /actuator/modulith has no user in the repo. Owner to decide.
+- Status: fix in progress
+
+### [2026-12-23 21:56] [ISSUE] — 6.4 full load after the memory fix: sockets hold, target still missed
+- 1.5 GiB, G1, 1 KB binary buffer; 2 000 sockets / 1 000 msg/s, 120 s ramp, 300 s hold: 0 dropped sockets, 0 refused, 0 misordered, GC overhead 1.8%, 1.31 GiB peak. Ack p99 139 s (median 79 s), 190 185 of 299 621 acked during the test, 0 live deliveries of messages sent in the hold.
+- Next bottleneck: Mongo pool 100 in use, 1 897 waiting. The fan-out shares that pool with sends; 5 "consumer poll timeout" warnings, only 4 507 messages fanned out. Laptop also busy (app 2-2.5 cores, Mongo 2.5-3 of 8), so the cluster's own limit is unknown.
+- Per the plan: no more tuning in 6.4; highest passing load is measured next.
+- Status: memory fixed; throughput open
+
+### [2026-12-23 22:01] [ISSUE] — 6.4: 2 000 sockets at 200 msg/s
+- 180 s ramp, 60 s hold: 11 974 sent, all acked and delivered, 0 lost, 0 dropped, in order. Ack p99 336 ms (median 55), delivery p99 5.88 s (median 1.19 s): both latency targets missed. No Mongo pool wait, GC 0.6%, so the fan-out lags on its own here.
+- 100 msg/s at 2 000 sockets not measured: run stopped, owner ended the session.
+- Status: open
+
+### [2026-12-24 20:24] [ISSUE] — 6.4: 2 000 sockets at 100 msg/s, both latency targets missed
+- 180 s ramp, 60 s hold: 5 946 sent, all acked and delivered, 0 lost, 0 dropped, in order. Ack p99 291 ms (median 27), delivery p99 608 ms (median 40); memory 1.15 GiB, GC 0.3%. Server-side, ramp included: 99.4% delivered within 500 ms, 97.8% acked within 200 ms.
+- So no rate measured at 2 000 sockets passes. Report: docs/load-test-hdra.md.
+- Status: open, tuning is the owner's call (follow-up story)
+
+### [2026-12-24 20:24] [VERIFY] — story 6.4 load test, fan-out concurrency, gateway memory
+- Tests: API 907 passed / 0 failed (543 unit, 364 IT, all 38 IT classes, in 4 parts one after the other); spotless clean; validate.sh green. Web unchanged, not run locally; e2e runs in CI.
+- Security: pass. Trivy fs (repo files, HIGH+, secrets), config (HIGH+) and API image (CRITICAL) clean. Binary WebSocket frames now limited to 1 KB, text stays 16 KB (GatewayIT).
+- Load target: NOT met, reported as such. The story delivers the test and report, not the target.
+- Status: pass

@@ -41,3 +41,5 @@
 - [2026-12-21] Coverage: 96% — story 6.2 (line 96.3%, branch 87.8%; CloudFrontSigner line 97%)
 - [2026-12-22] Coverage: 96.5% (api line, unit + IT, JaCoCo; branch 88.0%); web 98.92% lines — story 6.3
 - [2026-12-23] Coverage: 96.54% (api line, unit + IT, JaCoCo; branch 87.98%) — Spring Boot 4.1.3
+- [2026-12-23] Coverage: 96.54% (api line, unit + IT, JaCoCo, 4 parts combined; branch 87.98%) — story 6.4 fan-out concurrency
+- [2026-12-24] Coverage: 96.51% (api line, unit + IT, JaCoCo, 4 parts combined; branch 87.91%) — story 6.4
