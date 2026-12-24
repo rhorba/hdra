@@ -352,3 +352,12 @@
 - Security: pass. Trivy fs (repo files, HIGH+, secrets), config (HIGH+) and API image (CRITICAL) clean. Binary WebSocket frames now limited to 1 KB, text stays 16 KB (GatewayIT).
 - Load target: NOT met, reported as such. The story delivers the test and report, not the target.
 - Status: pass
+
+### [2026-12-24 21:09] [ISSUE] — Test run for chore/drop-modulith-runtime stopped, low memory
+- Stopped by the harness, not a test failure. No full result for this branch yet: not verified, not pushed.
+- Status: open
+
+### [2026-12-24 21:17] [VERIFY] — Spring Modulith runtime out of production
+- Tests: API 907 passed / 0 failed (543 unit, 364 IT, all 38 IT classes). The first run was stopped for low memory after 846 tests; its last part (61 IT) was run afterwards on the same code. Spotless clean.
+- Security: pass. Trivy fs on the commit (HIGH+, secrets) clean; dependencies only removed, one actuator endpoint less.
+- Status: pass
