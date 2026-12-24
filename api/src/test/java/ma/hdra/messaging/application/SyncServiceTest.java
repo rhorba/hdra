@@ -399,7 +399,7 @@ class SyncServiceTest {
         }
 
         @Override
-        public java.util.OptionalLong nextSeq(String conversationId, String senderId, Instant now) {
+        public java.util.Optional<NextSeq> nextSeq(String conversationId, String senderId, Instant now) {
             throw new UnsupportedOperationException();
         }
 

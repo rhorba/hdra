@@ -38,6 +38,10 @@ The collections are listed in `system-design-hdra.md`, Step 2. Every collection 
 ## 3. Rules that must not be undone
 1. **Seq comes only from `$inc` on `conversations.lastSeq`**, never from the client and never from `count()`.
 2. **Ack only after the insert is acknowledged** (`WriteConcern.MAJORITY` in prod).
+   Story 6.6: it is the only write of a send that waits for the journal. The seq `$inc` before it is `w: 1`: it comes earlier in the same oplog,
+   so the insert's ack covers it. **This holds for a one-member replica set, as deployed.** Before adding a member, put the `$inc` back to
+   majority: a failover between the two writes could hand a seq out twice. Receipts are `w: 1` too: a crash can lose the last ones, and the
+   next receipt repairs the cursor.
 3. **Receipts use `$max`**, so a late DELIVERED never lowers a READ cursor and cursors never go backwards.
    One `updateOne` per receipt (story 2.2): the filter holds the membership (`members.userId`) **and** `lastSeq >= upToSeq`, so a client cannot
    mark messages read before they exist; READ raises `lastReadSeq` and `lastDeliveredSeq` together (read implies delivered). `updatedAt` is not

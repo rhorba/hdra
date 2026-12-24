@@ -3,7 +3,6 @@ package ma.hdra.messaging.application;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 import ma.hdra.messaging.MessageSender.Result.Ack;
 import ma.hdra.messaging.domain.Message;
 
@@ -15,8 +14,12 @@ public interface MessageRepository {
     /**
      * {@code $inc lastSeq} on the conversation, matched only if the sender is a member: the seq and the membership
      * check are one atomic step (database doc §3.1, security doc §1). Empty when the sender is not a member.
+     * Durable only together with the {@link #insert} that follows it (database doc §3.2).
      */
-    OptionalLong nextSeq(String conversationId, String senderId, Instant now);
+    Optional<NextSeq> nextSeq(String conversationId, String senderId, Instant now);
+
+    /** A seq and, read by the same atomic step, the user ids of everyone who may see that message (story 6.6). */
+    record NextSeq(long seq, List<String> members) {}
 
     /** Inserts with majority write concern; a duplicate {@code clientMsgId} returns the original message's ack. */
     Ack insert(Message message);

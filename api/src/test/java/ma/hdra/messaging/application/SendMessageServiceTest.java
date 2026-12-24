@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 import ma.hdra.messaging.ConversationMembers;
 import ma.hdra.messaging.MediaObjects;
 import ma.hdra.messaging.MessageSender.Content;
@@ -90,6 +89,7 @@ class SendMessageServiceTest {
             assertThat(event.bodyEnc()).containsExactly(1, 2, 3);
             assertThat(event.keyVersion()).isEqualTo(1);
             assertThat(event.createdAt()).isEqualTo(ack.serverTs());
+            assertThat(event.recipients()).containsExactly("amina", "youssef"); // story 6.6
         });
     }
 
@@ -303,9 +303,9 @@ class SendMessageServiceTest {
         }
 
         @Override
-        public OptionalLong nextSeq(String conversationId, String senderId, Instant now) {
+        public Optional<NextSeq> nextSeq(String conversationId, String senderId, Instant now) {
             nextSeqCalls++;
-            return member ? OptionalLong.of(++lastSeq) : OptionalLong.empty();
+            return member ? Optional.of(new NextSeq(++lastSeq, List.of("amina", "youssef"))) : Optional.empty();
         }
 
         @Override

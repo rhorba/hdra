@@ -35,3 +35,4 @@ Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave on
 ## Sprint 6 — Production and v1.0
 6.1 Helm chart, shared-infra values, Argo CD app. 6.2 Terraform: S3 + CloudFront signed URLs. 6.3 OTel traces through Kafka headers, Grafana dashboard.
 6.4 k6 WebSocket test report. 6.5 Playwright video (CTS rule 9), tag v1.0.0.
+6.6 Throughput after 6.4 (before 6.5): one durable write per send, recipients carried in `MessageStored`, load test again.

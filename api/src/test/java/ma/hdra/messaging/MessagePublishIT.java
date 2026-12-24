@@ -16,6 +16,8 @@ import ma.hdra.support.KnownUsers;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,7 +69,11 @@ class MessagePublishIT {
                 "pub-k",
                 "pub-late",
                 "pub-h",
-                "pub-i");
+                "pub-i",
+                "pub-m",
+                "pub-n",
+                "pub-o",
+                "pub-p");
         var overrides = new Properties();
         overrides.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         consumer = consumers.createConsumer("publish-it-" + UUID.randomUUID(), "publish-it", null, overrides);
@@ -103,6 +109,53 @@ class MessagePublishIT {
             assertThat(bodies.open(conversationId, event.bodyEnc(), event.keyVersion()))
                     .contains("the plain words");
         });
+    }
+
+    /** Story 6.6: the event names who was a member when the message got its seq, whatever changes afterwards. */
+    @Test
+    void theEventNamesTheMembersAtTheMomentOfTheSend() {
+        var group = conversations.createGroup("pub-m", "Family", List.of("pub-n", "pub-o"));
+        sender.send("pub-m", "phone", group.id(), "m-1", new Content.Text("with o"));
+        conversations.changeMembers("pub-m", group.id(), List.of("pub-p"), List.of("pub-o"));
+        sender.send("pub-m", "phone", group.id(), "m-2", new Content.Text("o left, p joined"));
+
+        assertThat(recordsFor(group.id(), Duration.ofSeconds(10), 2))
+                .extracting(r -> json.readValue(r.value(), MessageStored.class).recipients())
+                .satisfiesExactly(
+                        first -> assertThat(first).containsExactlyInAnyOrder("pub-m", "pub-n", "pub-o"),
+                        second -> assertThat(second).containsExactlyInAnyOrder("pub-m", "pub-n", "pub-p"));
+    }
+
+    /** Story 6.6, database doc §3.2: one durable wait per send, and it is the message's own. */
+    @Test
+    void onlyTheInsertWaitsForTheMajority() {
+        var conversationId =
+                conversations.startDirect("pub-m", "pub-n").conversation().id();
+        mongo.executeCommand("{profile: 2}");
+        try {
+            sender.send("pub-m", "phone", conversationId, "m-1", new Content.Text("salam"));
+        } finally {
+            mongo.executeCommand("{profile: 0}");
+        }
+
+        assertThat(writeConcernOf("findAndModify", "conversations", "query._id", new ObjectId(conversationId)))
+                .isEqualTo(1);
+        assertThat(writeConcernOf("insert", "messages", null, null)).isEqualTo("majority");
+    }
+
+    private Object writeConcernOf(String command, String collection, String field, Object value) {
+        var filter = new Document("command." + command, collection);
+        if (field != null) {
+            filter.append("command." + field, value);
+        }
+        var op = mongo.getCollection("system.profile")
+                .find(filter)
+                .sort(new Document("ts", -1))
+                .first();
+        assertThat(op).as(command).isNotNull();
+        return op.get("command", Document.class)
+                .get("writeConcern", Document.class)
+                .get("w");
     }
 
     @Test

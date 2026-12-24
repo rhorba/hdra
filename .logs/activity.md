@@ -957,3 +957,7 @@
 ### [2026-12-24 20:48] [EXECUTE] — Docker cleanup and Modulith runtime removal (owner: "ok for both")
 - Docker: images 34.3 → 15.2 GB, build cache 19.5 GB → 0, other projects' images removed; 324 volumes and 14 containers untouched. Kept local/oci-cli and tabibdemo-backend (no source found).
 - API: spring-modulith-starter-core → -api, -actuator and -runtime dropped, /actuator/modulith no longer exposed. ArchUnit off the runtime classpath; ModularityTest 2/2.
+
+### [2026-12-24 21:22] [EXECUTE] — 6.6 throughput: code done, load runs started
+- HANDOFF: Orchestrator → Backend Dev → Test Architect. Context: Balanced. Need: 100 / 200 / 1 000 msg/s again, same settings as 6.4. Constraints: one heavy job at a time.
+- seq $inc and receipts at w:1 (single-member replica set only, database doc §3.2); MessageStored.recipients, fan-out reads members only when absent. Unit 91/91 near the change, MessagePublishIT 7/7. Tests were written with the code, not run red first.

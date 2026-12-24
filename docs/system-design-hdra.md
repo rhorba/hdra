@@ -175,8 +175,8 @@ every 30 s while it stays open; no push (story 2.3 option A). Non-member or unkn
 ### Flow: Amina sends "Salam" to a group from her phone; Youssef has a laptop online and a phone offline
 1. Phone → `send {clientMsgId: c1}` → node A. A rate-limit check runs, then membership + `seq = 42` in one atomic update, then the encrypted insert.
 2. Node A → `ack {c1, 42}` to Amina's phone (p99 < 200 ms). The message is now durable.
-3. Node A publishes `MessageStored` to `hdra.chat.messages` (key = conversationId), carrying the ciphertext, never the plaintext. Fire-and-forget: a failed publish is logged and the ack stands.
-4. A fan-out consumer (any node) loads the members, then the online devices from Redis: Youssef's laptop on node B and Amina's own laptop on node C.
+3. Node A publishes `MessageStored` to `hdra.chat.messages` (key = conversationId), carrying the ciphertext, never the plaintext, and the user ids of the members at the moment the seq was taken (story 6.6). Fire-and-forget: a failed publish is logged and the ack stands.
+4. A fan-out consumer (any node) takes the recipients from the event (a DELETE names none, so it loads the members), then the online devices from Redis: Youssef's laptop on node B and Amina's own laptop on node C.
    It publishes one payload per node to `hdra:node:B` and `hdra:node:C` (target devices + ciphertext); each node decrypts once and pushes `msg` frames.
 5. The laptop shows the message and sends `receipt DELIVERED upTo 42`. The sender sees ✓✓.
 6. Youssef's phone reconnects an hour later and calls `sync {conv: 41}`, which returns seq 42. Nothing is lost and nothing arrives out of order.

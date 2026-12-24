@@ -2,6 +2,7 @@ package ma.hdra.messaging;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -14,6 +15,10 @@ import java.util.Objects;
  * seq it deletes), no {@code bodyEnc} and no {@code senderDeviceId}: it comes over REST, from no device, so no device is
  * skipped as its origin and every device of the deleter gets it. {@code targetSeq} is null for every other type, and an
  * event published before 4.4 reads back with none.
+ *
+ * <p>Story 6.6: {@code recipients} are the user ids who were members when the message got its seq, the sender included,
+ * so the fan-out needs no read. Null for a DELETE and for an event published before 6.6: the fan-out then asks {@link
+ * ConversationMembers}.
  */
 public record MessageStored(
         String conversationId,
@@ -26,7 +31,8 @@ public record MessageStored(
         int keyVersion,
         Instant createdAt,
         Media media,
-        Long targetSeq) {
+        Long targetSeq,
+        List<String> recipients) {
 
     /** Prefixed: Kafka is shared with Nuzul in prod (ADR-4). */
     public static final String TOPIC = "hdra.chat.messages";
@@ -36,6 +42,50 @@ public record MessageStored(
      * {@code mime} and {@code size} are what the store holds.
      */
     public record Media(String id, String mime, long size, int w, int h) {}
+
+    /** An event that names no recipients. */
+    public MessageStored(
+            String conversationId,
+            long seq,
+            String senderId,
+            String senderDeviceId,
+            String clientMsgId,
+            String messageType,
+            byte[] bodyEnc,
+            int keyVersion,
+            Instant createdAt,
+            Media media,
+            Long targetSeq) {
+        this(
+                conversationId,
+                seq,
+                senderId,
+                senderDeviceId,
+                clientMsgId,
+                messageType,
+                bodyEnc,
+                keyVersion,
+                createdAt,
+                media,
+                targetSeq,
+                null);
+    }
+
+    /** This event without its recipients: once they are resolved to devices, nothing further on needs them. */
+    public MessageStored withoutRecipients() {
+        return new MessageStored(
+                conversationId,
+                seq,
+                senderId,
+                senderDeviceId,
+                clientMsgId,
+                messageType,
+                bodyEnc,
+                keyVersion,
+                createdAt,
+                media,
+                targetSeq);
+    }
 
     /** A message as sent: TEXT, or IMAGE with {@code media}; not a DELETE event. */
     public MessageStored(
@@ -100,7 +150,8 @@ public record MessageStored(
                 && Arrays.equals(bodyEnc, that.bodyEnc)
                 && Objects.equals(createdAt, that.createdAt)
                 && Objects.equals(media, that.media)
-                && Objects.equals(targetSeq, that.targetSeq);
+                && Objects.equals(targetSeq, that.targetSeq)
+                && Objects.equals(recipients, that.recipients);
     }
 
     @Override
@@ -116,7 +167,8 @@ public record MessageStored(
                                 keyVersion,
                                 createdAt,
                                 media,
-                                targetSeq)
+                                targetSeq,
+                                recipients)
                 + Arrays.hashCode(bodyEnc);
     }
 

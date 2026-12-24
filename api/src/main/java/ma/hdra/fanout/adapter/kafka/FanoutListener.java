@@ -16,9 +16,10 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * System design §flow step 4: one node of the {@code hdra-fanout} group takes each stored message, loads the members
- * who may see it (joined before it, database doc §3.6) and hands them to the gateway, which routes to their online devices (ADR-4). A record that keeps failing is retried
- * by Spring Kafka's default error handler, then skipped: the live push is lost, sync is not.
+ * System design §flow step 4: one node of the {@code hdra-fanout} group takes each stored message and hands its
+ * recipients (named in the event since story 6.6; else loaded: the members who joined before it, database doc §3.6) to
+ * the gateway, which routes to their online devices (ADR-4). A record that keeps failing is retried by Spring Kafka's
+ * default error handler, then skipped: the live push is lost, sync is not.
  * Story 6.3: {@code fanout.lag} is each record's age on arrival; a retried record counts once per attempt.
  */
 @Component
@@ -70,7 +71,10 @@ class FanoutListener {
     void onMessageStored(@Payload String value, @Header(KafkaHeaders.RECEIVED_TIMESTAMP) long timestamp) {
         recordLag(timestamp);
         var event = json.readValue(value, MessageStored.class);
-        delivery.deliver(event, members.recipientsOf(event.conversationId(), event.seq()));
+        var recipients = event.recipients() != null
+                ? event.recipients()
+                : members.recipientsOf(event.conversationId(), event.seq());
+        delivery.deliver(event.withoutRecipients(), recipients);
     }
 
     /** Zero when the producing node's clock is ahead; nothing for a record without a timestamp (-1). */

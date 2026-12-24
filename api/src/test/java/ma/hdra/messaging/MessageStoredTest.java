@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -119,5 +120,44 @@ class MessageStoredTest {
 
         assertThat(read).isEqualTo(event);
         assertThat(read.targetSeq()).isNull();
+    }
+
+    // --- story 6.6: the recipients
+    // ----------------------------------------------------------------------------------
+
+    @Test
+    void theRecipientsRoundTripAreComparedAndCanBeDropped() {
+        var json = JsonMapper.builder().build();
+        var named = new MessageStored(
+                "c-1",
+                3,
+                "amina",
+                "phone",
+                "m-3",
+                "TEXT",
+                body,
+                1,
+                Instant.EPOCH,
+                null,
+                null,
+                List.of("amina", "youssef"));
+
+        assertThat(json.readValue(json.writeValueAsString(named), MessageStored.class))
+                .isEqualTo(named)
+                .hasSameHashCodeAs(named);
+        assertThat(named).isNotEqualTo(event);
+        assertThat(named.withoutRecipients()).isEqualTo(event);
+    }
+
+    @Test
+    void readsAnEventPublishedBefore66WithNoRecipients() {
+        var old = "{\"conversationId\":\"c-1\",\"seq\":3,\"senderId\":\"amina\",\"senderDeviceId\":\"phone\","
+                + "\"clientMsgId\":\"m-3\",\"messageType\":\"TEXT\",\"bodyEnc\":\"KhFjBQ==\",\"keyVersion\":1,"
+                + "\"createdAt\":\"1970-01-01T00:00:00Z\",\"media\":null,\"targetSeq\":null}";
+
+        var read = JsonMapper.builder().build().readValue(old, MessageStored.class);
+
+        assertThat(read).isEqualTo(event);
+        assertThat(read.recipients()).isNull();
     }
 }

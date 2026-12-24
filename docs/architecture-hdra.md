@@ -24,7 +24,7 @@ Consumers are idempotent (they push frames, and the client dedupes by seq).
 Story 2.1: Kafka and Redis are shared with Nuzul in prod, and Redis pub/sub ignores the DB index, so every topic and channel carries the
 `hdra.`/`hdra:` prefix. Neither carries plaintext: events hold the ciphertext (`bodyEnc`, `keyVersion`) and only the node that pushes to
 the socket decrypts, in memory. Publishing is fire-and-forget after the ack; a lost publish costs only the live push, which sync repairs.
-Module calls: `messaging` publishes `MessageStored` · `fanout` consumes it, asks `messaging` for members and calls `gateway`'s
+Module calls: `messaging` publishes `MessageStored` · `fanout` consumes it, asks `messaging` for members only when the event names no recipients, and calls `gateway`'s
 `LiveDelivery` · `gateway` owns sockets, the `route:{userId}` table and the node channels.
 Receipts (story 2.2): `gateway` → `receipts.ReceiptRecorder` → `messaging.ReadCursors` (`$max`); a moved cursor becomes the in-process
 event `ReceiptAdvanced`, which `fanout` turns into a `LiveDelivery` push. The event breaks what would be a `gateway` → `receipts` →

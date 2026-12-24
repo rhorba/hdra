@@ -2,6 +2,7 @@ package ma.hdra.messaging.application;
 
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.regex.Pattern;
 import ma.hdra.messaging.ConversationMembers;
 import ma.hdra.messaging.MediaObjects;
@@ -97,13 +98,13 @@ class SendMessageService implements MessageSender {
         var sealed = cipher.seal(conversationId, body);
         // Mongo keeps milliseconds; truncating here makes a retry's ack identical to the first one.
         var now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-        var seq = messages.nextSeq(conversationId, senderId, now);
-        if (seq.isEmpty()) {
+        var next = messages.nextSeq(conversationId, senderId, now);
+        if (next.isEmpty()) {
             return new Result.Rejected(Reason.NOT_MEMBER);
         }
         var message = new Message(
                 conversationId,
-                seq.getAsLong(),
+                next.get().seq(),
                 senderId,
                 senderDeviceId,
                 clientMsgId,
@@ -115,12 +116,12 @@ class SendMessageService implements MessageSender {
         var ack = messages.insert(message);
         // Another seq means the insert lost a race to the original, which was published by its own send.
         if (ack.seq() == message.seq()) {
-            publish(message);
+            publish(message, next.get().members());
         }
         return ack;
     }
 
-    private void publish(Message m) {
+    private void publish(Message m, List<String> recipients) {
         try {
             publisher.publish(new MessageStored(
                     m.conversationId(),
@@ -132,7 +133,9 @@ class SendMessageService implements MessageSender {
                     m.bodyEnc(),
                     m.keyVersion(),
                     m.createdAt(),
-                    m.media() == null ? null : m.media().toWire()));
+                    m.media() == null ? null : m.media().toWire(),
+                    null,
+                    recipients));
         } catch (RuntimeException e) {
             log.warn(
                     "publish failed: conversationId={} seq={} cause={}",

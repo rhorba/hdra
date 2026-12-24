@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.micrometer.core.instrument.MockClock;
@@ -50,6 +51,29 @@ class FanoutListenerTest {
         assertThat(lag().totalTime(TimeUnit.MILLISECONDS)).isEqualTo(250);
         assertThat(lag().getId().getTags()).isEmpty();
         assertThat(lag().takeSnapshot().histogramCounts()).isNotEmpty().hasSizeLessThanOrEqualTo(10);
+    }
+
+    /** Story 6.6: no read per message, and the list goes no further than this node. */
+    @Test
+    void recipientsNamedInTheEventAreUsedWithoutAskingForTheMembers() {
+        var named = new MessageStored(
+                CONVERSATION,
+                4,
+                "amina",
+                "phone",
+                "m-4",
+                "TEXT",
+                new byte[] {1},
+                1,
+                Instant.EPOCH,
+                null,
+                null,
+                List.of("amina", "youssef"));
+
+        listener.onMessageStored(json.writeValueAsString(named), clock.wallTime());
+
+        verify(delivery).deliver(event, List.of("amina", "youssef"));
+        verifyNoInteractions(members);
     }
 
     /** The producing node's clock may run ahead of this one's. */

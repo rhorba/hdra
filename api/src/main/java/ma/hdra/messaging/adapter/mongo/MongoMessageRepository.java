@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -41,6 +40,13 @@ class MongoMessageRepository implements MessageRepository {
 
     /** Without a timeout a lost majority would stall the send forever; this turns it into UNAVAILABLE instead. */
     static final WriteConcern DURABLE = WriteConcern.MAJORITY.withWTimeout(5, TimeUnit.SECONDS);
+
+    /**
+     * Story 6.6: no wait for the journal. A seq is worth nothing before its message is stored, and that insert comes
+     * later in the same oplog, so its majority ack covers the seq too. This holds with one replica set member, as
+     * deployed; with more, a failover between the two could hand a seq out twice: use {@link #DURABLE} then.
+     */
+    static final WriteConcern COVERED_BY_INSERT = WriteConcern.W1;
 
     private final MongoTemplate mongo;
 
@@ -85,18 +91,23 @@ class MongoMessageRepository implements MessageRepository {
     }
 
     @Override
-    public OptionalLong nextSeq(String conversationId, String senderId, Instant now) {
+    public Optional<NextSeq> nextSeq(String conversationId, String senderId, Instant now) {
         var after = mongo.getCollection("conversations")
+                .withWriteConcern(COVERED_BY_INSERT)
                 .findOneAndUpdate(
                         new Document("_id", new ObjectId(conversationId)).append("members.userId", senderId),
                         new Document("$inc", new Document("lastSeq", 1L))
                                 .append("$set", new Document("updatedAt", Date.from(now))),
                         new FindOneAndUpdateOptions()
                                 .returnDocument(ReturnDocument.AFTER)
-                                .projection(Projections.include("lastSeq")));
-        return after == null
-                ? OptionalLong.empty()
-                : OptionalLong.of(after.get("lastSeq", Number.class).longValue());
+                                .projection(Projections.include("lastSeq", "members.userId")));
+        // No joinedSeq filter: every member in this document joined at a lastSeq below the seq just taken.
+        return Optional.ofNullable(after)
+                .map(d -> new NextSeq(
+                        d.get("lastSeq", Number.class).longValue(),
+                        d.getList("members", Document.class).stream()
+                                .map(m -> m.getString("userId"))
+                                .toList()));
     }
 
     @Override

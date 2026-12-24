@@ -11,7 +11,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalLong;
 import ma.hdra.messaging.ConversationMembers;
 import ma.hdra.messaging.MediaObjects;
 import ma.hdra.messaging.MessageSender.Result;
@@ -384,7 +383,7 @@ class DeleteMessageServiceTest {
         }
 
         @Override
-        public OptionalLong nextSeq(String conversationId, String senderId, Instant at) {
+        public Optional<NextSeq> nextSeq(String conversationId, String senderId, Instant at) {
             throw new UnsupportedOperationException();
         }
 

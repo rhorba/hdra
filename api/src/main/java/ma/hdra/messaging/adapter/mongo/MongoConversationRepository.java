@@ -1,5 +1,6 @@
 package ma.hdra.messaging.adapter.mongo;
 
+import com.mongodb.WriteConcern;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.ReturnDocument;
 import java.time.Instant;
@@ -159,7 +160,9 @@ class MongoConversationRepository implements ConversationRepository {
             max.append("members.$.lastReadSeq", upToSeq);
         }
         // $max that changes nothing reports modifiedCount 0: a repeated or late receipt is not an advance.
+        // Story 6.6: W1, no wait for the journal. A crash can lose the last receipts; the next one repairs the cursor.
         return mongo.getCollection(COLLECTION)
+                        .withWriteConcern(WriteConcern.W1)
                         .updateOne(filter, new Document("$max", max))
                         .getModifiedCount()
                 > 0;
