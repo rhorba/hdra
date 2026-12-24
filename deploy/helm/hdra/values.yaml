@@ -45,11 +45,12 @@ api:
   terminationGracePeriodSeconds: 45
   # Story 6.4 (docs/load-test-hdra.md): each socket holds about 75 KB of heap in Tomcat buffers, so 2 000 sockets filled
   # the 384 MB heap of the former 768 Mi limit. Half of 1.5 Gi for the heap; the rest is metaspace, code and Netty.
+  # The request sits just above the 1.31 GiB peak measured there, so the scheduler reserves what a full replica uses.
   # G1 is explicit: below 2 processors or 1 792 MB the JVM silently picks the single-threaded SerialGC.
   resources:
     requests:
       cpu: 200m
-      memory: 640Mi
+      memory: 1400Mi
     limits:
       memory: 1536Mi
   javaToolOptions: "-XX:+UseG1GC -XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"

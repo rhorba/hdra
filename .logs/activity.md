@@ -942,3 +942,8 @@
 - B1: heap cause proven (issues.md 21:40). B2: binary WebSocket buffer 1 KB (GatewayIT 23/23, new test red first), G1 + 1.5 GiB in chart and harness, dashboard text; full load and 200 msg/s measured.
 - Left in B2: run at 100 msg/s; memory request in values.yaml still 640Mi, to be raised from the measurements (1.31 GiB peak at 2 000 sockets).
 - Not run: full suite, coverage, security scan, validate.sh. Not verified, not pushed.
+
+### [2026-12-24 20:24] [EXECUTE] — 6.4 Batches 2 and 3 done
+- HANDOFF: Test Architect → DevOps. Context: 100 msg/s measured, missed. Need: memory request, report, docs, VERIFY, PR. Constraints: no more tuning in 6.4, owner merges.
+- Memory request 640 → 1400 Mi (peak 1.31 GiB); docs/load-test-hdra.md; devops, security and test-strategy docs.
+- [VERIFY] pass (see issues.md).

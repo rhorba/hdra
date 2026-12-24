@@ -341,3 +341,14 @@
 - 180 s ramp, 60 s hold: 11 974 sent, all acked and delivered, 0 lost, 0 dropped, in order. Ack p99 336 ms (median 55), delivery p99 5.88 s (median 1.19 s): both latency targets missed. No Mongo pool wait, GC 0.6%, so the fan-out lags on its own here.
 - 100 msg/s at 2 000 sockets not measured: run stopped, owner ended the session.
 - Status: open
+
+### [2026-12-24 20:24] [ISSUE] — 6.4: 2 000 sockets at 100 msg/s, both latency targets missed
+- 180 s ramp, 60 s hold: 5 946 sent, all acked and delivered, 0 lost, 0 dropped, in order. Ack p99 291 ms (median 27), delivery p99 608 ms (median 40); memory 1.15 GiB, GC 0.3%. Server-side, ramp included: 99.4% delivered within 500 ms, 97.8% acked within 200 ms.
+- So no rate measured at 2 000 sockets passes. Report: docs/load-test-hdra.md.
+- Status: open, tuning is the owner's call (follow-up story)
+
+### [2026-12-24 20:24] [VERIFY] — story 6.4 load test, fan-out concurrency, gateway memory
+- Tests: API 907 passed / 0 failed (543 unit, 364 IT, all 38 IT classes, in 4 parts one after the other); spotless clean; validate.sh green. Web unchanged, not run locally; e2e runs in CI.
+- Security: pass. Trivy fs (repo files, HIGH+, secrets), config (HIGH+) and API image (CRITICAL) clean. Binary WebSocket frames now limited to 1 KB, text stays 16 KB (GatewayIT).
+- Load target: NOT met, reported as such. The story delivers the test and report, not the target.
+- Status: pass

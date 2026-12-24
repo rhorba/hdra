@@ -12,7 +12,7 @@ Owner: Test Architect · Status: DRAFT
 | Multi-node | **Two Spring contexts in one test JVM** sharing the containers, each with its own `nodeId` | Cross-node delivery |
 | Frontend | Vitest + fake-indexeddb; a fake WebSocket and fake timers for `ChatSocket` (fake-indexeddb needs real timers, so IndexedDB tests use short real delays) | OutboxQueue, gap detection, reconnect backoff |
 | E2E | Playwright with **two browser contexts** (two users) + a third (second device) | Send/receive, ticks, offline → online, group read-by |
-| Load | k6 WebSocket | 2 k sockets, 1 k msg/s, delivery-latency p99 |
+| Load | k6 WebSocket | 2 k sockets, 1 k msg/s, delivery-latency p99. Story 6.4: not met yet, see `load-test-hdra.md` |
 
 ## Release-gate tests (must exist before the sprint that ships the feature closes)
 1. `SeqOrderingIT`: 50 concurrent senders × 20 messages in one conversation give 1000 unique seqs and history strictly ordered.

@@ -272,3 +272,5 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Owner decisions open: tune the fan-out / Mongo pool as a follow-up story? Remove spring-modulith-actuator/-runtime (ArchUnit in the production heap, endpoint unused)?
 - Docker: hdra still needs it for the steps above. The owner's Docker cleanup (build cache, unused images) can run between sessions; images are then rebuilt or pulled again. Keep the trivy-cache volume.
 - Branch feature/6.4-k6-load-test is local only.
+
+### [2026-12-24 19:53] SESSION_START — resume 6.4 at the 100 msg/s run (owner: "lets cook")
