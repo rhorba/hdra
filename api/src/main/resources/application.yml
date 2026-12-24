@@ -94,7 +94,7 @@ management:
     web:
       exposure:
         # prometheus: story 6.3, scraped in-cluster only (the Ingress routes only /api and /ws)
-        include: health,info,modulith,prometheus
+        include: health,info,prometheus
   endpoint:
     health:
       probes:

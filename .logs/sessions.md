@@ -274,3 +274,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Branch feature/6.4-k6-load-test is local only.
 
 ### [2026-12-24 19:53] SESSION_START — resume 6.4 at the 100 msg/s run (owner: "lets cook")
+
+### [2026-12-24 20:34] SESSION_END — 6.4 verified and pushed, PR #32 awaiting the owner's merge
+- Done: 100 msg/s run (missed: ack p99 291 ms, delivery p99 608 ms), memory request 1400 Mi, docs/load-test-hdra.md, VERIFY pass, PR #32.
+- Next: owner merges #32, then log [SHIP]; check the node has a spare 1400 Mi before deploying; story 6.5 (video, v1.0.0).
+- Owner decisions open: throughput tuning story before v1.0? Remove spring-modulith-actuator/-runtime?
+- These last log lines are uncommitted (local only).
