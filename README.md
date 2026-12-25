@@ -5,8 +5,8 @@
 A real-time chat platform in the shape of WhatsApp: 1:1 and group conversations, delivery and read receipts, presence,
 multi-device, offline sync, media, and an AI catch-up summary. *Hdra* is Moroccan Darija for "talk".
 
-**Status:** Sprint 0 (foundation). The skeletons, local stack and CI are in place; features start in Sprint 1
-(see [`docs/stories-hdra.md`](docs/stories-hdra.md)).
+**Status:** v1.0.0. The chat works on the local stack, with two API replicas. Not deployed yet: there is no public demo, the load
+target is not met, and presence, typing and group creation are API only. What is open: [`docs/release-notes-v1.0.0.md`](docs/release-notes-v1.0.0.md).
 
 ## Stack
 
@@ -86,7 +86,7 @@ Two API replicas, to exercise cross-node behaviour:
 ```bash
 (cd api && ./mvnw -q jib:dockerBuild -Djib.to.image=hdra-api:local)
 docker compose --profile app up -d --scale app=2
-docker compose port --index 1 app 8080     # each replica gets its own host port
+docker ps --filter name=hdra-app           # each replica gets its own host port
 ```
 
 Keycloak: http://localhost:8181 (admin/admin). Test users `amina@hdra.local` / `amina` and `youssef@hdra.local` / `youssef`.
@@ -97,7 +97,11 @@ Host ports are offset from the sibling project Nuzul (Redis 6380, Kafka 9094, Ke
 ```bash
 cd api && ./mvnw verify        # unit + Testcontainers ITs, JaCoCo gate ≥ 80 %
 cd web && npm run lint && npm run test:coverage
+cd web && npm run e2e          # Playwright, needs the stack above
 ```
+
+The cross-node e2e needs both replicas: set `HDRA_API_TARGET` and `HDRA_API_TARGET_2` to their URLs
+(`http://localhost:<port>`). Without them it is skipped locally; in CI it fails.
 
 ## Docs
 

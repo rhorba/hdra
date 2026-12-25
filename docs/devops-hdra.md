@@ -4,7 +4,7 @@ Owner: DevOps · Status: DRAFT
 
 ## CI (GitHub Actions)
 The same shape as Nuzul: `./mvnw verify` + JaCoCo → SonarCloud gate; `web` lint/test/build; Jib + nginx images → Trivy → GHCR;
-helm lint + kubeconform; Terraform (fmt, validate, `terraform test` on mock providers, tflint, Checkov; story 6.2); Playwright two-user E2E on `main` with video.
+helm lint + kubeconform; Terraform (fmt, validate, `terraform test` on mock providers, tflint, Checkov; story 6.2); Playwright two-user E2E against two API replicas, with video.
 
 ## Runtime on k3s
 | Component | Notes | Memory |

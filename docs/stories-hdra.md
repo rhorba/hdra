@@ -34,4 +34,10 @@ Owner: Scrum Master · Status: DRAFT · start after Nuzul v1.0 (or interleave on
 
 ## Sprint 6 — Production and v1.0
 6.1 Helm chart, shared-infra values, Argo CD app. 6.2 Terraform: S3 + CloudFront signed URLs. 6.3 OTel traces through Kafka headers, Grafana dashboard.
-6.4 k6 WebSocket test report. 6.5 Playwright video (CTS rule 9), tag v1.0.0.
+6.4 k6 WebSocket test report. 6.5 Playwright video (CTS rule 9), cross-node browser test on two replicas, tag v1.0.0.
+6.6 Throughput: one durable write per send, recipients carried in `MessageStored`. **Parked 2026-12-25**: measured on the local
+branch `perf/fanout-recipients`, no net gain shown and a slow tail in the new build. Not in v1.0.0.
+
+## After v1.0.0
+Deploy to k3s (needs Nuzul's Redis, Kafka and Keycloak on the cluster, real hostnames and secrets), public demo, load test on the node.
+Web app: create and manage groups, online / last seen, typing indicator, French.

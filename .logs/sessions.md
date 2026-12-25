@@ -280,3 +280,10 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Next: owner merges #32, then log [SHIP]; check the node has a spare 1400 Mi before deploying; story 6.5 (video, v1.0.0).
 - Owner decisions open: throughput tuning story before v1.0? Remove spring-modulith-actuator/-runtime?
 - These last log lines are uncommitted (local only).
+
+### [2026-12-25 09:47] SESSION_END — 6.6 measured, not shipped; main CI green
+- Done: main CI re-run green (Maven Central 429), PR #33 shipped. 6.6 A/B: 3 more runs at 200 msg/s, 4 at 100 msg/s (issues.md 09:30 and 09:46). Results in load/.out/ab*, c1-c4 and c-host.txt (git-ignored, this laptop only).
+- 6.6 stays on local branch perf/fanout-recipients (3eb3f0f): no full suite, no VERIFY, not pushed.
+- Next, owner decides on 6.6: (A, recommended) park it and go to 6.5 (video, v1.0.0); (B) keep only recipients-in-event, restore the durable writes, measure again; (C) look for the cause of the slow inserts.
+- Then: 6.5; check the node has a spare 1400 Mi per replica before deploying.
+- Images hdra-api:ab-old / ab-new kept for B or C. Log lines of this session are uncommitted (local only).

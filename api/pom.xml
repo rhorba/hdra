@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>ma.hdra</groupId>
 	<artifactId>hdra-api</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>hdra-api</name>
 	<description>Hdra real-time chat API</description>
 	<properties>
