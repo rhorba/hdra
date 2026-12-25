@@ -53,7 +53,11 @@ export async function signIn(
   const context = await browser.newContext({
     ...options.context,
     ...(record && {
-      recordVideo: { dir: test.info().outputPath(`video-${++devicesOpened}-${key}`) },
+      recordVideo: {
+        dir: test.info().outputPath(`video-${++devicesOpened}-${key}`),
+        // Playwright's default shrinks the page to 800 px; keep the text readable.
+        size: test.info().project.use.viewport ?? { width: 1280, height: 720 },
+      },
     }),
   })
   await options.beforeOpen?.(context)

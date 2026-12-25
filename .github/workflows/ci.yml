@@ -80,7 +80,7 @@ jobs:
       - run: npm run build
 
   e2e:
-    # Story 3.4: Playwright against the real stack (compose infra + one API replica + Vite). Non-blocking while it
+    # Story 3.4: Playwright against the real stack (compose infra + two API replicas + Vite). Non-blocking while it
     # proves stable; make it required once it has stayed green for a sprint.
     name: e2e — Playwright (two users + second device)
     runs-on: ubuntu-latest
@@ -101,23 +101,31 @@ jobs:
       - name: api image (Jib, to the local Docker daemon)
         working-directory: api
         run: ./mvnw -B -ntp -DskipTests package jib:dockerBuild -Djib.to.image=hdra-api:local
-      - name: Stack up (infra + one API replica)
+      - name: Stack up (infra + two API replicas)
         run: |
           # A throwaway key: this run's messages are never read again.
           HDRA_MASTER_KEY="$(openssl rand -base64 32)"
           export HDRA_MASTER_KEY
           # Story 5.2: the offline echo summary; CI runs no model.
           export AI_PROVIDER=echo
-          docker compose --profile app up -d --wait --scale app=1
-          PORT="$(docker compose port app 8080 | sed 's/.*://')"
-          echo "HDRA_API_TARGET=http://localhost:$PORT" >> "$GITHUB_ENV"
-          # Up means the API answers; an unauthenticated call gets 401 once security is wired.
-          for _ in $(seq 1 60); do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/api/v1/conversations" || true)"
-            [ "$code" = "401" ] && exit 0
-            sleep 2
+          docker compose --profile app up -d --wait --scale app=2
+          # Story 6.5: replica 1 serves the app; the cross-node test puts one user's socket on replica 2.
+          VAR=HDRA_API_TARGET
+          for replica in $(docker compose ps -q app); do
+            PORT="$(docker port "$replica" 8080/tcp | head -1 | sed 's/.*://')"
+            echo "$VAR=http://localhost:$PORT" >> "$GITHUB_ENV"
+            # Up means the API answers; an unauthenticated call gets 401 once security is wired.
+            code=""
+            for _ in $(seq 1 60); do
+              code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/api/v1/conversations" || true)"
+              [ "$code" = "401" ] && break
+              sleep 2
+            done
+            if [ "$code" != "401" ]; then
+              echo "::error::API replica on port $PORT did not come up"; docker compose logs app; exit 1
+            fi
+            VAR=HDRA_API_TARGET_2
           done
-          echo "::error::API did not come up"; docker compose logs app; exit 1
       - name: Install web deps + Chromium
         working-directory: web
         run: |
