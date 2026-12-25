@@ -184,3 +184,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-25] DECISION — story 6.6 parked
 - Options: A) park it, go to 6.5 / B) keep only recipients-in-event, restore the durable writes, measure again / C) look for the cause of the slow inserts
 - Chosen: A (owner). perf/fanout-recipients (3eb3f0f) stays local: not verified, not pushed. Next: 6.5 (video, v1.0.0).
+
+### [2026-12-25] DECISION — story 6.5: Balanced
+- Options: Simple (record existing flows, tag) / Balanced (+ two API replicas in CI e2e, recorded cross-node test, known gaps in the release notes) / Comprehensive (deploy Nuzul + Hdra on k3s first, film there)
+- Chosen by the owner: Balanced, with the plan: push, PR (owner merges), then tag v1.0.0 and GitHub release with the demo video once main is green.

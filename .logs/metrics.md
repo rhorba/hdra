@@ -44,3 +44,4 @@
 - [2026-12-23] Coverage: 96.54% (api line, unit + IT, JaCoCo, 4 parts combined; branch 87.98%) — story 6.4 fan-out concurrency
 - [2026-12-24] Coverage: 96.51% (api line, unit + IT, JaCoCo, 4 parts combined; branch 87.91%) — story 6.4
 - [2026-12-24] Coverage: 96.54% (api line, unit + IT, JaCoCo; branch 87.98%) — Modulith runtime removal
+- [2026-12-25] Coverage: 96.51% (api line, unit + IT, JaCoCo, 2 parts combined; branch 87.91%); web 98.92% lines — story 6.5

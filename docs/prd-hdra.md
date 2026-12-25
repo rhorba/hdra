@@ -9,19 +9,19 @@ This is the second portfolio product (after Nuzul) and it closes the CV gaps Nuz
 Source: `../find a remote freelance job/market-gap-2026-11-16.md`.
 
 ## 2. Goals and success metrics
-| Goal | Metric |
-|---|---|
-| Correct messaging under failure | The six release-gate tests (test strategy) are green in CI |
-| Cross-node delivery proven | Two app replicas on k3s; a message sent through pod A arrives through pod B, shown in a demo video |
-| Latency | Server-side delivery latency p99 < 500 ms at 1 k msg/s in a k6 WebSocket test |
-| Quality | ≥ 80 % coverage, Sonar gate green, 0 critical Trivy findings |
-| Live demo | Public URL with two seeded demo users per visitor session |
+| Goal | Metric | At v1.0.0 (2026-12-25) |
+|---|---|---|
+| Correct messaging under failure | The six release-gate tests (test strategy) are green in CI | Met |
+| Cross-node delivery proven | Two app replicas on k3s; a message sent through pod A arrives through pod B, shown in a demo video | Partly: shown in a recorded browser test with two replicas on Docker Compose, not on k3s |
+| Latency | Server-side delivery latency p99 < 500 ms at 1 k msg/s in a k6 WebSocket test | Not met: 1 k msg/s overloads one replica on a laptop (`load-test-hdra.md`) |
+| Quality | ≥ 80 % coverage, Sonar gate green, 0 critical Trivy findings | Met |
+| Live demo | Public URL with two seeded demo users per visitor session | Open: nothing is deployed; the shared Nuzul platform is not on the cluster |
 
 ## 3. Users
 Chat users only. A platform admin role exists for flags and moderation (soft delete).
 
 ## 4. Scope
-**In:** functional items 1–7 of the system design, Step 1. UI in FR/EN.
+**In:** functional items 1–7 of the system design, Step 1. UI in FR/EN (v1.0.0: English only; presence, typing and group management are API only).
 **Out:** calls, stories, phone sign-up, E2E encryption, native apps, push notifications (port only).
 
 ## 5. Requirements

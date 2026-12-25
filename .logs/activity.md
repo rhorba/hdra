@@ -970,3 +970,12 @@
 
 ### [2026-12-25 18:40] [UNDERSTAND] — story 6.5: recording and v1.0.0
 - Track: Standard (release). perf/fanout-recipients parked at 3eb3f0f; feature/6.5-release-v1 cut from origin/main 33a1410, with the pending logs carried over.
+
+### [2026-12-25 18:50] [PLAN] — story 6.5, four batches
+- 1 cross-node e2e on two replicas; 2 versions, README, PRD, stories, release notes; 3 full verify, push, PR; 4 after merge: videos, demo, tag, release.
+- HANDOFF: Orchestrator → Tester. Need: a browser test proving delivery between two replicas. Constraints: must show the two users are on different replicas; CI e2e on compose, not k3s.
+
+### [2026-12-25 19:55] [EXECUTE] — 6.5 batches 1 and 2 done
+- cross-node.e2e.ts: amina's socket on replica A, youssef's on B; message, receipt and reply arrive live. Control: with Kafka paused the test fails on the missing message. CI e2e now runs two replicas. Recordings at the real viewport size (were 800x450).
+- Versions 1.0.0 (pom, web, chart); README, PRD results, stories (6.6 parked), release notes. Checked against the code: presence, typing, group creation are API only, French is missing; written down as known limits.
+- HANDOFF: Tester → DevSecOps. Need: Trivy, coverage, CI. Constraints: owner merges; tag only when main is green.

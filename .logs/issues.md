@@ -386,3 +386,9 @@
 - Host CPU speed and load in c4-new look like c3-old's (load/.out/c-host.txt), so throttling does not explain it. The change is the main suspect; cause not found. Untested idea: with the seq and receipts no longer waiting, the insert alone meets the journal flush.
 - The old build now meets both targets at 100 msg/s in 2 of 2 runs; the 6.4 report says missed (291 / 608 ms). The laptop's run-to-run spread is that large.
 - Status: open
+
+### [2026-12-25 20:15] [VERIFY] — story 6.5: cross-node e2e, versions 1.0.0, release docs
+- Tests: API 907 passed / 0 failed (543 unit, 364 IT, 38 IT classes); web 264/264, lint and build clean; Playwright 13/13 on two replicas (9 scenarios + 4 setup). The six release-gate tests are among them. After the Playwright run only the recording size changed (lint and tsc clean).
+- Security: pass. Trivy fs (HIGH+ with a fix, secrets) clean on tracked files plus the new ones. No application code changed.
+- Not run locally: kubeconform (not installed) and Trivy config; helm lint passed. The CI job deploy covers them.
+- Status: pass
