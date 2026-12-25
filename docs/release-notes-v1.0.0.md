@@ -13,7 +13,7 @@
 ## Quality
 | Check | Result |
 |---|---|
-| API tests | 543 unit + 364 integration, all passing |
+| API tests | 543 unit + 365 integration, all passing |
 | Web unit tests | 264, all passing |
 | Browser e2e (Playwright, two API replicas) | 9 of 9 scenarios passing |
 | Line coverage | API 96.5 %, web 98.9 % |

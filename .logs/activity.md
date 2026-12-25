@@ -979,3 +979,9 @@
 - cross-node.e2e.ts: amina's socket on replica A, youssef's on B; message, receipt and reply arrive live. Control: with Kafka paused the test fails on the missing message. CI e2e now runs two replicas. Recordings at the real viewport size (were 800x450).
 - Versions 1.0.0 (pom, web, chart); README, PRD results, stories (6.6 parked), release notes. Checked against the code: presence, typing, group creation are API only, French is missing; written down as known limits.
 - HANDOFF: Tester → DevSecOps. Need: Trivy, coverage, CI. Constraints: owner merges; tag only when main is green.
+
+### [2026-12-25 20:35] CI_CHECK — PR #34 at eb46089
+- Status: GREEN (7/7). Playwright 13/13 on two replicas; 25 recordings, desktop at 1280x720. Owner merges; then demo video, tag v1.0.0, GitHub release.
+
+### [2026-12-25 20:09] [SHIP] — PR #34 (story 6.5: cross-node e2e, versions, release docs)
+- Merged by the owner (6824af1). Main CI green on attempt 2; attempt 1 hung (issues.md 20:26). Tag v1.0.0 held until the deadlock fix is merged.

@@ -8,12 +8,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Sprint 0: the context starts against real Mongo (replica set), Redis and Kafka, and the security baseline holds. */
@@ -25,6 +28,9 @@ class HdraApiApplicationIT {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    KafkaListenerEndpointRegistry listeners;
 
     @Test
     void healthIsPublicAndUp() throws Exception {
@@ -66,6 +72,22 @@ class HdraApiApplicationIT {
             assertThat(scrape.lines())
                     .anyMatch(line ->
                             line.startsWith("ratelimit_rejections_total{") && line.contains("scope=\"" + scope + "\""));
+        }
+    }
+
+    /** Story 6.5: on Java 21, consumers closing on virtual threads can deadlock the JVM (KafkaListenerThreadsConfig). */
+    @Test
+    void kafkaListenersRunOnPlatformThreads() throws Exception {
+        assertThat(listeners.getListenerContainerIds()).hasSizeGreaterThanOrEqualTo(2); // fan-out and thumbnails
+        for (var container : listeners.getListenerContainers()) {
+            var virtual = new CompletableFuture<Boolean>();
+            container
+                    .getContainerProperties()
+                    .getListenerTaskExecutor()
+                    .execute(() -> virtual.complete(Thread.currentThread().isVirtual()));
+            assertThat(virtual.get(5, TimeUnit.SECONDS))
+                    .as("listener %s on a virtual thread", container.getListenerId())
+                    .isFalse();
         }
     }
 

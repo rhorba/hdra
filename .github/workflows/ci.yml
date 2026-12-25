@@ -16,6 +16,7 @@ jobs:
   api:
     name: api — verify + SonarCloud
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # about 7 when healthy; a hung test must fail, not wait for GitHub's 6 h limit
     defaults:
       run:
         working-directory: api
