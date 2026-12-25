@@ -957,3 +957,16 @@
 ### [2026-12-24 20:48] [EXECUTE] — Docker cleanup and Modulith runtime removal (owner: "ok for both")
 - Docker: images 34.3 → 15.2 GB, build cache 19.5 GB → 0, other projects' images removed; 324 volumes and 14 containers untouched. Kept local/oci-cli and tabibdemo-backend (no source found).
 - API: spring-modulith-starter-core → -api, -actuator and -runtime dropped, /actuator/modulith no longer exposed. ArchUnit off the runtime classpath; ModularityTest 2/2.
+
+### [2026-12-24 21:22] [EXECUTE] — 6.6 throughput: code done, load runs started
+- HANDOFF: Orchestrator → Backend Dev → Test Architect. Context: Balanced. Need: 100 / 200 / 1 000 msg/s again, same settings as 6.4. Constraints: one heavy job at a time.
+- seq $inc and receipts at w:1 (single-member replica set only, database doc §3.2); MessageStored.recipients, fan-out reads members only when absent. Unit 91/91 near the change, MessagePublishIT 7/7. Tests were written with the code, not run red first.
+
+### [2026-12-25 09:30] CI_CHECK — main at 33a1410 (PR #33)
+- Status: GREEN on attempt 2. Attempt 1 failed in the images job: Maven Central 429, jib plugin not downloaded.
+
+### [2026-12-25 09:30] [SHIP] — Spring Modulith runtime out of production
+- PR #33 merged by the owner; main CI green, images pushed.
+
+### [2026-12-25 18:40] [UNDERSTAND] — story 6.5: recording and v1.0.0
+- Track: Standard (release). perf/fanout-recipients parked at 3eb3f0f; feature/6.5-release-v1 cut from origin/main 33a1410, with the pending logs carried over.

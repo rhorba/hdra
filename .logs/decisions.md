@@ -180,3 +180,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 - Options: Simple (only the insert waits for the majority/journal), Balanced (+ recipients travel in MessageStored, fan-out without Mongo), Comprehensive (+ pool, Redis batching, cluster run).
 - Chosen by the owner: Balanced, plan confirmed with it, incl. push and PRs for both branches once checks pass.
 - Safety argument: one primary, one oplog; the insert's majority ack covers the earlier seq increment.
+
+### [2026-12-25] DECISION — story 6.6 parked
+- Options: A) park it, go to 6.5 / B) keep only recipients-in-event, restore the durable writes, measure again / C) look for the cause of the slow inserts
+- Chosen: A (owner). perf/fanout-recipients (3eb3f0f) stays local: not verified, not pushed. Next: 6.5 (video, v1.0.0).

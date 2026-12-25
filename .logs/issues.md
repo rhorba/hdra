@@ -361,3 +361,28 @@
 - Tests: API 907 passed / 0 failed (543 unit, 364 IT, all 38 IT classes). The first run was stopped for low memory after 846 tests; its last part (61 IT) was run afterwards on the same code. Spotless clean.
 - Security: pass. Trivy fs on the commit (HIGH+, secrets) clean; dependencies only removed, one actuator endpoint less.
 - Status: pass
+
+### [2026-12-24 21:48] [ISSUE] — 6.6: first load runs worse than 6.4, but the laptop was slower
+- 100 msg/s: ack p99 1.53 s, delivery p99 1.66 s. 200: ack p99 3.91 s, 11 349 lost live pushes. 1 000: ack p99 3 min, 153 866 lost.
+- Setup requests, before any load, had a median of 53-62 ms against 32-33 ms in the 6.4 runs, so the machine itself was slower: no conclusion about the change. A/B with both images, alternating, is next.
+- Status: open
+
+### [2026-12-24 21:58] [ISSUE] — 6.6: A/B stopped by low memory after 1 of 4 runs
+- Old build, 200 msg/s: ack p99 167 ms, delivery p99 2.82 s, 0 lost; setup median 32 ms, so the laptop was at normal speed again. New build: no result (stopped mid-run, not a test failure). Stack removed.
+- Whether 6.6 helps is unknown. perf/fanout-recipients stays local: no full suite, not verified, no PR.
+- Images hdra-api:ab-old / ab-new are kept for the remaining runs (new, new, old).
+- Status: open
+
+### [2026-12-25 09:30] [ISSUE] — 6.6: A/B at 200 msg/s inconclusive, new build unstable
+- Delivery p99 old / new / new / old: 2.82 s / 1.44 s / 31.08 s (3 261 lost pushes) / 8.48 s. Ack p99: 167 / 112 / 1 430 / 333 ms. Every message acked.
+- The change does what it says: seq $inc 23-28 → 5 ms, receipts 22-25 → 4.5 ms, conversations reads halved (ab2-new).
+- But messages.insert, same code in both, was slow in 3 of 4 new-build runs (53-150 ms, against 15-31 in all old ones). Laptop throttling or the change: not known. Rebalances ruled out (startup only).
+- Next: 100 msg/s, new/old/old/new, with host CPU speed sampled. No push until this is settled.
+- Status: open
+
+### [2026-12-25 09:46] [ISSUE] — 6.6: no net gain shown, slow tail in the new build
+- 100 msg/s, new/old/old/new: ack p99 126 / 64 / 122 / 958 ms; delivery p99 180 / 93 / 174 / 1 070 ms; 0 lost in all. c4-new misses both targets, the other three meet them.
+- Medians are slightly better on the new build (ack 16-17 against 21-22 ms); seq $inc 10 → 2 ms, receipts 10 → 2 ms. messages.insert: old 9.5 / 10.6 ms, new 11.6 / 24.8 ms.
+- Host CPU speed and load in c4-new look like c3-old's (load/.out/c-host.txt), so throttling does not explain it. The change is the main suspect; cause not found. Untested idea: with the seq and receipts no longer waiting, the insert alone meets the journal flush.
+- The old build now meets both targets at 100 msg/s in 2 of 2 runs; the 6.4 report says missed (291 / 608 ms). The laptop's run-to-run spread is that large.
+- Status: open
