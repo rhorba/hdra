@@ -392,3 +392,17 @@
 - Security: pass. Trivy fs (HIGH+ with a fix, secrets) clean on tracked files plus the new ones. No application code changed.
 - Not run locally: kubeconform (not installed) and Trivy config; helm lint passed. The CI job deploy covers them.
 - Status: pass
+
+### [2026-12-25 20:26] [ISSUE] — main CI hung after PR #34: JVM deadlock with Kafka consumers on virtual threads
+- Run 51841254518, attempt 1: api job silent for 15 min while GatewayIT created its Kafka admin client; cancelled to get the log. Attempt 2 green (7/7).
+- Cause: Boot runs Kafka listeners on virtual threads (spring.threads.virtual.enabled). On Java 21, closing consumers pin their carriers in AppInfoParser (static synchronized, logs inside). In the log exactly 4 of 7 consumers entered it and never left (4-CPU runner), the other 2 fan-out consumers never got a carrier, and the next Kafka client waited for the monitor.
+- Reproduced outside the app with Kafka's own class: virtual/Java 21 hung in round 2; platform/Java 21 and virtual/Java 25 fine for 1 500 rounds. Local suites ran on Java 25, so they could not show it.
+- In production (Java 21 image) it can hit a replica while its consumers close (shutdown, rollout) and stop every virtual thread.
+- Fix: listeners on platform threads (KafkaListenerThreadsConfig, both container factories); HdraApiApplicationIT test, red before the fix; 20 min timeout on the api CI job. v1.0.0 waits for it.
+- Status: fixed on fix/kafka-listener-threads, awaiting the owner's merge
+
+### [2026-12-25 22:00] [VERIFY] — Kafka listeners on platform threads (Java 21 deadlock)
+- Tests: API 908 passed / 0 failed (543 unit, 365 IT) on Java 21, as in CI and the image; no listener shutdown timeout. The new test failed without the fix for both listeners, one after the other. ModularityTest passes. Web unchanged.
+- Note: Surefire ended the IT JVM 30 s after exit, while it was still closing contexts one by one (laptop only, no CI run shows it).
+- Security: pass. Trivy fs (HIGH+ with a fix, secrets) clean; no new dependency, endpoint or setting.
+- Status: pass

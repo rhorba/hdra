@@ -14,6 +14,8 @@ Cross-node behaviour is real from day one (≥ 2 replicas locally via compose `s
 ### ADR-2: Raw Spring WebSocket (`TextWebSocketHandler`) with a typed JSON frame protocol, not STOMP
 STOMP's in-memory broker does not span nodes, and its broker relay would need RabbitMQ. A small typed protocol (sealed interface `Frame`
 + Jackson polymorphism) is easier to test and to explain. Virtual threads (Java 21) handle the blocking Mongo calls per frame.
+Kafka consumers are the exception: they run on platform threads, because consumers closing together on Java 21 virtual threads can deadlock the JVM
+(`KafkaListenerThreadsConfig`).
 
 ### ADR-3: Spring Data MongoDB with `MongoTemplate` for the atomic operations
 Repositories for simple CRUD. `findAndModify` for the seq increment, and `$max` updates for receipts, are written explicitly.
