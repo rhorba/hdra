@@ -67,6 +67,7 @@ class MembershipAuthzIT {
             "DELETE /api/v1/conversations/{id}/messages/{seq}",
             "GET /api/v1/conversations/{id}/presence",
             "PATCH /api/v1/conversations/{id}/members",
+            "PATCH /api/v1/conversations/{id}/members/{userId}",
             "PATCH /api/v1/conversations/{id}",
             "POST /api/v1/conversations/{id}/summary",
             "POST /api/v1/sync",
@@ -185,6 +186,16 @@ class MembershipAuthzIT {
         refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"add\":[\"" + a.userId() + "\"],\"remove\":[\"" + admin + "\"]}"));
+    }
+
+    @Test
+    void makingAnAdminIsRefusedAlikeAndNoRoleChanges() throws Exception {
+        givenAGroupWithAMessage();
+
+        // Story 7.1: a real member as the target, so an outsider's 404 cannot mean "no such member".
+        refusedAlikeOverRest(a -> patch("/api/v1/conversations/" + a.conversationId() + "/members/" + member)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"ADMIN\"}"));
     }
 
     @Test

@@ -67,6 +67,12 @@ async function openGroup(name = /Family|Amina/) {
   return screen.findByRole('log', {}, { timeout: 5_000 })
 }
 
+/** Story 7.1: the switch is in the group's info panel. */
+async function openPanel() {
+  fireEvent.click(within(header()).getByRole('button', { name: 'Family' }))
+  return screen.findByRole('complementary', { name: 'Group info' })
+}
+
 function header() {
   return screen
     .getByRole('heading', { level: 2, name: /Family|Amina/ })
@@ -75,18 +81,20 @@ function header() {
 
 const pill = (n: number) => screen.queryByRole('button', { name: `✨ Summarise ${n} unread` })
 
-describe('AI summaries switch in a group header (5.2)', () => {
+describe('AI summaries switch in the group panel, badge in the header (5.2)', () => {
   it('a member who is not admin sees the badge but never the switch', async () => {
     await seed(group({ summaryEnabled: true }))
     await openGroup()
 
     expect(within(header()).getByText('AI summaries on')).toBeInTheDocument()
+    await openPanel()
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
   it('no badge while the group is not opted in', async () => {
     await seed(group({ role: 'ADMIN' }))
     await openGroup()
+    await openPanel()
 
     expect(await screen.findByRole('switch', { name: 'AI summaries' })).toHaveAttribute(
       'aria-checked',
@@ -107,6 +115,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
   it('an admin turns it on after confirming in an in-app dialog; the stored row follows', async () => {
     await seed(group({ role: 'ADMIN' }), 0, 0, []) // the switch does not depend on my own flag
     await openGroup()
+    await openPanel()
     const toggle = await screen.findByRole('switch', { name: 'AI summaries' })
 
     fireEvent.click(toggle)
@@ -123,7 +132,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
     await waitFor(async () =>
       expect((await t.db.conversations.get(GROUP))?.summaryEnabled).toBe(true),
     )
-    expect(within(header()).getByText('AI summaries on')).toBeInTheDocument()
+    expect(await within(header()).findByText('AI summaries on')).toBeInTheDocument()
   })
 
   it('keeps the keyboard focus on the switch while the change is saved', async () => {
@@ -131,6 +140,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
     const answer = deferred<void>()
     t.api.settingAnswers = [answer.promise]
     await openGroup()
+    await openPanel()
     const toggle = await screen.findByRole('switch', { name: 'AI summaries' })
 
     fireEvent.click(toggle)
@@ -147,6 +157,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
   it('cancel or Escape leaves it off and asks the server nothing', async () => {
     await seed(group({ role: 'ADMIN' }))
     await openGroup()
+    await openPanel()
     const toggle = await screen.findByRole('switch', { name: 'AI summaries' })
 
     fireEvent.click(toggle)
@@ -165,6 +176,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
   it('Tab stays inside the dialog', async () => {
     await seed(group({ role: 'ADMIN' }))
     await openGroup()
+    await openPanel()
     fireEvent.click(await screen.findByRole('switch'))
     const dialog = screen.getByRole('dialog')
     const [cancel, turnOn] = within(dialog).getAllByRole('button')
@@ -179,6 +191,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
   it('turning it off needs no confirmation', async () => {
     await seed(group({ role: 'ADMIN', summaryEnabled: true }))
     await openGroup()
+    await openPanel()
     const toggle = await screen.findByRole('switch', { name: 'AI summaries' })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
 
@@ -195,6 +208,7 @@ describe('AI summaries switch in a group header (5.2)', () => {
     const answer = deferred<void>()
     t.api.settingAnswers = [answer.promise]
     await openGroup()
+    await openPanel()
     const toggle = await screen.findByRole('switch', { name: 'AI summaries' })
 
     fireEvent.click(toggle)

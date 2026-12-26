@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 
 /**
- * The last hop: this node's share of a delivery becomes {@code msg}, {@code receipt} or {@code typing} frames on its own sockets.
+ * The last hop: this node's share of a delivery becomes {@code msg}, {@code receipt}, {@code typing} or
+ * {@code conversation} frames on its own sockets.
  * A message body is opened here, once, in memory only (ADR-4). A body that does not open is skipped; the client finds
  * the seq gap and syncs. Story 4.4: a DELETE event has no body to open; it goes out with an empty one and its
  * {@code targetSeq}. Story 6.3: a payload that carries a {@code traceparent} is pushed inside {@link #PUSH_OBSERVATION},
@@ -92,6 +93,13 @@ class LocalPush {
             send(
                     payload.targets(),
                     new TextMessage(codec.encode(new ServerFrame.Typing(typing.conversationId(), typing.userId()))));
+            return;
+        }
+        if (payload.conversation() != null) {
+            send(
+                    payload.targets(),
+                    new TextMessage(codec.encode(
+                            new ServerFrame.Conversation(payload.conversation().conversationId()))));
             return;
         }
         if (payload.receipt() != null) {

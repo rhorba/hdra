@@ -3,6 +3,7 @@ import type {
   HdraApi,
   MediaUrl,
   MediaVariant,
+  MemberView,
   SummaryResult,
   UploadTarget,
   UserSummary,
@@ -226,6 +227,58 @@ export class FakeApi implements HdraApi {
     const found = this.list.find((c) => c.id === conversationId)
     if (!found) throw new Error(`no conversation ${conversationId}`)
     found.summaryEnabled = enabled
+    return structuredClone(found)
+  }
+
+  /** Story 7.1: what each group change asked; each answers from `groupAnswers` in order (an error throws). */
+  groupCalls: string[] = []
+  groupAnswers: Array<Error | Promise<void>> = []
+
+  private async groupAnswer(call: string): Promise<void> {
+    this.groupCalls.push(call)
+    const answer = this.groupAnswers.shift()
+    if (answer instanceof Error) throw answer
+    await answer
+  }
+
+  private member(userId: string, role: MemberView['role'] = 'MEMBER'): MemberView {
+    const name = this.users.find((u) => u.id === userId)?.name ?? userId
+    return { userId, role, name }
+  }
+
+  async createGroup(title: string, memberIds: string[]): Promise<ConversationView> {
+    await this.groupAnswer(`create ${title}: ${memberIds.join(',')}`)
+    const created = conversation(`g-${this.groupCalls.length}`.padEnd(24, '0'), {
+      type: 'GROUP',
+      title,
+      members: [this.member('youssef', 'ADMIN'), ...memberIds.map((id) => this.member(id))],
+    })
+    this.list.push(created)
+    return structuredClone(created)
+  }
+
+  async changeMembers(
+    conversationId: string,
+    change: { add?: string[]; remove?: string[] },
+  ): Promise<ConversationView> {
+    const add = change.add ?? []
+    const remove = change.remove ?? []
+    await this.groupAnswer(`members ${conversationId} +${add.join(',')} -${remove.join(',')}`)
+    const found = this.list.find((c) => c.id === conversationId)!
+    found.members = [
+      ...found.members.filter((m) => !remove.includes(m.userId)),
+      ...add.map((id) => this.member(id)),
+    ]
+    const answer = structuredClone(found)
+    // GET /conversations lists only what I am in.
+    if (remove.includes('youssef')) this.list = this.list.filter((c) => c !== found)
+    return answer
+  }
+
+  async makeAdmin(conversationId: string, userId: string): Promise<ConversationView> {
+    await this.groupAnswer(`admin ${conversationId} ${userId}`)
+    const found = this.list.find((c) => c.id === conversationId)!
+    found.members = found.members.map((m) => (m.userId === userId ? { ...m, role: 'ADMIN' } : m))
     return structuredClone(found)
   }
 

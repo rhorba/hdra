@@ -339,6 +339,20 @@ describe('HdraClient', () => {
     c.stop()
   })
 
+  it('a changed group re-reads the list and syncs, so the ticks follow the new members (7.1)', async () => {
+    const c = client()
+    const ws = await online(c)
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(api.listCalls).toBe(1))
+    api.list = [conversation(CHAT, { type: 'GROUP', title: 'Family' })]
+
+    ws.receive({ type: 'conversation', conversationId: CHAT })
+
+    await vi.waitFor(async () => expect((await db.conversations.get(CHAT))?.title).toBe('Family'))
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(2))
+    c.stop()
+  })
+
   it('a group setting stores the server answer; a summary is asked with the cursor given (5.2)', async () => {
     const group = { ...conversation(CHAT, { type: 'GROUP', title: 'Family' }) }
     api.list = [group]

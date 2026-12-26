@@ -6,7 +6,7 @@ A real-time chat platform in the shape of WhatsApp: 1:1 and group conversations,
 multi-device, offline sync, media, and an AI catch-up summary. *Hdra* is Moroccan Darija for "talk".
 
 **Status:** v1.0.0. The chat works on the local stack, with two API replicas. Not deployed yet: there is no public demo, the load
-target is not met, and presence, typing and group creation are API only. What is open: [`docs/release-notes-v1.0.0.md`](docs/release-notes-v1.0.0.md).
+target is not met, and presence and typing are API only (groups reached the web app after v1.0.0). What is open: [`docs/release-notes-v1.0.0.md`](docs/release-notes-v1.0.0.md).
 
 ## Stack
 

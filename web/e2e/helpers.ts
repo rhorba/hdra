@@ -25,7 +25,7 @@ export interface Device {
   context: BrowserContext
   page: Page
   user: (typeof USERS)[UserKey]
-  /** The latest bearer token the app sent, for API calls the UI has no screen for yet (group creation). */
+  /** The latest bearer token the app sent, for API calls the UI has no screen for (feature flags). */
   token(): string
 }
 
@@ -176,27 +176,45 @@ export async function expectTick(page: Page, text: string, tick: Tick): Promise<
   })
 }
 
-/** Looks a user up in the directory with the device's token; returns the user id. */
-export async function userId(device: Device, name: string): Promise<string> {
-  const response = await device.page.request.get(
-    `/api/v1/users?q=${encodeURIComponent(name.split(' ')[0])}`,
-    { headers: { authorization: device.token() } },
-  )
-  expect(response.ok()).toBeTruthy()
-  const { users } = (await response.json()) as { users: { id: string; name: string }[] }
-  const found = users.find((u) => u.name === name)
-  if (!found) throw new Error(`${name} is not in the directory yet (sign them in once first)`)
-  return found.id
+/** Creates a group in the app, from the "Start a chat" dialog; it opens. */
+export async function createGroup(page: Page, title: string, memberNames: string[]) {
+  await conversations(page).getByRole('button', { name: 'Start a chat' }).click()
+  await page.getByRole('button', { name: 'New group' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New group' })
+  await dialog.getByLabel('Group name').fill(title)
+  for (const name of memberNames) await pickPerson(dialog, name)
+  await dialog.getByRole('button', { name: 'Create group' }).click()
+  await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible()
 }
 
-/** There is no group screen yet (ux journey 4 is later), so the group is made through the API. */
-export async function createGroup(owner: Device, title: string, memberNames: string[]) {
-  const memberIds = await Promise.all(memberNames.map((n) => userId(owner, n)))
-  const response = await owner.page.request.post('/api/v1/conversations', {
-    headers: { authorization: owner.token() },
-    data: { type: 'GROUP', title, memberIds },
-  })
-  expect(response.status()).toBe(201)
+/** Searches for `name` in a people picker and picks them. */
+export async function pickPerson(dialog: Locator, name: string) {
+  await dialog.getByLabel('Search people by name').fill(name.split(' ')[0])
+  await dialog.getByRole('list', { name: 'Results' }).getByRole('button', { name }).click()
+}
+
+/** Opens the open group's info panel from its title. */
+export async function openPanel(page: Page, title: string): Promise<Locator> {
+  await page.getByRole('heading', { level: 2, name: title }).getByRole('button').click()
+  const panel = page.getByRole('complementary', { name: 'Group info' })
+  await expect(panel).toBeVisible()
+  return panel
+}
+
+/** Opens the app's socket straight to `node`, through the runtime config, and records the sockets really opened. */
+export async function pinSocket(context: BrowserContext, node: string, opened: string[]) {
+  const wsUrl = `${node.replace(/^http/, 'ws')}/ws`
+  await context.route('**/config.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.__HDRA_CONFIG__ = ${JSON.stringify({ wsUrl })}`,
+    }),
+  )
+  context.on('page', (page) =>
+    page.on('websocket', (ws) => {
+      if (new URL(ws.url()).pathname === '/ws') opened.push(new URL(ws.url()).host)
+    }),
+  )
 }
 
 function escape(text: string): string {

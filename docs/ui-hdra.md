@@ -2,7 +2,7 @@
 
 Owner: UI Designer · Status: DRAFT
 
-Built so far (story 3.3): ConversationList and MessageList (neither virtualised yet; no "New messages" divider or day separators), Bubble (text only), Composer (no image paste), OfflineBanner, and a Start-a-chat dialog. Dark mode follows the OS preference.
+Built so far (story 3.3): ConversationList and MessageList (neither virtualised yet; no "New messages" divider or day separators), Bubble (text only), Composer (no image paste), OfflineBanner, and a Start-a-chat dialog. Story 7.1 added GroupPanel, NewGroupDialog and PeoplePicker, on one shared Dialog (Escape, focus kept inside and given back). Dark mode follows the OS preference.
 
 ## Direction
 "Medina night market": deep indigo chrome, saffron accent for your own bubbles, soft sand for others'.
@@ -20,6 +20,7 @@ The interface is dense and fast, with no decoration inside the message list.
 | `--bubble-other` | #EDE6D8 (sand) | #24264A |
 | `--accent` | #3C3F99 (indigo) | #8C90F2 |
 | `--read` | #1E3A8A | #172E7A |
+| `--danger` (destructive actions, errors on a panel) | #991B1B | #FCA5A5 |
 Type: "Inter" 15 px for messages and 13 px for metadata; tabular numbers for times.
 
 ## Components

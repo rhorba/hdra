@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import ma.hdra.messaging.ConversationChanged;
 import ma.hdra.messaging.application.ConversationRepository.MemberCursors;
 import ma.hdra.messaging.application.ConversationRuleException.Kind;
 import ma.hdra.messaging.domain.Conversation;
@@ -22,7 +23,10 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** Story 5.2: only a group's ADMIN turns the AI summary on or off; outsiders get the same 404 as everywhere else. */
+/**
+ * Story 5.2: only a group's ADMIN turns the AI summary on or off; outsiders get the same 404 as everywhere else. Story
+ * 7.1: making an admin under concurrent changes, and what is announced.
+ */
 class ConversationServiceTest {
 
     static final Instant CREATED = Instant.parse("2026-01-01T10:00:00Z");
@@ -32,7 +36,9 @@ class ConversationServiceTest {
     /** Applied to the stored conversation just before the next guarded write, as if another request got there first. */
     Runnable beforeNextWrite;
 
-    final ConversationService service = new ConversationService(new FakeConversations(), new NoUsers());
+    final List<Object> events = new ArrayList<>();
+
+    final ConversationService service = new ConversationService(new FakeConversations(), new NoUsers(), events::add);
 
     @Test
     void newConversationsStartWithTheSummaryOff() {
@@ -127,6 +133,83 @@ class ConversationServiceTest {
                 .isEqualTo(Kind.NOT_FOUND);
     }
 
+    // --- story 7.1 ------------------------------------------------------------------------------------------------
+
+    @Test
+    void anAdminDemotedBetweenTheReadAndTheWriteCannotMakeAnAdmin() {
+        var id = group();
+        beforeNextWrite = () -> stored.computeIfPresent(id, (k, c) -> withRole(c, "amina", MemberRole.MEMBER));
+
+        assertThatThrownBy(() -> service.makeAdmin("amina", id, "youssef"))
+                .extracting(e -> ((ConversationRuleException) e).kind())
+                .isEqualTo(Kind.FORBIDDEN);
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void aMemberWhoLeftBetweenTheReadAndTheWriteIsNotMadeAnAdmin() {
+        var id = group();
+        beforeNextWrite = () -> stored.computeIfPresent(id, (k, c) -> without(c, "youssef"));
+
+        assertThatThrownBy(() -> service.makeAdmin("amina", id, "youssef"))
+                .hasMessage("That user is not in this group.")
+                .extracting(e -> ((ConversationRuleException) e).kind())
+                .isEqualTo(Kind.NOT_FOUND);
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    void anotherChangeWinningTheRaceIsRetriedAndAnnouncedOnce() {
+        var id = group();
+        beforeNextWrite = () -> stored.computeIfPresent(id, (k, c) -> without(c, "salma"));
+
+        var changed = service.makeAdmin("amina", id, "youssef");
+
+        assertThat(changed.member("youssef").orElseThrow().role()).isEqualTo(MemberRole.ADMIN);
+        assertThat(events).containsExactly(new ConversationChanged(id, Set.of("amina", "youssef")));
+    }
+
+    @Test
+    void aNewGroupIsAnnouncedToEveryMemberAndADirectChatToNobody() {
+        service.startDirect("amina", "youssef");
+        assertThat(events).isEmpty();
+
+        var group = service.createGroup("amina", "Family", List.of("youssef"));
+
+        assertThat(events).containsExactly(new ConversationChanged(group.id(), Set.of("amina", "youssef")));
+    }
+
+    @Test
+    void aMemberChangeIsAnnouncedToTheMembersBeforeAndAfterIt() {
+        var id = group();
+
+        service.changeMembers("amina", id, List.of("karim"), List.of("salma"));
+
+        assertThat(events).containsExactly(new ConversationChanged(id, Set.of("amina", "youssef", "salma", "karim")));
+    }
+
+    @Test
+    void aRequestThatChangesNothingIsNotAnnounced() {
+        var id = group();
+
+        service.changeMembers("amina", id, List.of("youssef"), List.of("nobody"));
+        service.makeAdmin("amina", id, "amina");
+
+        assertThat(events).isEmpty();
+        assertThat(stored.get(id).membersVersion()).isZero();
+    }
+
+    @Test
+    void aFailingAnnouncementDoesNotFailTheRequest() {
+        var failing = new ConversationService(new FakeConversations(), new NoUsers(), event -> {
+            throw new IllegalStateException("no listener");
+        });
+
+        var group = failing.createGroup("amina", "Family", List.of("youssef"));
+
+        assertThat(stored).containsKey(group.id());
+    }
+
     // --- helpers --------------------------------------------------------------------------------------------------
 
     /** amina (ADMIN), youssef and salma, created at {@link #CREATED}. */
@@ -155,15 +238,27 @@ class ConversationServiceTest {
         var members = c.members().stream()
                 .map(m -> m.userId().equals(userId) ? new Member(m.userId(), role, m.joinedAt(), m.joinedSeq()) : m)
                 .toList();
-        return copy(c, members, c.summaryEnabled(), c.updatedAt());
+        return withMembers(c, members, c.updatedAt());
     }
 
     private static Conversation without(Conversation c, String userId) {
-        return copy(
-                c,
-                c.members().stream().filter(m -> !m.userId().equals(userId)).toList(),
+        return withMembers(
+                c, c.members().stream().filter(m -> !m.userId().equals(userId)).toList(), c.updatedAt());
+    }
+
+    /** Any member change moves {@code membersVersion}, as in the store. */
+    private static Conversation withMembers(Conversation c, List<Member> members, Instant updatedAt) {
+        return new Conversation(
+                c.id(),
+                c.type(),
+                c.title(),
+                members,
+                c.directKey(),
+                c.lastSeq(),
+                c.membersVersion() + 1,
                 c.summaryEnabled(),
-                c.updatedAt());
+                c.createdAt(),
+                updatedAt);
     }
 
     private static Conversation copy(Conversation c, List<Member> members, boolean summaryEnabled, Instant updatedAt) {
@@ -224,7 +319,29 @@ class ConversationServiceTest {
         @Override
         public Optional<Conversation> changeMembers(
                 String id, long expectedVersion, Set<String> remove, List<Member> add, Instant now) {
-            throw new UnsupportedOperationException();
+            var members = new ArrayList<Member>(add);
+            return write(id, expectedVersion, c -> {
+                c.members().stream().filter(m -> !remove.contains(m.userId())).forEach(members::add);
+                return withMembers(c, members, now);
+            });
+        }
+
+        @Override
+        public Optional<Conversation> makeAdmin(String id, long expectedVersion, String userId, Instant now) {
+            return write(id, expectedVersion, c -> withRole(c, userId, MemberRole.ADMIN));
+        }
+
+        private Optional<Conversation> write(
+                String id, long expectedVersion, java.util.function.UnaryOperator<Conversation> change) {
+            if (beforeNextWrite != null) {
+                var other = beforeNextWrite;
+                beforeNextWrite = null;
+                other.run();
+            }
+            if (stored.get(id).membersVersion() != expectedVersion) {
+                return Optional.empty();
+            }
+            return Optional.of(stored.computeIfPresent(id, (k, c) -> change.apply(c)));
         }
 
         @Override

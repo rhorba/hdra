@@ -140,6 +140,26 @@ describe('restApi', () => {
     ])
   })
 
+  it('creates a group, changes its members and makes an admin (7.1)', async () => {
+    const group = conversation('c1', { type: 'GROUP', title: 'Family' })
+    const fetchImpl = vi.fn().mockImplementation(async () => json(group))
+    const api = restApi('', tokens, fetchImpl)
+
+    expect(await api.createGroup('Family', ['amina', 'salma'])).toEqual(group)
+    expect(await api.changeMembers('c 1', { add: ['karim'] })).toEqual(group)
+    expect(await api.makeAdmin('c 1', 'a/b')).toEqual(group)
+
+    expect(fetchImpl.mock.calls.map(([url, init]) => [init.method, url, init.body])).toEqual([
+      [
+        'POST',
+        '/api/v1/conversations',
+        '{"type":"GROUP","title":"Family","memberIds":["amina","salma"]}',
+      ],
+      ['PATCH', '/api/v1/conversations/c%201/members', '{"add":["karim"]}'],
+      ['PATCH', '/api/v1/conversations/c%201/members/a%2Fb', '{"role":"ADMIN"}'],
+    ])
+  })
+
   it('asks for a summary, after a seq when given (5.2)', async () => {
     const result = { summary: 'hi', messageCount: 2, fromSeq: 4, toSeq: 5 }
     const fetchImpl = vi.fn().mockImplementation(async () => json(result))

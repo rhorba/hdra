@@ -14,7 +14,8 @@ import ma.hdra.messaging.MessageStored;
     @JsonSubTypes.Type(value = ServerFrame.Error.class, name = "error"),
     @JsonSubTypes.Type(value = ServerFrame.Msg.class, name = "msg"),
     @JsonSubTypes.Type(value = ServerFrame.Receipt.class, name = "receipt"),
-    @JsonSubTypes.Type(value = ServerFrame.Typing.class, name = "typing")
+    @JsonSubTypes.Type(value = ServerFrame.Typing.class, name = "typing"),
+    @JsonSubTypes.Type(value = ServerFrame.Conversation.class, name = "conversation")
 })
 sealed interface ServerFrame {
 
@@ -55,6 +56,12 @@ sealed interface ServerFrame {
 
     /** Story 2.3: {@code userId} is typing in {@code conversationId}; clients hide it after 5 s without another. */
     record Typing(String conversationId, String userId) implements ServerFrame {}
+
+    /**
+     * Story 7.1: this group was created, or its members or roles changed; the client re-reads its list over REST, where
+     * membership is checked. Also sent to someone just removed.
+     */
+    record Conversation(String conversationId) implements ServerFrame {}
 
     /** {@code clientMsgId} ties an error to a {@code send} (story 1.4); absent for protocol errors. */
     @JsonInclude(JsonInclude.Include.NON_NULL)

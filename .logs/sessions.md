@@ -287,3 +287,9 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Next, owner decides on 6.6: (A, recommended) park it and go to 6.5 (video, v1.0.0); (B) keep only recipients-in-event, restore the durable writes, measure again; (C) look for the cause of the slow inserts.
 - Then: 6.5; check the node has a spare 1400 Mi per replica before deploying.
 - Images hdra-api:ab-old / ab-new kept for B or C. Log lines of this session are uncommitted (local only).
+
+### [2026-12-25 21:41] SESSION_END — v1.0.0 released (written 2026-12-26, session closed by accident)
+- Done: 6.5 shipped (PR #34), Kafka listener deadlock fixed (PR #35), main green, v1.0.0 tagged and released. 6.6 parked on local branch perf/fanout-recipients.
+- Next, owner picks: web screens that are API only (groups, online / last seen, typing, French), or deploy to k3s (Nuzul first, real hostnames, spare 1400 Mi per replica).
+
+### [2026-12-26 06:26] SESSION_START — resume after v1.0.0

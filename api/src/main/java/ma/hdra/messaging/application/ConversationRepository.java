@@ -26,6 +26,14 @@ public interface ConversationRepository {
             String id, long expectedVersion, Set<String> remove, List<Member> add, Instant now);
 
     /**
+     * Story 7.1: makes member {@code userId} an ADMIN in one write, only if {@code membersVersion} is still
+     * {@code expectedVersion} and they are a member. The member's other fields (join point, receipt cursors) are kept.
+     *
+     * @return the updated conversation, or empty when another change won the race
+     */
+    Optional<Conversation> makeAdmin(String id, long expectedVersion, String userId, Instant now);
+
+    /**
      * Story 5.2: sets {@code summaryEnabled} and bumps {@code updatedAt} in one write, only if the conversation is a
      * GROUP and {@code adminId} is still one of its ADMINs. Nothing else on the document is touched.
      *

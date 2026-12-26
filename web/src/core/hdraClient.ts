@@ -198,6 +198,14 @@ export class HdraClient {
       case 'receipt':
         await this.store.applyReceipt(frame.conversationId, frame.userId, frame.upToSeq, frame.kind)
         return
+      case 'conversation':
+        // Story 7.1: the list has the members and roles, the sync their cursors (the ticks count both). A failure is
+        // repaired by the next connect.
+        await Promise.allSettled([
+          this.conversations.changed(frame.conversationId),
+          this.store.requestSync('full'),
+        ])
+        return
       default:
         // pong and typing: nothing to keep (typing is shown by the chat UI, story 3.3).
         return

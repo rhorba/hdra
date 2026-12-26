@@ -98,13 +98,14 @@ This is called on every (re)connect and whenever the client detects a seq gap. *
 | S→C | `receipt {conversationId, userId, upToSeq, kind}` (only when a cursor moved; to every member's online devices whose `joinedSeq` < `upToSeq`, except the reporting device). Unordered between nodes and against `msg`: clients apply it with max() per (conversation, user, kind), READ raising delivered too, and accept a seq they have not received yet |
 | C→S | `typing {conversationId}` (story 2.3; ephemeral, no reply; a non-member's is dropped silently) |
 | S→C | `typing {conversationId, userId}` (to the other members' online devices, never the typist's own; at most one per user and conversation every 3 s per node; clients hide it after 5 s) |
+| S→C | `conversation {conversationId}` (story 7.1; a group was created, or its members or roles changed; to every online device of the members before and after the change, whoever was removed included). It carries nothing else: the client re-reads `GET /conversations`, where membership is checked, and syncs for the cursors. A missed one is repaired by the refresh on the next connect; older clients drop the unknown type |
 | C↔S | `ping`/`pong` every 25 s |
 
 Close codes (story 1.3): **4401** no/invalid auth within the deadline, a frame before auth, or token expiry (reconnect with a fresh token) ·
 **4409** replaced by a newer socket from the same device · **4429** too many connections: the user already has 5 live devices (story 4.3; `hdra.gateway.max-sockets-per-user`), so retry slowly until one closes · **1009** frame over 16 KB · **4503** retry with backoff: tokens cannot be verified right now (identity provider down), or the node is shutting down (story 6.1, reason "server restarting"). A socket silent for 60 s is closed (two missed pings).
 
 ### REST (`/api/v1`, OpenAPI)
-`POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` ·
+`POST /conversations` (direct or group) · `GET /conversations` · `PATCH /conversations/{id}/members` · `PATCH /conversations/{id}/members/{userId}` ·
 `GET /conversations/{id}/messages?beforeSeq&limit` · `GET /conversations/{id}/presence` · `POST /sync` · `GET /users?q&limit` · `POST /media/presign` ·
 `GET /media/{conversationId}/{mediaId}?variant=full|thumb → {url, expiresAt}` (story 4.1; JSON, not a 302, because an `<img>` cannot carry a bearer token; `thumb` falls back to `full` until a thumbnail exists) ·
 `PATCH /conversations/{id} {summaryEnabled}` (story 5.2: group ADMIN only; 403 non-admin, 409 DIRECT, 404 outsiders) · `POST /conversations/{id}/summary?afterSeq=` (story 5.2: 404 non-member → 409 DIRECT or not opted in → 403 flag `ai-summary` off → 200 `{summary: null, messageCount: 0}` when nothing is unread → 429 at 10/user/UTC day with `Retry-After` to midnight → 503 + `Retry-After` when the provider is down, slow (20 s) or the breaker is open, quota refunded; else 200 `{summary, messageCount, fromSeq, toSeq}`. `afterSeq` is the read cursor the client held when the chat opened, never earlier than the caller's `joinedSeq`) · `GET /flags → {flags:[names on for me]}` · `GET /admin/flags`, `PUT /admin/flags/{name} {enabled, percent 0–100, allowUsers ≤ 1000}` (story 5.1, `platform-admin` only) · `DELETE /conversations/{id}/messages/{seq}` (story 4.4: the sender deletes for everyone within 1 h; 204, also when already deleted; 404/403/409; 503 + `Retry-After` when busy; see the flow below and security doc §8)
@@ -117,6 +118,7 @@ Conversation endpoints (story 1.2). Errors are RFC 9457 `application/problem+jso
 | `POST /conversations` | `{type:"GROUP", title (1–100), memberIds}` | 201; the creator is `ADMIN`, the others `MEMBER`; 2–256 members |
 | `GET /conversations?limit=50` | — | The caller's conversations by `updatedAt` desc; `limit` 1–100 |
 | `PATCH /conversations/{id}/members` | `{add:[], remove:[]}` | 200 updated conversation. Only `ADMIN` changes others (403); any member may remove themselves; the last admin cannot leave, size stays 2–256, DIRECT never changes (409); non-member 404 |
+| `PATCH /conversations/{id}/members/{userId}` | `{role:"ADMIN"}` | Story 7.1: 200 updated conversation, also when they already were an admin. Only `ADMIN` (403); target not in the group 404; DIRECT 409; non-member 404. `ADMIN` is the only role to give: there is no way back but removal |
 
 Response shape: `{id, type, title, members:[{userId, role, name}], lastSeq, updatedAt}`. `name` (story 3.3) is the member's directory
 display name, or the user id for someone the directory does not know; one directory query per response.

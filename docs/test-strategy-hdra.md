@@ -11,7 +11,7 @@ Owner: Test Architect · Status: DRAFT
 | WebSocket | Java `StandardWebSocketClient` against a random-port app; Awaitility | Protocol, auth deadline, authz per frame |
 | Multi-node | **Two Spring contexts in one test JVM** sharing the containers, each with its own `nodeId` | Cross-node delivery |
 | Frontend | Vitest + fake-indexeddb; a fake WebSocket and fake timers for `ChatSocket` (fake-indexeddb needs real timers, so IndexedDB tests use short real delays) | OutboxQueue, gap detection, reconnect backoff |
-| E2E | Playwright with **two browser contexts** (two users) + a third (second device) | Send/receive, ticks, offline → online, group read-by. Story 6.5: `cross-node.e2e.ts`, one user's socket on each of two API replicas |
+| E2E | Playwright with **two browser contexts** (two users) + a third (second device) | Send/receive, ticks, offline → online, group read-by. Story 6.5: `cross-node.e2e.ts`, one user's socket on each of two API replicas. Story 7.1: `groups.e2e.ts`, groups made and managed in the app, changes seen live on the other replica |
 | Load | k6 WebSocket | 2 k sockets, 1 k msg/s, delivery-latency p99. Story 6.4: not met yet, see `load-test-hdra.md` |
 
 ## Release-gate tests (must exist before the sprint that ships the feature closes)

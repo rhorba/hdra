@@ -32,6 +32,11 @@ public class ConversationRuleException extends RuntimeException {
         return new ConversationRuleException(Kind.NOT_FOUND, "Conversation not found.");
     }
 
+    /** Only for a caller already known to be the group's admin, who sees its members anyway. */
+    static ConversationRuleException memberNotFound() {
+        return new ConversationRuleException(Kind.NOT_FOUND, "That user is not in this group.");
+    }
+
     static ConversationRuleException forbidden(String message) {
         return new ConversationRuleException(Kind.FORBIDDEN, message);
     }

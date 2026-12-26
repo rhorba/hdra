@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import ma.hdra.messaging.ConversationChanged;
 import ma.hdra.messaging.MessageStored;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -52,6 +53,14 @@ class RedisLiveDeliveryTest {
                 List.of("amina", "youssef"));
 
         assertThat(targets()).containsExactlyInAnyOrder("amina/phone", "amina/laptop", "youssef/web");
+    }
+
+    @Test
+    void aGroupChangeGoesToEveryDeviceWithTheIdOnly() {
+        delivery.deliverConversationChanged(new ConversationChanged("c-1", java.util.Set.of("amina", "youssef")));
+
+        assertThat(targets()).containsExactlyInAnyOrder("amina/phone", "amina/laptop", "youssef/web");
+        assertThat(payloads()).allSatisfy(p -> assertThat(p.conversation()).isEqualTo(new NodePayload.Changed("c-1")));
     }
 
     // ---- story 6.3: trace context across the node channel ----

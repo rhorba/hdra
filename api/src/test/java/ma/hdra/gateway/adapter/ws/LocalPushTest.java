@@ -102,6 +102,19 @@ class LocalPushTest {
         assertThat(frame.has("targetSeq")).isFalse();
     }
 
+    @Test
+    void aChangedGroupIsPushedAsItsIdAlone() throws Exception {
+        var peer = socket();
+        sessions.register("youssef", "web", peer);
+
+        push.push(NodePayload.conversation(
+                List.of(new NodePayload.Target("youssef", "web")), new NodePayload.Changed(CONVERSATION)));
+
+        assertThat(json.readTree(sent(peer)))
+                .isEqualTo(json.readTree("{\"type\":\"conversation\",\"conversationId\":\"" + CONVERSATION + "\"}"));
+        assertThat(deliveryLatency().count()).isZero();
+    }
+
     // ---- story 6.3: the push continues the payload's trace ----
 
     static final String TRACE_ID = "0af7651916cd43dd8448eb211c80319c";

@@ -293,6 +293,89 @@ class ConversationMembersApiIT {
         members("amina", family, "{\"add\":[\"bad id\"]}").andExpect(status().isBadRequest());
     }
 
+    // --- story 7.1: make an admin ---------------------------------------------------------------------------------
+
+    @Test
+    void anAdminMakesAMemberAnAdminAndTheirCursorsAndJoinPointStay() throws Exception {
+        setLastSeq(family, 7);
+        members("amina", family, "{\"add\":[\"karim\"]}").andExpect(status().isOk());
+        mongo.getCollection("conversations")
+                .updateOne(
+                        new Document("_id", new ObjectId(family)).append("members.userId", "karim"),
+                        new Document(
+                                "$set",
+                                new Document("members.$.lastReadSeq", 9L).append("members.$.lastDeliveredSeq", 9L)));
+        var before = memberDoc(family, "karim");
+
+        makeAdmin("amina", family, "karim")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[?(@.userId=='karim')].role").value("ADMIN"))
+                .andExpect(jsonPath("$.members[?(@.userId=='youssef')].role").value("MEMBER"));
+
+        before.put("role", "ADMIN");
+        assertThat(memberDoc(family, "karim")).isEqualTo(before);
+    }
+
+    @Test
+    void makingAnAdminAgainChangesNothing() throws Exception {
+        makeAdmin("amina", family, "youssef").andExpect(status().isOk());
+        var before = conversationDoc(family);
+
+        makeAdmin("amina", family, "youssef").andExpect(status().isOk());
+
+        assertThat(conversationDoc(family)).isEqualTo(before);
+    }
+
+    @Test
+    void theOnlyAdminHandsOverAndLeaves() throws Exception {
+        members("amina", family, "{\"remove\":[\"amina\"]}").andExpect(status().isConflict());
+
+        makeAdmin("amina", family, "salma").andExpect(status().isOk());
+
+        members("amina", family, "{\"remove\":[\"amina\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[?(@.userId=='salma')].role").value("ADMIN"))
+                .andExpect(jsonPath("$.members", hasSize(2)));
+    }
+
+    @Test
+    void aGroupFromBeforeMemberVersionsCanGetAnotherAdmin() throws Exception {
+        mongo.getCollection("conversations")
+                .updateOne(
+                        new Document("_id", new ObjectId(family)),
+                        new Document("$unset", new Document("membersVersion", "")));
+
+        makeAdmin("amina", family, "youssef").andExpect(status().isOk());
+
+        assertThat(conversationDoc(family).getLong("membersVersion")).isEqualTo(1L);
+    }
+
+    @Test
+    void makingAnAdminIsRefusedToMembersForNonMembersAndInADirectChat() throws Exception {
+        makeAdmin("youssef", family, "youssef")
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(PROBLEM));
+        // A plain member is refused before learning whether the target is in the group.
+        makeAdmin("youssef", family, "karim").andExpect(status().isForbidden());
+        makeAdmin("stranger", family, "stranger").andExpect(status().isNotFound());
+        makeAdmin("amina", family, "karim").andExpect(status().isNotFound());
+        String direct = idOf(mvc.perform(post("/api/v1/conversations")
+                .with(as("amina"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"DIRECT\",\"peerId\":\"youssef\"}")));
+        makeAdmin("amina", direct, "youssef").andExpect(status().isConflict());
+
+        assertThat(memberDoc(family, "youssef").getString("role")).isEqualTo("MEMBER");
+    }
+
+    @Test
+    void adminIsTheOnlyRoleToGive() throws Exception {
+        for (var body : List.of("{\"role\":\"MEMBER\"}", "{\"role\":\"OWNER\"}", "{\"role\":null}", "{}")) {
+            role("amina", family, "youssef", body).andExpect(status().isBadRequest());
+        }
+        role("amina", family, "bad id", "{\"role\":\"ADMIN\"}").andExpect(status().isBadRequest());
+    }
+
     // --- helpers --------------------------------------------------------------------------------------------------
 
     private String group(String me, List<String> others) throws Exception {
@@ -308,6 +391,23 @@ class ConversationMembersApiIT {
                 .with(as(me))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json));
+    }
+
+    private ResultActions makeAdmin(String me, String id, String userId) throws Exception {
+        return role(me, id, userId, "{\"role\":\"ADMIN\"}");
+    }
+
+    private ResultActions role(String me, String id, String userId, String json) throws Exception {
+        return mvc.perform(patch("/api/v1/conversations/{id}/members/{userId}", id, userId)
+                .with(as(me))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private Document conversationDoc(String id) {
+        return mongo.getCollection("conversations")
+                .find(new Document("_id", new ObjectId(id)))
+                .first();
     }
 
     private ResultActions list(String me) throws Exception {

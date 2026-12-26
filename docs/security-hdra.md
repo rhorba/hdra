@@ -11,6 +11,7 @@ a member spamming, an insider with only a DB dump.
 |---|---|
 | Spoofing a sender | `senderId` is taken from the authenticated socket session, never from the frame |
 | Reading a group you are not in | Membership is checked inside the seq `findAndModify` (send), on every history/sync query (sync takes conversations from the caller's own membership and ignores foreign cursors), and on presign; tests per entry point (`MembershipAuthzIT`) |
+| Membership leak through the group-change frame (story 7.1) | `conversation` carries only the id, and only to members before or after the change; what changed is read over REST, where membership is checked |
 | Tampering with order | Seq assigned by the server only |
 | Info disclosure via DB dump | Envelope encryption of bodies; master key not stored in Mongo |
 | Info disclosure via logs | Frames logged by type and size only; tokens never in URLs |
@@ -25,6 +26,7 @@ Keycloak realm `hdra`, SPA code flow + PKCE, tokens in memory. The WebSocket use
 
 ## 4. Authorisation
 Membership is the only permission model, plus group `ADMIN` for member management and the platform role for flags and moderation.
+A group `ADMIN` can make a member an `ADMIN` (story 7.1), who then has the same power, over the one who promoted them included; the web app asks first and says so. The write holds only for the member list just checked (`membersVersion`), so an admin removed meanwhile cannot promote anyone. Logged at INFO (admin, target, conversation).
 The platform role is the Keycloak realm role `platform-admin` (story 5.1; seeded only on `admin@hdra.local`, never on the e2e chat users). The API maps `realm_access.roles` to `ROLE_<role>` authorities (client roles under `resource_access` are ignored) and requires it on `/api/v1/admin/**`. Every flag change is logged at INFO with the admin's subject and the allow-list size, never the listed user ids. Redis is shared with Nuzul: in production a Redis ACL should let only Hdra's user publish on `hdra:*` channels (`hdra:node:*` routing, `hdra:flags:changed`); spam on the flags channel is bounded to one reload per pod at a time but keeps Mongo busy.
 
 ## 5. Data protection

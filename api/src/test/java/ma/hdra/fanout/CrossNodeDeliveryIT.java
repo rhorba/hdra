@@ -35,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Release gate 3 (test strategy): two nodes in one JVM share Mongo, Redis and Kafka, each with its own node id. A on
  * node 1 sends; B's device on node 2 receives within 1 s, and so does B's second device on node 1. Story 2.2 reuses the
- * two nodes for receipts, and story 2.3 for typing, which travel the same node channels.
+ * two nodes for receipts, story 2.3 for typing and story 7.1 for group changes, which travel the same node channels.
  */
 class CrossNodeDeliveryIT {
 
@@ -43,6 +43,7 @@ class CrossNodeDeliveryIT {
     static final Duration QUIET = Duration.ofSeconds(1);
     static final String MSG = "\"type\":\"msg\"";
     static final String RECEIPT = "\"type\":\"receipt\"";
+    static final String CHANGED = "\"type\":\"conversation\"";
     static final String TYPING = "\"type\":\"typing\"";
 
     static MongoDBContainer mongo = new MongoDBContainer(DockerImageName.parse("mongo:7.0"));
@@ -84,6 +85,10 @@ class CrossNodeDeliveryIT {
                 "t-amina",
                 "t-youssef",
                 "t-salma",
+                "g-amina",
+                "g-youssef",
+                "g-salma",
+                "g-karim",
                 "u-amina",
                 "u-youssef",
                 "v-amina",
@@ -350,6 +355,51 @@ class CrossNodeDeliveryIT {
         youssefLaptop.assertNone(f -> f.contains(TYPING), QUIET);
         for (var device : List.of(youssefLaptop, aminaPhone, stranger)) {
             device.close();
+        }
+    }
+
+    // ---- story 7.1: group changes ----
+
+    @Test
+    void aGroupChangeReachesTheMembersBeforeAndAfterItOnBothNodes() throws Exception {
+        var conversations = node1.getBean(ConversationService.class);
+        var aminaPhone = connect(node1, "g-amina", "phone");
+        var aminaLaptop = connect(node2, "g-amina", "laptop");
+        var youssefLaptop = connect(node2, "g-youssef", "laptop");
+        var salmaPhone = connect(node1, "g-salma", "phone");
+        var karimLaptop = connect(node2, "g-karim", "laptop");
+        var stranger = connect(node2, "g-stranger", "laptop");
+
+        // Created: every member, the creator's devices included.
+        var id = conversations
+                .createGroup("g-amina", "Family", List.of("g-youssef", "g-salma"))
+                .id();
+        var members = List.of(aminaPhone, aminaLaptop, youssefLaptop, salmaPhone);
+        assertToldOnce(id, members);
+
+        // Swapped: the one removed and the one added both hear of it.
+        conversations.changeMembers("g-amina", id, List.of("g-karim"), List.of("g-salma"));
+        assertToldOnce(id, List.of(aminaPhone, aminaLaptop, youssefLaptop, salmaPhone, karimLaptop));
+
+        // A new admin: the members of now, no longer Salma.
+        conversations.makeAdmin("g-amina", id, "g-youssef");
+        assertToldOnce(id, List.of(aminaPhone, aminaLaptop, youssefLaptop, karimLaptop));
+
+        // Nothing changed, nothing sent.
+        conversations.makeAdmin("g-amina", id, "g-youssef");
+        conversations.changeMembers("g-amina", id, List.of("g-karim"), List.of());
+        for (var device : List.of(aminaPhone, aminaLaptop, youssefLaptop, salmaPhone, karimLaptop, stranger)) {
+            device.assertNone(f -> f.contains(CHANGED), QUIET);
+            device.close();
+        }
+    }
+
+    private void assertToldOnce(String conversationId, List<WsClient> devices) throws Exception {
+        for (var device : devices) {
+            var frame = json.readTree(device.nextMatching(f -> f.contains(CHANGED), WsClient.WAIT));
+            assertThat(frame)
+                    .isEqualTo(
+                            json.readTree("{\"type\":\"conversation\",\"conversationId\":\"" + conversationId + "\"}"));
         }
     }
 

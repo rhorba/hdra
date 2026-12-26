@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { AI_SUMMARY } from '../core/flags'
 import type { HdraClient } from '../core/hdraClient'
 import { conversationTitle, offersCatchUp, unreadSince } from '../core/views'
-import { AiSummarySetting } from './AiSummarySetting'
+import { AiSummaryBadge } from './AiSummarySetting'
 import { CatchUp } from './CatchUp'
 import { Composer } from './Composer'
+import { GroupPanel } from './GroupPanel'
 import type { MediaSource } from './ImageBubble'
 import { MessageList } from './MessageList'
 import { chatData } from './queries'
@@ -16,13 +17,21 @@ export interface ChatViewProps {
   onBack: () => void
   /** Move focus to the heading on open (after the Start-a-chat dialog closes, its opener may be hidden). */
   focusOnOpen?: boolean
+  /** Story 7.1: I asked to leave this group (true), or the server refused (false). */
+  onLeaving: (leaving: boolean) => void
 }
 
 /**
  * One open conversation. While it is open and the tab is visible, what is held counts as read: READ is marked
  * whenever the gap-free cursor moves, including when a gap below the newest message fills (3.3 review).
  */
-export function ChatView({ client, conversationId, onBack, focusOnOpen = false }: ChatViewProps) {
+export function ChatView({
+  client,
+  conversationId,
+  onBack,
+  focusOnOpen = false,
+  onLeaving,
+}: ChatViewProps) {
   const live = useLiveQuery(
     () => chatData(client.db, conversationId),
     `${client.db.name}:${conversationId}`,
@@ -30,6 +39,10 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
   const data = live.state === 'ready' ? live.value : undefined
   const cursor = data?.cursor ?? 0
   const heading = useRef<HTMLHeadingElement>(null)
+  /** Story 7.1: the group panel, beside the chat on wide screens and in its place below that. */
+  const [panel, setPanel] = useState(false)
+  const panelToggle = useRef<HTMLButtonElement>(null)
+  const panelWasOpen = useRef(false)
   const aiFlag = useSyncExternalStore(
     (onChange) => client.flags.onChange(onChange),
     () => client.flags.has(AI_SUMMARY),
@@ -52,6 +65,12 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
     if (focusOnOpen) heading.current?.focus()
   }, [focusOnOpen])
 
+  // Closing the panel gives the focus back to the title, once the chat is visible again.
+  useEffect(() => {
+    if (panelWasOpen.current && !panel) panelToggle.current?.focus()
+    panelWasOpen.current = panel
+  }, [panel])
+
   useEffect(() => {
     const mark = () => {
       if (document.visibilityState === 'visible') void client.markRead(conversationId)
@@ -62,55 +81,87 @@ export function ChatView({ client, conversationId, onBack, focusOnOpen = false }
   }, [client, conversationId, cursor])
 
   const title = data?.conversation ? conversationTitle(data.conversation, client.me) : ''
+  const group = data?.conversation?.type === 'GROUP' ? data.conversation : null
 
   return (
-    <section aria-label={title || 'Conversation'} className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-2 border-b border-black/10 bg-panel px-3 py-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded px-2 py-1 md:hidden"
-          aria-label="Back to conversations"
-        >
-          ←
-        </button>
-        <h2 ref={heading} tabIndex={-1} className="truncate font-semibold outline-none">
-          {title}
-        </h2>
-        {data?.conversation?.type === 'GROUP' && (
-          <AiSummarySetting client={client} conversation={data.conversation} />
+    <div className="flex min-h-0 flex-1">
+      <section
+        aria-label={title || 'Conversation'}
+        className={`${panel ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-1 flex-col`}
+      >
+        <header className="flex items-center gap-2 border-b border-black/10 bg-panel px-3 py-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="rounded px-2 py-1 md:hidden"
+            aria-label="Back to conversations"
+          >
+            ←
+          </button>
+          <h2
+            ref={heading}
+            tabIndex={-1} // A clipping heading would cut the title button's focus ring.
+            className={`min-w-0 font-semibold outline-none ${group ? '' : 'truncate'}`}
+          >
+            {group ? (
+              <button
+                ref={panelToggle}
+                type="button"
+                title="Group info"
+                aria-expanded={panel}
+                onClick={() => setPanel((open) => !open)}
+                className="flex max-w-full items-center gap-1 rounded px-1 hover:bg-bg"
+              >
+                <span className="truncate">{title}</span>
+                <span aria-hidden="true" className="text-muted">
+                  ›
+                </span>
+              </button>
+            ) : (
+              title
+            )}
+          </h2>
+          {group?.summaryEnabled && <AiSummaryBadge />}
+        </header>
+        {readAtOpen !== null && offersCatchUp(data?.conversation, aiFlag, unreadAtOpen) && (
+          <CatchUp
+            client={client}
+            conversationId={conversationId}
+            afterSeq={readAtOpen}
+            unread={unreadAtOpen}
+          />
         )}
-      </header>
-      {readAtOpen !== null && offersCatchUp(data?.conversation, aiFlag, unreadAtOpen) && (
-        <CatchUp
+        {live.state === 'failed' && (
+          <p role="alert" className="m-auto text-muted">
+            Messages could not be loaded. Reload the page.
+          </p>
+        )}
+        {data && (
+          <MessageList
+            data={data}
+            me={client.me}
+            onRetry={(id) => void client.outbox.retry(id)}
+            uploads={uploads}
+            media={media}
+            onRetryUpload={(id) => client.uploads.retry(id)}
+            onDismissUpload={(id) => client.uploads.dismiss(id)}
+            onDelete={(seq) => client.deleteMessage(conversationId, seq)}
+          />
+        )}
+        <Composer
+          onSend={(body) => client.send(conversationId, body)}
+          onSendImage={(file) => client.sendImage(conversationId, file)}
+        />
+      </section>
+      {panel && group && (
+        <GroupPanel
+          onLeaving={onLeaving}
           client={client}
-          conversationId={conversationId}
-          afterSeq={readAtOpen}
-          unread={unreadAtOpen}
+          conversation={group}
+          onClose={() => setPanel(false)}
         />
       )}
-      {live.state === 'failed' && (
-        <p role="alert" className="m-auto text-muted">
-          Messages could not be loaded. Reload the page.
-        </p>
-      )}
-      {data && (
-        <MessageList
-          data={data}
-          me={client.me}
-          onRetry={(id) => void client.outbox.retry(id)}
-          uploads={uploads}
-          media={media}
-          onRetryUpload={(id) => client.uploads.retry(id)}
-          onDismissUpload={(id) => client.uploads.dismiss(id)}
-          onDelete={(seq) => client.deleteMessage(conversationId, seq)}
-        />
-      )}
-      <Composer
-        onSend={(body) => client.send(conversationId, body)}
-        onSendImage={(file) => client.sendImage(conversationId, file)}
-      />
-    </section>
+    </div>
   )
 }
 

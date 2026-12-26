@@ -14,6 +14,8 @@
   --bubble-other: #ede6d8;
   --accent: #3c3f99;
   --read: #1e3a8a;
+  /* Destructive actions and errors on a panel. */
+  --danger: #991b1b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,6 +31,7 @@
     --bubble-other: #24264a;
     --accent: #8c90f2;
     --read: #172e7a;
+    --danger: #fca5a5;
   }
 }
 
@@ -44,6 +47,7 @@
   --color-bubble-other: var(--bubble-other);
   --color-accent: var(--accent);
   --color-read: var(--read);
+  --color-danger: var(--danger);
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
