@@ -43,7 +43,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * System design §REST: {@code POST /conversations}, {@code GET /conversations}, {@code PATCH .../members},
- * {@code PATCH /conversations/{id}} (story 5.2: settings), {@code GET .../messages}, {@code DELETE .../messages/{seq}}.
+ * {@code PATCH .../members/{userId}} (story 7.1), {@code PATCH /conversations/{id}} (story 5.2: settings), {@code GET .../messages}, {@code DELETE .../messages/{seq}}.
  */
 @RestController
 @RequestMapping("/api/v1/conversations")
@@ -61,6 +61,10 @@ class ConversationController {
     record ChangeMembersRequest(
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> add,
             @Size(max = Conversation.MAX_MEMBERS) List<@NotNull @Pattern(regexp = USER_ID) String> remove) {}
+
+    /** Story 7.1: ADMIN is the only role to give; there is no way back to MEMBER. */
+    record ChangeRoleRequest(
+            @NotNull @Pattern(regexp = "ADMIN") String role) {}
 
     /**
      * Story 5.2: the group's settings; {@code summaryEnabled} is the only one, required, and a JSON boolean: a string or
@@ -208,6 +212,21 @@ class ConversationController {
             @PathVariable String id,
             @Valid @RequestBody ChangeMembersRequest request) {
         return view(service.changeMembers(jwt.getSubject(), id, request.add(), request.remove()));
+    }
+
+    /**
+     * Story 7.1: a group ADMIN makes a member an ADMIN; 200 with the updated conversation, also when they already were.
+     * Non-member, unknown or malformed id 404; not an admin 403; a target outside the group 404; a DIRECT conversation
+     * 409.
+     */
+    @RateLimited("write")
+    @PatchMapping("/{id}/members/{userId}")
+    ConversationView changeRole(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String id,
+            @PathVariable @Pattern(regexp = USER_ID) String userId,
+            @Valid @RequestBody ChangeRoleRequest request) {
+        return view(service.makeAdmin(jwt.getSubject(), id, userId));
     }
 
     /**

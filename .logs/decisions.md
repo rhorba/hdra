@@ -188,3 +188,7 @@ raw WebSocket protocol (not STOMP), Kafka→Redis node channels for fan-out, ser
 ### [2026-12-25] DECISION — story 6.5: Balanced
 - Options: Simple (record existing flows, tag) / Balanced (+ two API replicas in CI e2e, recorded cross-node test, known gaps in the release notes) / Comprehensive (deploy Nuzul + Hdra on k3s first, film there)
 - Chosen by the owner: Balanced, with the plan: push, PR (owner merges), then tag v1.0.0 and GitHub release with the demo video once main is green.
+
+### [2026-12-26] DECISION — groups in the web app: Balanced
+- Options: Simple (web only) / Balanced (+ make admin, live member changes) / Comprehensive (+ rename, read-by, chat lines)
+- Chosen: Balanced (owner).

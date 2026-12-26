@@ -985,3 +985,35 @@
 
 ### [2026-12-25 20:09] [SHIP] — PR #34 (story 6.5: cross-node e2e, versions, release docs)
 - Merged by the owner (6824af1). Main CI green on attempt 2; attempt 1 hung (issues.md 20:26). Tag v1.0.0 held until the deadlock fix is merged.
+
+### [2026-12-25 22:20] CI_CHECK — PR #35 (Kafka listener threads)
+- Status: GREEN (7/7). Owner merges, then main CI, demo video from that run, tag v1.0.0.
+
+### [2026-12-25 21:27] CI_CHECK — main at 69726d7 (PR #35)
+- Status: GREEN on attempt 2 (7/7). Attempt 1 failed in the deploy job only: kubeconform could not download its schemas from raw.githubusercontent.com.
+
+### [2026-12-25 21:41] [SHIP] — PR #35 and v1.0.0
+- PR #35 merged by the owner. Tag v1.0.0 on 69726d7, GitHub release published with the demo video.
+- VIDEO_RECORDED: .recordings/v1.0.0-2026-12-25.webm (2 min 11 s) and .recordings/v1.0.0-e2e-2026-12-25/ (gitignored). Written 2026-12-26: the session closed before logging.
+
+### [2026-12-26 06:35] [UNDERSTAND] — groups in the web app (owner chose the web screens after v1.0.0)
+- Track: Standard. Order: groups, then online / last seen and typing, then French. No new env variables.
+- HANDOFF: Orchestrator → UX Designer. Context: the API creates groups, adds, removes and leaves; the web has no screen for it. Need: options for the owner. Constraints: UX journey 4; no code before the option and the plan are confirmed.
+- Found: no push frame for membership changes; the last admin cannot leave and no endpoint makes another admin; no rename endpoint.
+
+### [2026-12-26 06:50] [PLAN] — story 7.1 groups in the web app (Balanced), three batches, awaiting the owner's confirmation
+- HANDOFF: UX Designer → Scrum Master. Context: Balanced chosen. Need: spec delta and tasks (docs/changes/add-groups-web). Constraints: no data migration, no Kafka topic for the frame.
+
+### [2026-12-26 07:25] [EXECUTE] — 7.1 batch 1 (API) done; the owner confirmed the plan
+- HANDOFF: Scrum Master → Backend Dev. Context: plan confirmed. Need: make-admin action and the group-change frame. Constraints: no migration, no Kafka topic, id only in the frame.
+- PATCH /conversations/{id}/members/{userId}, guarded by membersVersion; ConversationChanged event → fanout → `conversation` frame to the members before and after a change.
+- Tests on Java 21: all 554 unit and 73 IT in the 5 affected classes pass, incl. two nodes and the membership gate. Tests were written with the code, not run red first. Not run yet: the other ITs, coverage, Trivy (batch 3).
+
+### [2026-12-26 08:05] [EXECUTE] — 7.1 batch 2 (web) done
+- HANDOFF: Backend Dev → Frontend Dev. Context: make-admin action and `conversation` frame ready. Need: live updates, New group, info panel. Constraints: spec delta; switch moves into the panel, badge stays in the header.
+- Tests written first (30 red), then the code: web 287/287, lint and build clean, line coverage 98.72%. Making an admin also asks for confirmation, since it cannot be undone.
+- Not seen in a real browser yet; summary.e2e.ts still looks for the switch in the header (batch 3).
+
+### [2026-12-26 08:45] [EXECUTE] — 7.1 batch 3: e2e, browser check, docs
+- HANDOFF: Frontend Dev → Tester → DevOps. Context: screens done. Need: e2e, full verify, PR. Constraints: owner merges.
+- groups.e2e.ts (2) and a phone scenario; e2e groups are now made in the app, not over the API. Added after the check: chevron on the group title, focus ring no longer clipped.

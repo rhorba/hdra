@@ -62,8 +62,19 @@ export type ServerFrame =
   | MsgFrame
   | { type: 'receipt'; conversationId: string; userId: string; upToSeq: number; kind: ReceiptKind }
   | { type: 'typing'; conversationId: string; userId: string }
+  /** Story 7.1: a group I am or was in changed; what changed is read over REST. */
+  | { type: 'conversation'; conversationId: string }
 
-const SERVER_TYPES = new Set(['authenticated', 'pong', 'ack', 'error', 'msg', 'receipt', 'typing'])
+const SERVER_TYPES = new Set([
+  'authenticated',
+  'pong',
+  'ack',
+  'error',
+  'msg',
+  'receipt',
+  'typing',
+  'conversation',
+])
 
 /** Null for anything that is not a JSON object with a known `type`; the socket drops it. */
 export function parseServerFrame(data: unknown): ServerFrame | null {

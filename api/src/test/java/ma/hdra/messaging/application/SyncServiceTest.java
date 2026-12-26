@@ -346,6 +346,11 @@ class SyncServiceTest {
         }
 
         @Override
+        public Optional<Conversation> makeAdmin(String id, long expectedVersion, String userId, Instant now) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Conversation insert(Conversation conversation) {
             throw new UnsupportedOperationException();
         }

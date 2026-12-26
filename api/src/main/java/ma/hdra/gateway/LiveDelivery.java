@@ -1,6 +1,7 @@
 package ma.hdra.gateway;
 
 import java.util.Collection;
+import ma.hdra.messaging.ConversationChanged;
 import ma.hdra.messaging.MessageStored;
 import ma.hdra.receipts.ReceiptAdvanced;
 
@@ -18,4 +19,7 @@ public interface LiveDelivery {
 
     /** Story 2.2: a cursor that moved; the reporting device is skipped, the reporter's other devices are not. */
     void deliverReceipt(ReceiptAdvanced receipt, Collection<String> userIds);
+
+    /** Story 7.1: a group changed. It came over REST, from no device, so every device of its {@code userIds} hears it. */
+    void deliverConversationChanged(ConversationChanged change);
 }

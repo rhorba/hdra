@@ -21,7 +21,7 @@ Source: `../find a remote freelance job/market-gap-2026-11-16.md`.
 Chat users only. A platform admin role exists for flags and moderation (soft delete).
 
 ## 4. Scope
-**In:** functional items 1–7 of the system design, Step 1. UI in FR/EN (v1.0.0: English only; presence, typing and group management are API only).
+**In:** functional items 1–7 of the system design, Step 1. UI in FR/EN (v1.0.0: English only; presence, typing and group management are API only; story 7.1 added group management to the web app).
 **Out:** calls, stories, phone sign-up, E2E encryption, native apps, push notifications (port only).
 
 ## 5. Requirements

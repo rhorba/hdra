@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import ma.hdra.messaging.ConversationChanged;
 import ma.hdra.messaging.domain.Conversation;
 import ma.hdra.messaging.domain.ConversationType;
 import ma.hdra.messaging.domain.Member;
@@ -17,9 +18,13 @@ import ma.hdra.users.UserDirectory;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
-/** Story 1.2: create DIRECT and GROUP conversations, list a user's conversations; story 5.2: the summary setting. */
+/**
+ * Story 1.2: create DIRECT and GROUP conversations, list a user's conversations; story 5.2: the summary setting; story
+ * 7.1: make a member an admin, and announce every stored group change ({@link ConversationChanged}).
+ */
 @Service
 public class ConversationService {
 
@@ -36,11 +41,13 @@ public class ConversationService {
 
     private final ConversationRepository conversations;
     private final UserDirectory users;
+    private final ApplicationEventPublisher events;
     private final Clock clock = Clock.systemUTC();
 
-    ConversationService(ConversationRepository conversations, UserDirectory users) {
+    ConversationService(ConversationRepository conversations, UserDirectory users, ApplicationEventPublisher events) {
         this.conversations = conversations;
         this.users = users;
+        this.events = events;
     }
 
     /** Idempotent: one DIRECT conversation per pair, even when both users start it at the same moment. */
@@ -99,8 +106,10 @@ public class ConversationService {
         var members = new ArrayList<Member>(others.size() + 1);
         members.add(Member.founding(me, MemberRole.ADMIN, now));
         others.forEach(id -> members.add(Member.founding(id, MemberRole.MEMBER, now)));
-        return conversations.insert(
+        var group = conversations.insert(
                 new Conversation(newId(), ConversationType.GROUP, name, members, null, 0, 0, false, now, now));
+        announce(group, group);
+        return group;
     }
 
     /**
@@ -147,10 +156,55 @@ public class ConversationService {
                     .toList();
             var changed = conversations.changeMembers(id, conversation.membersVersion(), toRemove, newMembers, now);
             if (changed.isPresent()) {
+                announce(conversation, changed.get());
                 return changed.get();
             }
         }
         throw ConversationRuleException.conflict("The group changed while saving; try again.");
+    }
+
+    /**
+     * Story 7.1: a group ADMIN makes another member an ADMIN; someone who already is one stays so, without a write.
+     * Non-members get NOT_FOUND, a DIRECT conversation CONFLICT, other members FORBIDDEN, and only then does an unknown
+     * {@code userId} get NOT_FOUND. The write holds only for the member list just checked; a lost race re-reads and
+     * re-checks. Logged at INFO with the admin's subject as the audit record.
+     */
+    public Conversation makeAdmin(String me, String id, String userId) {
+        for (int attempt = 0; attempt < MAX_MEMBER_CHANGE_ATTEMPTS; attempt++) {
+            var conversation = conversations
+                    .findById(id)
+                    .filter(c -> c.member(me).isPresent())
+                    .orElseThrow(ConversationRuleException::notFound);
+            if (conversation.type() == ConversationType.DIRECT) {
+                throw ConversationRuleException.conflict("A direct conversation has no admins.");
+            }
+            if (conversation.member(me).orElseThrow().role() != MemberRole.ADMIN) {
+                throw ConversationRuleException.forbidden("Only a group admin can make someone an admin.");
+            }
+            var member = conversation.member(userId).orElseThrow(ConversationRuleException::memberNotFound);
+            if (member.role() == MemberRole.ADMIN) {
+                return conversation;
+            }
+            var saved = conversations.makeAdmin(id, conversation.membersVersion(), userId, clock.instant());
+            if (saved.isPresent()) {
+                log.info("Group admin added: conversation={} admin={} by={}", conversation.id(), userId, me);
+                announce(conversation, saved.get());
+                return saved.get();
+            }
+        }
+        throw ConversationRuleException.conflict("The group changed while saving; try again.");
+    }
+
+    /** The change is stored: whatever happens to the announcement, the request has succeeded. */
+    private void announce(Conversation before, Conversation after) {
+        var userIds = new LinkedHashSet<String>();
+        before.members().forEach(m -> userIds.add(m.userId()));
+        after.members().forEach(m -> userIds.add(m.userId()));
+        try {
+            events.publishEvent(new ConversationChanged(after.id(), userIds));
+        } catch (RuntimeException e) {
+            log.warn("conversation fan-out failed: {}", e.getClass().getSimpleName());
+        }
     }
 
     /**

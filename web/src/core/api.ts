@@ -39,6 +39,9 @@ export interface UserSummary {
 /** GET /api/v1/conversations returns at most this many (ConversationController). */
 export const MAX_CONVERSATIONS = 100
 
+/** Conversation.MAX_TITLE on the server. */
+export const MAX_GROUP_TITLE = 100
+
 /**
  * A non-2xx answer; `detail` is the RFC 9457 problem detail when the server sent one, `retryAfterMs` the Retry-After
  * header when it is a number of seconds (story 4.4).
@@ -54,6 +57,11 @@ export class ApiError extends Error {
     this.detail = detail
     this.retryAfterMs = retryAfterMs
   }
+}
+
+/** What to tell the user: the server's own reason when it gave one. */
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.detail ? error.detail : fallback
 }
 
 function retryAfterMs(response: Response): number | null {
@@ -82,9 +90,20 @@ export interface MediaUrl {
 /** `thumb` falls back to the full image on the server while the thumbnail is not made yet. */
 export type MediaVariant = 'full' | 'thumb'
 
+export interface MemberChange {
+  add?: string[]
+  remove?: string[]
+}
+
 export interface HdraApi {
   conversations(): Promise<ConversationView[]>
   startDirect(peerId: string): Promise<ConversationView>
+  /** Story 7.1: I become its admin. */
+  createGroup(title: string, memberIds: string[]): Promise<ConversationView>
+  /** Story 7.1: admins add and remove; anyone may remove themselves. The updated conversation, also after leaving. */
+  changeMembers(conversationId: string, change: MemberChange): Promise<ConversationView>
+  /** Story 7.1: admins only; there is no way back. */
+  makeAdmin(conversationId: string, userId: string): Promise<ConversationView>
   searchUsers(q: string, signal?: AbortSignal): Promise<UserSummary[]>
   presign(conversationId: string, mime: string, size: number): Promise<UploadTarget>
   mediaUrl(conversationId: string, mediaId: string, variant: MediaVariant): Promise<MediaUrl>
@@ -130,6 +149,21 @@ export function restApi(
         method: 'POST',
         body: JSON.stringify({ type: 'DIRECT', peerId }),
       }),
+    createGroup: (title, memberIds) =>
+      call('/api/v1/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'GROUP', title, memberIds }),
+      }),
+    changeMembers: (conversationId, change) =>
+      call(`/api/v1/conversations/${encodeURIComponent(conversationId)}/members`, {
+        method: 'PATCH',
+        body: JSON.stringify(change),
+      }),
+    makeAdmin: (conversationId, userId) =>
+      call(
+        `/api/v1/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(userId)}`,
+        { method: 'PATCH', body: JSON.stringify({ role: 'ADMIN' }) },
+      ),
     searchUsers: async (q, signal) =>
       (
         await call<{ users: UserSummary[] }>(`/api/v1/users?q=${encodeURIComponent(q)}`, {

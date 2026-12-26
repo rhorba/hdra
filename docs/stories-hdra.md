@@ -40,4 +40,7 @@ branch `perf/fanout-recipients`, no net gain shown and a slow tail in the new bu
 
 ## After v1.0.0
 Deploy to k3s (needs Nuzul's Redis, Kafka and Keycloak on the cluster, real hostnames and secrets), public demo, load test on the node.
-Web app: create and manage groups, online / last seen, typing indicator, French.
+
+## Sprint 7 — Web app catches up with the API
+7.1 Groups in the web app: create, info panel, make an admin, live member changes (`docs/specs/groups.md`).
+Next: online / last seen, typing indicator, French.

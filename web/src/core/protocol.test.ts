@@ -3,7 +3,16 @@ import { parseServerFrame } from './protocol'
 
 describe('parseServerFrame', () => {
   it('reads every known server frame', () => {
-    for (const type of ['authenticated', 'pong', 'ack', 'error', 'msg', 'receipt', 'typing']) {
+    for (const type of [
+      'authenticated',
+      'pong',
+      'ack',
+      'error',
+      'msg',
+      'receipt',
+      'typing',
+      'conversation',
+    ]) {
       expect(parseServerFrame(JSON.stringify({ type }))?.type).toBe(type)
     }
   })

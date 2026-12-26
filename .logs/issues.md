@@ -406,3 +406,13 @@
 - Note: Surefire ended the IT JVM 30 s after exit, while it was still closing contexts one by one (laptop only, no CI run shows it).
 - Security: pass. Trivy fs (HIGH+ with a fix, secrets) clean; no new dependency, endpoint or setting.
 - Status: pass
+
+### [2026-12-26 08:45] [VERIFY] — story 7.1: groups in the web app
+- Tests: API 927 passed (554 unit, 373 IT, all 38 IT classes) on Java 21; web 287/287, lint and build clean; Playwright 15/15 on two replicas (11 scenarios, 4 setup), incl. groups live across replicas.
+- One IT failed in the full run: RestRateLimitIT lists every route on purpose and lacked the new one. Added (write class), class re-run 5/5.
+- After the last Playwright run only the group title's focus ring style changed (screen tests, tsc and lint re-run).
+- Spec check: 14 scenarios checked / 0 failing — add-groups-web, merged into docs/specs/groups.md.
+- Browser check: keyboard only, 1280 px, 900 px dark, Pixel 7 dark.
+- Security: pass. Trivy fs (HIGH+ with a fix, secrets) clean on the files committed; the new route is in the membership gate and rate limited; the frame carries an id only.
+- Not run locally: kubeconform (not installed); no deploy file changed.
+- Status: pass

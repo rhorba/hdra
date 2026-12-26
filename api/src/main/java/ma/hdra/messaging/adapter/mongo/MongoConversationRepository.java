@@ -67,12 +67,7 @@ class MongoConversationRepository implements ConversationRepository {
     @Override
     public Optional<Conversation> changeMembers(
             String id, long expectedVersion, Set<String> remove, List<Member> add, Instant now) {
-        var filter = new Document("_id", new ObjectId(id))
-                .append(
-                        "membersVersion",
-                        expectedVersion == 0
-                                ? new Document("$in", Arrays.asList(0L, null)) // absent on documents before 1.2
-                                : expectedVersion);
+        var filter = atVersion(id, expectedVersion);
         var kept = new Document(
                 "$filter",
                 new Document("input", "$members")
@@ -118,6 +113,29 @@ class MongoConversationRepository implements ConversationRepository {
                         List.of(new Document("$set", set)),
                         new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
         return Optional.ofNullable(after).map(d -> mongo.getConverter().read(Conversation.class, d));
+    }
+
+    /** {@code members.userId} in the filter makes {@code members.$} that member's subdocument. */
+    @Override
+    public Optional<Conversation> makeAdmin(String id, long expectedVersion, String userId, Instant now) {
+        var filter = atVersion(id, expectedVersion).append("members.userId", userId);
+        var update = new Document(
+                        "$set",
+                        new Document("members.$.role", MemberRole.ADMIN.name()).append("updatedAt", Date.from(now)))
+                .append("$inc", new Document("membersVersion", 1L));
+        Document after = mongo.getCollection(COLLECTION)
+                .findOneAndUpdate(filter, update, new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
+        return Optional.ofNullable(after).map(d -> mongo.getConverter().read(Conversation.class, d));
+    }
+
+    /** The compare-and-set filter of every member change. */
+    private static Document atVersion(String id, long expectedVersion) {
+        return new Document("_id", new ObjectId(id))
+                .append(
+                        "membersVersion",
+                        expectedVersion == 0
+                                ? new Document("$in", Arrays.asList(0L, null)) // absent on documents before 1.2
+                                : expectedVersion);
     }
 
     /**

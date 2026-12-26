@@ -1,5 +1,15 @@
-import { expect, test, type BrowserContext } from '@playwright/test'
-import { bubble, expectTick, send, signIn, startChat, unique, USERS, type Device } from './helpers'
+import { expect, test } from '@playwright/test'
+import {
+  bubble,
+  expectTick,
+  pinSocket,
+  send,
+  signIn,
+  startChat,
+  unique,
+  USERS,
+  type Device,
+} from './helpers'
 
 /**
  * Story 6.5 (PRD §2, cross-node delivery): two API replicas, one user's socket on each. A replica only holds its own
@@ -14,22 +24,6 @@ test.afterEach(async () => {
   await Promise.all(devices.map((d) => d.context.close()))
   devices = []
 })
-
-/** Opens the app's socket straight to `node`, through the runtime config, and records the sockets really opened. */
-async function pinSocket(context: BrowserContext, node: string, opened: string[]) {
-  const wsUrl = `${node.replace(/^http/, 'ws')}/ws`
-  await context.route('**/config.js', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: `window.__HDRA_CONFIG__ = ${JSON.stringify({ wsUrl })}`,
-    }),
-  )
-  context.on('page', (page) =>
-    page.on('websocket', (ws) => {
-      if (new URL(ws.url()).pathname === '/ws') opened.push(new URL(ws.url()).host)
-    }),
-  )
-}
 
 test('cross-node — amina on replica A and youssef on replica B chat live', async ({ browser }) => {
   // In CI a missing replica is a failure, not a skip: this is the only browser proof of cross-node delivery.

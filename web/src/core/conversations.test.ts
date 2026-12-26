@@ -18,6 +18,81 @@ afterEach(async () => {
 
 const ids = async () => (await db.conversations.toArray()).map((c) => c.id).sort()
 
+describe('Group changes (7.1)', () => {
+  const group = (id: string) => conversation(id, { type: 'GROUP', title: 'Family' })
+
+  it('stores a new group and the answer to each change', async () => {
+    const repo = new ConversationsRepo(db, api)
+
+    const { id } = await repo.createGroup('Family', ['amina'])
+    expect((await db.conversations.get(id))?.title).toBe('Family')
+
+    await repo.changeMembers(id, { add: ['karim'] })
+    await repo.makeAdmin(id, 'karim')
+    expect((await db.conversations.get(id))?.members.map((m) => `${m.userId} ${m.role}`)).toEqual([
+      'youssef ADMIN',
+      'amina MEMBER',
+      'karim ADMIN',
+    ])
+  })
+
+  it('leaving drops the group', async () => {
+    const repo = new ConversationsRepo(db, api)
+    api.list = [group('a')]
+    await repo.refresh()
+
+    await repo.leave('a', 'youssef')
+
+    expect(await ids()).toEqual([])
+  })
+
+  it('a refused leave keeps the group', async () => {
+    const repo = new ConversationsRepo(db, api)
+    api.list = [group('a')]
+    await repo.refresh()
+    api.groupAnswers = [new Error('409')]
+
+    await expect(repo.leave('a', 'youssef')).rejects.toThrow('409')
+
+    expect(await ids()).toEqual(['a'])
+  })
+
+  it('a change made while a refresh is in flight has the last word', async () => {
+    const repo = new ConversationsRepo(db, api)
+    api.list = [group('a')]
+    await repo.refresh()
+    const gate = deferred<void>()
+    const real = api.conversations.bind(api)
+    let first = true
+    api.conversations = async () => {
+      const answer = await real()
+      if (first) {
+        first = false
+        await gate.promise
+      }
+      return answer
+    }
+
+    const refreshing = repo.refresh() // answered before the change, arriving after it
+    await repo.leave('a', 'youssef')
+    gate.resolve()
+    await refreshing
+
+    expect(await ids()).toEqual([])
+  })
+
+  it('a changed group missing from a full page is one I am no longer in', async () => {
+    const repo = new ConversationsRepo(db, api)
+    await db.conversations.bulkPut([group('removed'), group('old')])
+    api.list = Array.from({ length: MAX_CONVERSATIONS }, (_, i) => conversation(`c${i}`))
+
+    await repo.changed('removed')
+
+    expect(await db.conversations.get('removed')).toBeUndefined()
+    expect(await db.conversations.get('old')).toBeDefined()
+  })
+})
+
 describe('ConversationsRepo', () => {
   it('a refresh stores what the server lists and drops what it no longer lists', async () => {
     const repo = new ConversationsRepo(db, api)

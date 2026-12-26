@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import ma.hdra.gateway.LiveDelivery;
+import ma.hdra.messaging.ConversationChanged;
 import ma.hdra.messaging.MessageStored;
 import ma.hdra.receipts.ReceiptAdvanced;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -48,6 +49,14 @@ class RedisLiveDelivery implements LiveDelivery {
     public void deliverReceipt(ReceiptAdvanced receipt, Collection<String> userIds) {
         targetsByNode(userIds, receipt.userId(), receipt.deviceId())
                 .forEach((nodeId, targets) -> publish(nodeId, NodePayload.receipt(targets, receipt)));
+    }
+
+    @Override
+    public void deliverConversationChanged(ConversationChanged change) {
+        // Only the id travels: who else is or was a member is not told to anyone.
+        var changed = new NodePayload.Changed(change.conversationId());
+        targetsByNode(change.userIds(), null, null)
+                .forEach((nodeId, targets) -> publish(nodeId, NodePayload.conversation(targets, changed)));
     }
 
     /** Story 2.3, inside the gateway only: the typist is never among {@code userIds}, so no origin device to skip. */

@@ -4,6 +4,7 @@ import {
   createGroup,
   messages,
   openChat,
+  openPanel,
   reload,
   send,
   signIn,
@@ -30,7 +31,7 @@ const SEND_GAP_MS = 600
 
 /**
  * Story 5.2, UX journey 5, on the offline echo provider (CI runs the stack with AI_PROVIDER=echo): the admin turns the
- * ai-summary flag on for everyone, amina opts a new group in through the switch, youssef comes back to 31 unread and
+ * ai-summary flag on for everyone, amina opts a new group in through the switch in its panel, youssef comes back to 31 unread and
  * gets the summary card.
  */
 test('catch-up — an opted-in group with 31 unread offers a summary labelled AI', async ({
@@ -61,9 +62,8 @@ test('catch-up — an opted-in group with 31 unread offers a summary labelled AI
 
   const amina = await open(browser, 'amina')
   const youssef = await open(browser, 'youssef')
-  await createGroup(amina, title, [USERS.youssef.name])
-  await reload(amina)
-  await openChat(amina.page, title)
+  await createGroup(amina.page, title, [USERS.youssef.name])
+  await openPanel(amina.page, title)
 
   // amina (the group's admin) turns summaries on; the dialog says where the text goes.
   const toggle = amina.page.getByRole('switch', { name: 'AI summaries' })
@@ -77,10 +77,11 @@ test('catch-up — an opted-in group with 31 unread offers a summary labelled AI
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await expect(amina.page.getByText('AI summaries on')).toBeVisible()
 
-  // youssef learns the group and its setting on his next connect; a member gets the badge, not the switch.
+  // youssef learns the setting on his next connect; a member gets the badge, not the switch.
   await reload(youssef)
   await openChat(youssef.page, title)
   await expect(youssef.page.getByText('AI summaries on')).toBeVisible()
+  await openPanel(youssef.page, title)
   await expect(youssef.page.getByRole('switch')).toHaveCount(0)
   // Leave the chat (a reload opens none), so what amina sends next stays unread.
   await reload(youssef)

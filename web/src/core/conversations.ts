@@ -1,4 +1,4 @@
-import { MAX_CONVERSATIONS, type ConversationView, type HdraApi } from './api'
+import { MAX_CONVERSATIONS, type ConversationView, type HdraApi, type MemberChange } from './api'
 import type { HdraDb } from './db'
 
 /** After a failed refresh, `ensure` waits this long before asking again (no GET storm while the API is down). */
@@ -18,6 +18,8 @@ export class ConversationsRepo {
   private failedAt = Number.NEGATIVE_INFINITY
   /** Ids a refresh did not return: not asked about again this session (we are no longer a member). */
   private readonly absent = new Set<string>()
+  /** The ids in the last list the server gave. */
+  private listed: ReadonlySet<string> = new Set()
 
   constructor(db: HdraDb, api: HdraApi, now: () => number = Date.now) {
     this.db = db
@@ -57,11 +59,49 @@ export class ConversationsRepo {
   }
 
   /**
-   * Story 5.2: a group admin switches AI summaries; the stored row takes the server's answer. A list refresh already
-   * in flight may have been answered before the change, so one more refresh follows it and has the last word.
+   * Story 5.2: a group admin switches AI summaries. As for every group change, the stored row takes the server's
+   * answer; a list refresh already in flight may have been answered before the change, so one more follows it and has
+   * the last word.
    */
-  async setSummaryEnabled(conversationId: string, enabled: boolean): Promise<ConversationView> {
-    const conversation = await this.api.setSummaryEnabled(conversationId, enabled)
+  setSummaryEnabled(conversationId: string, enabled: boolean): Promise<ConversationView> {
+    return this.changeOf(this.api.setSummaryEnabled(conversationId, enabled))
+  }
+
+  /** Story 7.1. */
+  async createGroup(title: string, memberIds: string[]): Promise<ConversationView> {
+    const group = await this.changeOf(this.api.createGroup(title, memberIds))
+    this.absent.delete(group.id)
+    return group
+  }
+
+  /** Story 7.1: add or remove others; to leave, see {@link leave}. */
+  changeMembers(conversationId: string, change: MemberChange): Promise<ConversationView> {
+    return this.changeOf(this.api.changeMembers(conversationId, change))
+  }
+
+  /** Story 7.1. */
+  makeAdmin(conversationId: string, userId: string): Promise<ConversationView> {
+    return this.changeOf(this.api.makeAdmin(conversationId, userId))
+  }
+
+  /** Story 7.1: the answer is the group without me, so the row goes. */
+  async leave(conversationId: string, me: string): Promise<void> {
+    await this.api.changeMembers(conversationId, { remove: [me] })
+    await this.db.conversations.delete(conversationId)
+    if (this.running) void this.refresh().catch(() => undefined)
+  }
+
+  /**
+   * Story 7.1: the server says this group changed. The change makes it one of the most recent, so a list without it
+   * means I am no longer in it, even when the list is a full page.
+   */
+  async changed(conversationId: string): Promise<void> {
+    await this.refresh()
+    if (!this.listed.has(conversationId)) await this.db.conversations.delete(conversationId)
+  }
+
+  private async changeOf(answer: Promise<ConversationView>): Promise<ConversationView> {
+    const conversation = await answer
     await this.db.conversations.put(conversation)
     if (this.running) void this.refresh().catch(() => undefined)
     return conversation
@@ -73,11 +113,12 @@ export class ConversationsRepo {
       // Only rows that existed before the request can be stale: one startDirect wrote meanwhile is kept.
       const before = await this.db.conversations.toCollection().primaryKeys()
       const list = await this.api.conversations()
+      const ids = new Set(list.map((c) => c.id))
+      this.listed = ids
       await this.db.transaction('rw', this.db.conversations, async () => {
         await this.db.conversations.bulkPut(list)
         // A full answer lists every conversation we are in: drop the ones we left or were removed from.
         if (list.length < MAX_CONVERSATIONS) {
-          const ids = new Set(list.map((c) => c.id))
           await this.db.conversations.bulkDelete(before.filter((id) => !ids.has(id)))
         }
       })

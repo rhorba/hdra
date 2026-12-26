@@ -116,10 +116,7 @@ test('group — read only once every other member has read', async ({ browser })
   const youssef = await open(browser, 'youssef')
   const amina = await open(browser, 'amina')
 
-  await createGroup(amina, title, [USERS.youssef.name, USERS.karim.name])
-  // The group was made outside the app, so amina's device learns it from the server on its next sync.
-  await reload(amina)
-  await openChat(amina.page, title)
+  await createGroup(amina.page, title, [USERS.youssef.name, USERS.karim.name])
   await send(amina.page, text)
   await expectTick(amina.page, text, 'delivered')
 

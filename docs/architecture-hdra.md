@@ -31,6 +31,8 @@ Module calls: `messaging` publishes `MessageStored` · `fanout` consumes it, ask
 Receipts (story 2.2): `gateway` → `receipts.ReceiptRecorder` → `messaging.ReadCursors` (`$max`); a moved cursor becomes the in-process
 event `ReceiptAdvanced`, which `fanout` turns into a `LiveDelivery` push. The event breaks what would be a `gateway` → `receipts` →
 `gateway` cycle.
+Group changes (story 7.1): `messaging` publishes the in-process event `ConversationChanged` once the change is stored; `fanout` turns it
+into a `LiveDelivery` push of the id alone, off the request's thread, so Redis being down never fails the change. No Kafka topic, as for receipts.
 Presence (story 2.3): `presence`'s endpoint asks `messaging.ConversationMembers.membersOf` for the members and `gateway.PresenceLookup`
 for their state; the gateway owns the Redis route table that online and last seen come from. Typing stays inside `gateway` (frame →
 throttle → members → node channels).

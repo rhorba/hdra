@@ -46,3 +46,4 @@
 - [2026-12-24] Coverage: 96.54% (api line, unit + IT, JaCoCo; branch 87.98%) — Modulith runtime removal
 - [2026-12-25] Coverage: 96.51% (api line, unit + IT, JaCoCo, 2 parts combined; branch 87.91%); web 98.92% lines — story 6.5
 - [2026-12-25] Coverage: 96.54% (api line, unit + IT, JaCoCo, Java 21, 2 parts combined; branch 87.98%) — Kafka listener threads
+- [2026-12-26] Coverage: 96.55% (api line, unit + IT, JaCoCo, Java 21, 3 parts combined; branch 87.94%); web 98.72% lines — story 7.1
