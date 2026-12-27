@@ -293,3 +293,14 @@ Owner decision pending: start hdra after nuzul v1.0 or interleave after nuzul Sp
 - Next, owner picks: web screens that are API only (groups, online / last seen, typing, French), or deploy to k3s (Nuzul first, real hostnames, spare 1400 Mi per replica).
 
 ### [2026-12-26 06:26] SESSION_START — resume after v1.0.0
+
+### [2026-12-26 07:33] SESSION_END — 7.1 groups in the web app, PR #36 awaiting the owner's merge
+- Done: make-admin action, live group changes, New group and info panel; verified, pushed, CI green.
+- Next: owner merges #36, then check main CI and log [SHIP]. Then online / last seen and typing, then French.
+- Open: white on the light accent in dark mode (top bar, Start a chat) looks low in contrast, from before 7.1.
+- These last log lines are uncommitted (local only).
+
+### [2026-12-26 08:40] SESSION_END — PR #36 (7.1 groups) merged, main at b9cfbe6
+- Main CI run 51923027689 when the session ended: in_progress  | api:in_progress/, e2e:in_progress/, security:completed/success, deploy:completed/success, terraform:completed/success, web:completed/success
+- Next: check that run. If green, log CI_CHECK and [SHIP] for 7.1 (not logged yet); if red, fix first. Then online / last seen and typing (options first), then French.
+- Open: white on the light accent in dark mode. Log lines since 72c1217 are uncommitted on main; take them onto the next branch.
