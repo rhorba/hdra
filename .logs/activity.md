@@ -1017,3 +1017,6 @@
 ### [2026-12-26 08:45] [EXECUTE] — 7.1 batch 3: e2e, browser check, docs
 - HANDOFF: Frontend Dev → Tester → DevOps. Context: screens done. Need: e2e, full verify, PR. Constraints: owner merges.
 - groups.e2e.ts (2) and a phone scenario; e2e groups are now made in the app, not over the API. Added after the check: chevron on the group title, focus ring no longer clipped.
+
+### [2026-12-26 07:33] CI_CHECK — PR #36 at 72c1217 (story 7.1, groups)
+- Status: GREEN (7/7), Playwright 16/16 with no retry. Owner merges; then main CI and [SHIP].

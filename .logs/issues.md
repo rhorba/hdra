@@ -408,7 +408,7 @@
 - Status: pass
 
 ### [2026-12-26 08:45] [VERIFY] — story 7.1: groups in the web app
-- Tests: API 927 passed (554 unit, 373 IT, all 38 IT classes) on Java 21; web 287/287, lint and build clean; Playwright 15/15 on two replicas (11 scenarios, 4 setup), incl. groups live across replicas.
+- Tests: API 927 passed (554 unit, 373 IT, all 38 IT classes) on Java 21; web 287/287, lint and build clean; Playwright 16/16 on two replicas (12 scenarios, 4 setup; in two runs), incl. groups live across replicas.
 - One IT failed in the full run: RestRateLimitIT lists every route on purpose and lacked the new one. Added (write class), class re-run 5/5.
 - After the last Playwright run only the group title's focus ring style changed (screen tests, tsc and lint re-run).
 - Spec check: 14 scenarios checked / 0 failing — add-groups-web, merged into docs/specs/groups.md.
